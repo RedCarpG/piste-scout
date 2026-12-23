@@ -339,6 +339,13 @@ function pick(p, move = true) {
   mountain?.choose(p?.runs ?? [], p?.verdict === 'avoid', move);
 }
 
+// ?weather=snow, rain or mixed shows made-up weather, to see what it looks like on a dry day. The page says so.
+const DEMOS = {
+  snow: () => ({ snowCm: 1.4, rainMm: 0, lineM: null, gustKmh: 45 }),
+  mixed: (r) => ({ snowCm: 1.4, rainMm: 2, lineM: Math.round((r.baseM + r.summitM) / 200) * 100, gustKmh: 35 }),
+  rain: () => ({ snowCm: 0, rainMm: 2.5, lineM: null, gustKmh: 30 }),
+};
+const wanted = new URLSearchParams(location.search).get('weather'), demo = Object.hasOwn(DEMOS, wanted ?? '') ? DEMOS[wanted] : null;
 let shown = null;
 async function load() {
   keep(); chrome();
@@ -353,9 +360,11 @@ async function load() {
     if (!sameRider) opened = new Set();
     picked = (sameRider && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || first();
     const o = d.summary.origin;
+    if (demo) d.sky = demo(d.resort);
     mountain?.weather(d.sky && { ...d.sky, cloudM: d.resort.summitM });
     $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
-    if (d.sky) $('when').append(el('span', '', d.sky.lineM ? T.sleet(d.sky.lineM) : d.sky.snowCm ? T.snowing : T.raining));
+    if (demo) $('when').append(el('span', 'demo', T.demo, el('small', '', ...[...Object.keys(DEMOS), ''].map((k) => { const a = el('a', k === wanted ? 'on' : '', T.demos[k]); a.href = k ? `?weather=${k}` : './'; return a; }))));
+    else if (d.sky) $('when').append(el('span', '', d.sky.lineM ? T.sleet(d.sky.lineM) : d.sky.snowCm ? T.snowing : T.raining));
     way = null; if (S.mode === 'route') { picked = null; checkStops(); }
     stats(); crowd(); notices(); legend(); run(); list();
     if (mountain && shown !== t.resort) { await mountain.load(t, d.resort.view, drawing()); shown = t.resort; if (mine !== turn) return; }

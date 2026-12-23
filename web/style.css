@@ -24,6 +24,10 @@ a { color: var(--dim); }
 #resort option { font-size: 17px; background: #111827; }
 #when, #message { color: var(--dim); }
 #when span::before { content: ' · '; }
+#when .demo { color: var(--warn); }
+#when small { font-size: inherit; }
+#when .demo a { display: inline-block; padding: 8px 0 8px 12px; color: var(--dim); pointer-events: auto; text-underline-offset: 4px; }
+#when .demo a.on { color: inherit; text-decoration: none; font-weight: 500; }
 #message { color: var(--gold); }
 #bar { position: absolute; z-index: 3; right: var(--edge); top: 32px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 14px; max-width: calc(100% - 2 * var(--edge) - 270px); align-items: center; }
 /* Switches look like switches: a box around the choices, the one that is on filled in. */
@@ -209,6 +213,8 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #when, #message { font-size: 14px; }
   #when span { display: block; }
   #when span::before { content: none; }
+  #when small { display: block; }
+  #when .demo a { padding: 8px 18px 8px 0; }
   #camera { top: calc(var(--picture) - 50px); right: 10px; bottom: auto; }
   #hint { display: none; }
   #tags span { height: 20px; padding: 0 6px; font-size: 11.5px; background: #0a111f99; box-shadow: none; }
