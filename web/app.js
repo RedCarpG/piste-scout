@@ -1,6 +1,5 @@
 import { api } from './api.js';
 import { createMountain } from './mountain.js';
-import { createSnowfall } from './snowfall.js';
 import { TEXT } from './text.js';
 
 const $ = (id) => document.getElementById(id);
@@ -282,15 +281,11 @@ function notices() {
     el('span', '', T.safety), link(T.code, 'https://github.com/RedCarpG/piste-scout'));
 }
 
-/** The forecast for the hour that is running, or null. Amounts are sums over the hour before the time they carry, so that is the next full hour. */
-const hourNow = () => { const now = Date.now(); return data.weather.origin.ok && !data.weather.origin.stale ? data.weather.data.find((h) => { const t = new Date(h.time).getTime(); return now < t && t <= now + 36e5; }) ?? null : null; };
-/** Centimetres falling at the top this hour, by the forecast; 0 when none or when it is too warm. */
-const falling = () => { const h = hourNow(); return h && (h.tempC ?? 0) <= 1 ? h.snowfallCm ?? 0 : 0; };
 /** What the mountain shows of today's snow. One depth stands for the whole mountain when only one is reported. */
 function snowNow() {
   const d = data.summary.origin.ok && data.summary.data?.state !== 'no_report' ? data.summary.data : null, base = d?.snowBaseCm ?? d?.snowSummitCm ?? null, top = d?.snowSummitCm ?? base;
   const age = d?.lastSnowfall ? (Date.now() - new Date(d.lastSnowfall).getTime()) / 864e5 : Infinity;
-  return { depth: base === null ? null : [base, top, data.resort.baseM, data.resort.summitM], fresh: age < 2 || falling() >= 0.1 };
+  return { depth: base === null ? null : [base, top, data.resort.baseM, data.resort.summitM], fresh: age < 2 || !!data.sky?.snowCm };
 }
 const small = matchMedia('(max-width: 760px)');
 small.addEventListener('change', () => { if (data) { list(); mountain?.show(drawing()); } });
@@ -344,7 +339,6 @@ function pick(p, move = true) {
   mountain?.choose(p?.runs ?? [], p?.verdict === 'avoid', move);
 }
 
-const snowfall = createSnowfall($('flakes'));
 let shown = null;
 async function load() {
   keep(); chrome();
@@ -359,9 +353,9 @@ async function load() {
     if (!sameRider) opened = new Set();
     picked = (sameRider && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || first();
     const o = d.summary.origin;
-    snowfall(falling());
+    mountain?.weather(d.sky && { ...d.sky, cloudM: d.resort.summitM });
     $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
-    if (falling() >= 0.1) $('when').append(el('span', '', T.snowing));
+    if (d.sky) $('when').append(el('span', '', d.sky.lineM ? T.sleet(d.sky.lineM) : d.sky.snowCm ? T.snowing : T.raining));
     way = null; if (S.mode === 'route') { picked = null; checkStops(); }
     stats(); crowd(); notices(); legend(); run(); list();
     if (mountain && shown !== t.resort) { await mountain.load(t, d.resort.view, drawing()); shown = t.resort; if (mine !== turn) return; }

@@ -14,7 +14,6 @@ a { color: var(--dim); }
 
 #scene { position: relative; height: calc(100svh - var(--stats)); min-height: 640px; overflow: hidden; }
 #mountain { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-#flakes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #mountain:active { cursor: grabbing; }
 /* Darkens the picture behind the words only. */
 #scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #070b14ed, #070b14d4 min(24%, 340px), #070b1400 min(42%, 620px)), linear-gradient(270deg, #070b14ed, #070b14d4 min(18%, 260px), #070b1400 min(32%, 470px)), linear-gradient(0deg, #070b1499, #070b1400 30%); }
@@ -203,7 +202,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 @media (max-width: 760px) {
   :root { --edge: 18px; --picture: min(118vw, 60svh); }
   #scene { height: auto; min-height: 0; overflow: visible; padding-top: var(--picture); }
-  #mountain, #flakes, #tags { height: var(--picture); inset: 0 0 auto; }
+  #mountain, #tags { height: var(--picture); inset: 0 0 auto; }
   #scene::after { inset: 0 0 auto; height: 110px; background: linear-gradient(#070b14d9, #070b1400); }
   #scene > header { top: 12px; right: 18px; }
   #resort { font-size: 32px; padding-right: 28px; background-position: right 11px top 17px, right 3px top 17px; }

@@ -6,6 +6,7 @@ import { matchLifts, matchPistes } from './match.ts';
 import { crowdText, fitText } from './text.ts';
 import { entranceLifts } from './route.ts';
 import { noticeText, notices } from './notices.ts';
+import { sky } from './sky.ts';
 import type { Lang } from './text.ts';
 import type { Difficulty, Grooming, OpenState, PisteStatus, Resort, Snapshot, Sourced, TerrainFile, TerrainPiste } from './types.ts';
 
@@ -71,6 +72,8 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     summary: { origin: origin(s.summary), data: s.summary.ok ? s.summary.data : null },
     avalanche: { origin: origin(s.avalanche), data: s.avalanche.ok ? s.avalanche.data : null },
     weather: { origin: origin(s.weather), data: s.weather.ok ? s.weather.data : null },
+    /** What falls this hour, or null. */
+    sky: sky(s.weather, r.baseM, r.summitM),
     detail: origin(s.detail),
     /** Without a report: the pistes of the map, all with state `unknown`. */
     pistes: s.detail.ok ? pisteRows(r, s, terrain, rider, lang) : mapRows(terrain, rider, lang),
