@@ -468,7 +468,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); };
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
     // What is not asked about steps back: everything but the route, or the other parts of the resort.
-    const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : inside(id) ? 1 : 0.3);
+    const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : !inside(id) ? 0.3 : style.loud && !style.loud.has(id) ? style.hush : 1);
     const look_ = (id) => style.runs.get(id)?.look ?? 'closed', gradeOf = (id) => style.runs.get(id)?.grade, isOpen = (id) => look_(id) !== 'closed';
     const colourOf = (id) => (style.grades ? GRADES[gradeOf(id)] ?? PALE : look_(id) === 'good' ? GOLD : PALE), dark = (id) => style.grades && gradeOf(id) === 'black';
     for (const [id, l] of lifts) if (!style.lifts.get(id)) stroke(l, LIFT, 0.4 * soft(id), 0.9, { dots: 7 });
@@ -477,7 +477,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const open = [...runs].filter(([id]) => isOpen(id)).sort(([a], [b]) => (look_(a) === 'good') - (look_(b) === 'good')), size = (id) => (style.grades || look_(id) === 'good' ? 2.1 : 1.6);
     for (const [id, r] of open) dark(id) ? stroke(r, EDGE, soft(id), size(id), { metres: HALF, extra: 1.3 }) : stroke(r, NIGHT, 0.8 * soft(id), size(id), { metres: HALF, extra: 1.6 });
     for (const [id, r] of open) stroke(r, colourOf(id), soft(id), size(id), { metres: HALF, arrows: 70, behind: 0.22 * soft(id) });
-    for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, 1, 2.1, { metres: HALF, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 }); }
+    for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 2.1, { metres: HALF, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }
     for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id), thin = phone() ? 1.15 : 1; stroke(l, NIGHT, 0.8 * dim, thin, { extra: phone() ? 2 : 1.3 }); stroke(l, LIFT, dim, thin, { behind: 0.3 * dim }); }
     const over = pointed && !chosen.ids.includes(pointed) ? lineOf(pointed) : null;
     if (over) { stroke(over, EDGE, 0.95, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, extra: 1.6, behind: 0.3 }); stroke(over, lifts.has(pointed) ? LIFT : dark(pointed) ? GRADES.black : colourOf(pointed), 1, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, arrows: lifts.has(pointed) ? 0 : 70 }); }
@@ -516,6 +516,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const o = canvas.getBoundingClientRect();
     blocked = panels.map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height && r.top < o.bottom && r.bottom > o.top).map((r) => [r.left - o.left - 8, r.top - o.top - 8, r.right - o.left + 8, r.bottom - o.top + 8]);
   }
+  /** On a phone, from this distance on there is room for every name. */
+  const CLOSE = 2400;
   /** Names on their lines and signs at their places. Closed pistes get theirs close up, or when pointed at. */
   function names() {
     const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], out = [], near = camera.far < 3600, last = held, gap = small ? 10 : 6;
@@ -524,19 +526,19 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const all = style.names.map((n, i) => [rank(n), i, n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     for (const [r, , item] of all) {
       const { id, text, ids = [], kind, grade, at, part, number, letter, icon, minor } = item, on = r === 0, forced = r < 2;
-      if (minor && !forced && camera.far > (small ? 2400 : 3000)) continue;
+      if (minor && !forced && camera.far > (small ? CLOSE : 3000)) continue;
       // A phone shows the whole mountain in a few centimetres: names there wait until it is closer.
-      if (small && !forced && !letter && !number && camera.far > 5600) continue;
+      if (small && !forced && !letter && !number && !item.always && camera.far > 5600) continue;
       const path = at ? [spot(at)] : part ? partOf(lineOf(part.id), part.from, part.to) : ids.map(lineOf).filter(Boolean).reduce((a, l) => (l.path.length > a.length ? l.path : a), []);
       if (!path.length) continue;
-      const sign = letter || icon || number, open = !sign || forced || (number ? !icon && !small : near && !letter);
+      const sign = letter || icon || number, open = !sign || forced || (number ? !icon && (!small || camera.far < CLOSE) : (near || item.always) && !letter);
       const high = small ? (on ? 24 : 20) : on ? 30 : 24, mark = letter ? 20 : (number ? 20 : 0) + (icon ? 18 : 0) + (number && icon ? 5 : 0) || 8;
       const long = mark + (open ? widthOf(text, on) + (letter ? 7 : 6) : 0) + (open || !letter ? (sign && !open ? 6 : 16) : 0);
       // It keeps its spot on the line while that is free, so names do not jump about when the picture moves.
-      const spots = path.length === 1 ? [0] : [...(last.has(id) ? [last.get(id)] : []), 0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9];
+      const spots = path.length === 1 ? [0] : [...(last.has(id) ? [last.get(id)] : []), 0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
       for (const f of spots) {
         const p3 = path[Math.round(f * (path.length - 1))], p = project(p3), x = letter ? p[0] - 10 : p[0] - long / 2, y = letter ? p[1] - 18 : sign && !open ? p[1] : p[1] - high / 2 - 7;
-        const box = [x - gap, y - high / 2 - 3, x + long + gap, y + high / 2 + 3], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
+        const [side, over] = small && number && !open ? [0, -1] : [gap, 3], box = [x - side, y - high / 2 - over, x + long + side, y + high / 2 + over], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
         if (p[2] < 0 || x < 6 || x + long > w - 6 || y < 14 || y > h - 16 || (r !== 1 && blocked.some(hits)) || taken.some(hits) || (!forced && !letter && !inSight(p3))) continue;
         taken.push(box); held.set(id, f); signs.push({ id, x, y, to: x + long, half: high / 2 });
         out.push([item, x, y - high / 2, on, open, r === 1]);
@@ -714,7 +716,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
       // The mountain is there already; the finer part follows when it has arrived.
       readDetail(`terrain/${t.resort}.detail.gz`).then((d) => { if (d && terrain === t) { detail = d; refine(); kick(); } }, (e) => console.warn(e));
     },
-    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
+    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
     show(next) { style = next; kick(); },
     choose(ids, warn, move) {
       chosen = { ids, warn, at: performance.now() };
