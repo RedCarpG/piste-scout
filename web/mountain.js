@@ -215,7 +215,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [];
+  let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
   const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), trees: program(TREES), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; };
   start();
 
@@ -527,53 +527,84 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   const ASIDE = [[0, 0], [0, -22], [22, 0], [-22, 0], [0, 22], [20, -20], [-20, -20], [34, 0], [-34, 0], [0, -38]];
   /** On a phone, from this distance on there is room for every name. */
   const CLOSE = 2400;
-  /** Names on their lines and signs at their places. Closed pistes get theirs close up, or when pointed at. */
-  function names() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], out = [], near = camera.far < 3600, last = held, gap = small ? 10 : 6;
-    signs = []; held = new Map();
-    const isOn = (n) => n.chosen || n.ids?.some((id) => chosen.ids.includes(id)), isAt = (n) => pointed !== null && (n.id === pointed || n.ids?.includes(pointed)), rank = (n) => (isOn(n) ? 0 : isAt(n) ? 1 : 2);
-    const all = style.names.map((n, i) => [rank(n), i, n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    for (const [r, , item] of all) {
-      const { id, text, ids = [], kind, grade, at, part, number, letter, icon, minor } = item, on = r === 0, forced = r < 2;
-      if (minor && !forced && camera.far > (small ? CLOSE : 3000)) continue;
+  /**
+   * Names on their lines and signs at their places. A name keeps its place on the ground: when a panel, a ridge or another name covers it, it fades out there and comes back there.
+   * Only one that cannot be seen anyway gets another place, and only once the picture is at rest. What shows is harder to hide than what is hidden is to show, so nothing flickers at an edge.
+   * Closed pistes get their names close up, or when pointed at.
+   */
+  function names(rest = false) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], count = new Map(), seen = camera_();
+    rest ||= !held.size || seen === stood; stood = seen; signs = [];
+    close = [3600, CLOSE].map((far, i) => camera.far < far * (close[i] ? 1.05 : 1));
+    const isOn = (n) => n.chosen || n.ids?.some((id) => chosen.ids.includes(id)), isAt = (n) => pointed !== null && (n.id === pointed || n.ids?.includes(pointed));
+    const all = style.names.map((n, i) => {
+      const nth = count.get(n.id) ?? 0, key = `${n.id}|${nth}`; count.set(n.id, nth + 1);
+      return { n, i, key, was: held.get(key), on: isOn(n), at: isAt(n) };
+    });
+    const first = ({ n, on }) => (on ? 0 : n.letter || (small && n.number) ? 1 : 2);
+    all.sort((a, b) => first(a) - first(b) || !!b.was?.shown - !!a.was?.shown || a.i - b.i);
+    const keep = new Map([...tags.children].map((e) => [e.dataset.key, e])), now = new Map(), out = [];
+    for (const { n: item, key, was, on, at: over } of all) {
+      const { text, ids = [], kind, at, part, number, letter, icon, minor } = item, forced = on || over;
       // A phone shows the whole mountain in a few centimetres: names there wait until it is closer.
-      if (small && !forced && !letter && !number && !item.always && kind !== 'camera' && camera.far > 5600) continue;
+      const wanted = !(minor && !on && camera.far > (small ? CLOSE : 3000)) && !(small && !on && !letter && !number && !item.always && kind !== 'camera' && camera.far > 5600);
+      if (!wanted && !forced && !was) continue;
       const path = at ? [spot(at)] : part ? partOf(lineOf(part.id), part.from, part.to) : ids.map(lineOf).filter(Boolean).reduce((a, l) => (l.path.length > a.length ? l.path : a), []);
       if (!path.length) continue;
-      const sign = letter || icon || number, open = !sign || forced || (number ? !icon && (!small || camera.far < CLOSE) : (near || item.always) && !letter && kind !== 'camera');
-      const high = small ? (on ? 24 : 20) : on ? 30 : 24, mark = letter ? 20 : (number ? 20 : 0) + (icon ? 18 : 0) + (number && icon ? 5 : 0) || 8;
-      const long = mark + (open ? widthOf(text, on) + (letter ? 7 : 6) : 0) + (open || !letter ? (sign && !open ? 6 : 16) : 0);
-      // It keeps its spot on the line while that is free, so names do not jump about when the picture moves.
-      // A camera steps a little aside when its place is taken.
-      const spots = kind === 'camera' ? [...(last.has(id) ? [last.get(id)] : []), ...ASIDE.keys()] : path.length === 1 ? [0] : [...(last.has(id) ? [last.get(id)] : []), 0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
-      for (const f of spots) {
-        const p3 = kind === 'camera' ? path[0] : path[Math.round(f * (path.length - 1))], p = project(p3); if (kind === 'camera') { p[0] += ASIDE[f][0]; p[1] += ASIDE[f][1]; }
-        // The icon of a camera stays where it is when its name opens, so the pointer does not lose it.
-        const x = letter ? p[0] - 10 : kind === 'camera' ? Math.min(p[0] - (open ? 17 : 12), w - 7 - long) : p[0] - long / 2, y = letter ? p[1] - 18 : kind === 'camera' ? p[1] : sign && !open ? p[1] : p[1] - high / 2 - 7;
-        const [side, over] = small && number && !open ? [0, -1] : [gap, 3], box = [x - side, y - high / 2 - over, x + long + side, y + high / 2 + over], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
-        if (p[2] < 0 || x < 6 || x + long > w - 6 || y < 14 || y > h - 16 || (r !== 1 && blocked.some(hits)) || taken.some(hits) || (!forced && !letter && !inSight(p3))) continue;
-        taken.push(box); held.set(id, f); signs.push({ id, x, y, to: x + long, half: high / 2 });
-        out.push([item, x, y - high / 2, on, open, r === 1]);
-        break;
+      const sign = letter || icon || number, mark = letter ? 20 : (number ? 20 : 0) + (icon ? 18 : 0) + (number && icon ? 5 : 0) || 8, high = small ? (on ? 24 : 20) : on ? 30 : 24;
+      const full = !sign || on || (number ? !icon && (!small || close[1]) : (close[0] || item.always) && !letter && kind !== 'camera'), raised = !sign || (number && !small && !icon);
+      const wide = (open) => mark + (open ? widthOf(text, on) + (letter ? 7 : 6) : 0) + (open || !letter ? (sign && !open ? 6 : 16) : 0);
+      const place = (f) => {
+        const p3 = kind === 'camera' ? path[0] : path[Math.round(f * (path.length - 1))], p = project(p3);
+        if (kind === 'camera') { p[0] += ASIDE[f][0]; p[1] += ASIDE[f][1]; }
+        // The mark of a sign stays where it is when its name opens, so the pointer does not lose it.
+        const left = (open) => (letter ? p[0] - (open ? 18 : 10) : raised ? p[0] - wide(open) / 2 : p[0] - mark / 2 - (open ? 8 : 3));
+        return { f, p3, behind: p[2] < 0, left, x: left(full), y: letter ? p[1] - 18 : raised ? p[1] - high / 2 - 7 : p[1] };
+      };
+      /** What hides it at a place: 'panel', 'name', 'away', or nothing. */
+      const hidden = ({ p3, behind, x, y }, shown) => {
+        const long = wide(full), more = shown ? -4 : 0, edge = shown ? -long : 6;
+        const [side, up] = small && number && !full ? [0, -1] : [small ? 10 : 6, 3], box = [x - side - more, y - high / 2 - up - more, x + long + side + more, y + high / 2 + up + more], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
+        if (behind || x < edge || x + long > w - edge || y < (shown ? -high : 14) || y > h - (shown ? -high : 16) || (!on && !letter && !inSight(p3, shown ? 45 : 12))) return 'away';
+        if (blocked.some(([a, b, c, d]) => hits(shown ? [a + 6, b + 6, c - 6, d - 6] : [a, b, c, d]))) return 'panel';
+        return taken.some(hits) ? 'name' : (taken.push(box), '');
+      };
+      let spot_ = was && place(was.f), why = !spot_ ? 'new' : wanted ? hidden(spot_, was.shown) : 'unwanted';
+      if (forced || (wanted && rest && !was?.shown) ? why === 'new' || (why && why !== 'panel' && why !== 'unwanted' && !was?.shown) : false) {
+        const spots = kind === 'camera' ? [...ASIDE.keys()] : path.length === 1 ? [0] : [0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
+        for (const f of spots) { const s = place(f); if (!hidden(s, false)) { spot_ = s; why = wanted ? '' : 'unwanted'; break; } }
+        // Whatever is pointed at shows its name, if need be over others.
+        if (!spot_ && over) spot_ = spots.map(place).find((s) => !s.behind && s.x > 6 && s.x + wide(true) < w - 6 && s.y > 14 && s.y < h - 16) ?? null;
       }
+      if (!spot_) continue;
+      const shown = !why || (over && !spot_.behind), open = full || over;
+      now.set(key, { f: spot_.f, shown: !why });
+      const x = forced && !raised && !letter ? Math.min(spot_.left(open), w - 7 - wide(open)) : spot_.left(open);
+      if (shown) signs.push({ id: item.id, x, y: spot_.y, to: x + wide(open), half: high / 2 });
+      out.push([item, key, x, spot_.y - high / 2, on, open, over && !on, shown]);
     }
-    // The elements stay the same while the picture moves; only their places change.
-    const keep = new Map([...tags.children].map((e) => [e.dataset.key, e]));
-    tags.replaceChildren(...out.map(([{ id, text, kind, grade, number, letter, icon }, x, y, on, open, over]) => {
-      const key = [id, text, kind, grade, number, letter, icon, on, open, over].join('|');
-      let s = keep.get(key);
-      if (!s) {
-        s = document.createElement('span'); s.dataset.key = key;
+    held = now;
+    // One element for each name, which only changes its look, so that it can fade.
+    const elements = out.map(([{ text, kind, grade, number, letter, icon }, key, x, y, on, open, over, shown]) => {
+      const s = keep.get(key) ?? document.createElement('span'), look = [text, kind, grade, number, letter, icon, open].join('|');
+      if (s.dataset.look !== look) {
+        s.replaceChildren(); s.dataset.key = key; s.dataset.look = look;
         const mark = (c, words = '') => { const e = document.createElement('i'); e.className = c; e.textContent = words; s.append(e); };
         if (letter) mark('pin', letter); else if (number) mark(`number ${kind}`, number);
         if (icon) mark(`ride ${icon}`); else if (!letter && !number) mark(`grade ${grade ?? ''}`);
         if (open) s.append(text);
-        s.className = [kind, on && 'on', over && 'over', open && 'open', !open && 'bare'].filter(Boolean).join(' ');
       }
+      s.className = [kind, on && 'on', over && 'over', open ? 'open' : 'bare', !shown && 'off'].filter(Boolean).join(' ');
       s.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
       return s;
-    }));
+    });
+    // Moving an element in the page would restart its fade, so new ones are only added and old ones removed.
+    const stay = new Set(elements);
+    for (const e of [...tags.children]) if (!stay.has(e)) e.remove();
+    for (const e of elements) if (!e.parentNode) tags.append(e);
+    clearTimeout(resting_); if (!rest) resting_ = setTimeout(() => { if (eye && relief) names(true); }, 260);
   }
+  const camera_ = () => JSON.stringify(camera);
   const signAt = (x, y, more = 4) => {
     const off = (s) => Math.hypot(Math.max(0, s.x - x, x - s.to), Math.max(0, Math.abs(y - s.y) - s.half));
     return signs.map((s) => [off(s), s.id]).filter(([d]) => d <= more).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
@@ -699,9 +730,9 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   canvas.addEventListener('pointerleave', () => { if (!fingers.size) point(null); });
   canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); pinch = null; if (!fingers.size && camera) settle(); });
   /** False behind a ridge. */
-  const inSight = (p) => {
+  const inSight = (p, up = 12) => {
     for (let i = 1; i < 60; i++) {
-      const t = (i / 60) ** 2, x = p[0] + (eye.at[0] - p[0]) * t, y = p[1] + 12 + (eye.at[1] - p[1] - 12) * t, z = p[2] + (eye.at[2] - p[2]) * t;
+      const t = (i / 60) ** 2, x = p[0] + (eye.at[0] - p[0]) * t, y = p[1] + up + (eye.at[1] - p[1] - up) * t, z = p[2] + (eye.at[2] - p[2]) * t;
       if (Math.max(Math.abs(x), Math.abs(z)) > relief.side / 2) return true;
       if (relief.ground(x, z) > y) return false;
     }
