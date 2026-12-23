@@ -288,3 +288,47 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   td, th { padding-right: 10px; }
   td:nth-child(3), th:nth-child(3) { display: none; }
 }
+/* TRIAL ONLY: two directions, chosen by ?look=a or ?look=b */
+/* Shared: panels of night glass instead of boxed switches with a white fill */
+[data-look] .tabs, [data-look] #camera > div { background: #0d1626b8; box-shadow: inset 0 0 0 1px #9fb7e024, 0 6px 24px #03060c66; }
+[data-look] .tabs button { color: #a9b8cf; }
+[data-look] .tabs button[aria-pressed=true] { color: #f3f6fb; background: #a9c3f02e; box-shadow: inset 0 0 0 1px #b9d0f552; font-weight: 500; }
+[data-look] #rider > div + div { border-color: #9fb7e024; }
+[data-look] #list li button { border-color: #9fb7e01f; }
+[data-look] .bars i:not(.lit) { background: #9fb7e026; }
+
+/* A: lettering. Names are written on the mountain like on a printed map: no boxes. */
+[data-look=a] #tags span { background: none; box-shadow: none; padding: 0 8px; color: #e3ebf7; letter-spacing: .015em; text-shadow: 0 0 2px #060a12, 0 0 5px #060a12, 0 0 12px #060a12e0, 0 1px 1px #060a12; }
+[data-look=a] #tags .grade { width: 7px; height: 7px; box-shadow: 0 0 0 1.5px #060a12c0; }
+[data-look=a] #tags .good { color: #ffdca6; }
+[data-look=a] #tags .shut { color: #93a3ba; background: none; }
+[data-look=a] #tags .over { color: #fff; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+[data-look=a] #tags .on { height: 30px; color: #fff; background: #0b1322d9; box-shadow: inset 0 0 0 1px #ffffff66, 0 4px 18px #03060c99; text-shadow: none; }
+[data-look=a] #tags .on .grade { border-color: transparent; }
+[data-look=a] #tags .on .ride { background: #d3b8ff; }
+[data-look=a] #tags .on .ride.camera { background: #a9e2ff; }
+[data-look=a] .number { background: #0b1322e0; color: var(--gold); box-shadow: inset 0 0 0 1.5px var(--gold); font-weight: 600; }
+[data-look=a] #tags .number { color: var(--gold); }
+[data-look=a] .number.lift, [data-look=a] #tags .lift .number { background: #0b1322e0; color: #d3b8ff; box-shadow: inset 0 0 0 1.5px #ccadff; }
+[data-look=a] .pin { color: #eef2f8; }
+[data-look=a] #tags .pin { color: #eef2f8; }
+[data-look=a] .pin::before { background: #0b1322; box-shadow: inset 0 0 0 1.5px #eef2f8 !important; }
+@media (max-width: 760px) { [data-look=a] #tags .on { height: 24px; } }
+
+/* B: lights. What can be chosen glows like a lamp on the mountain at night; names sit in thin night glass. */
+[data-look=b] #tags span { color: #d5e0f2; background: linear-gradient(#16223acc, #0c1424cc); box-shadow: inset 0 0 0 1px #a9c3f026, 0 2px 10px #03060c80; }
+[data-look=b] #tags .grade { width: 7px; height: 7px; box-shadow: 0 0 7px 1px color-mix(in srgb, currentColor 0%, var(--lamp, #9ebdee) 70%); }
+[data-look=b] #tags .grade.green { --lamp: #54d478; } [data-look=b] #tags .grade.blue { --lamp: #5499ff; } [data-look=b] #tags .grade.red { --lamp: #ff5454; } [data-look=b] #tags .grade.black { --lamp: #e6f0ff; }
+[data-look=b] #tags span.good { color: #ffe2b3; box-shadow: inset 0 0 0 1px #ffcf8738, 0 2px 12px #03060c80; }
+[data-look=b] #tags span.shut { color: #8e9db3; background: #0c142499; }
+[data-look=b] #tags .bare, [data-look=b] #tags .gate.bare { background: none; box-shadow: none; }
+[data-look=b] #tags .on { color: #fff; background: linear-gradient(#22324fe6, #121d33e6); box-shadow: inset 0 0 0 1px #ffffff73, 0 0 22px #a9c3f04d, 0 4px 18px #03060c99; }
+[data-look=b] #tags .on .grade { border-color: transparent; }
+[data-look=b] #tags .on .ride { background: #d3b8ff; }
+[data-look=b] #tags .on .ride.camera { background: #a9e2ff; }
+[data-look=b] .number { box-shadow: 0 0 0 1.5px #0a111fd9, 0 1px 6px #03060c99; }
+[data-look=b] .number.lift, [data-look=b] #tags .lift .number { box-shadow: 0 0 0 1.5px #0a111fd9, 0 1px 6px #03060c99; }
+[data-look=b] .pin::before { background: #e6edf8; box-shadow: 0 0 0 1.5px #0a111fd9, 0 1px 6px #03060c99 !important; }
+[data-look=b] #tags .ride { filter: drop-shadow(0 0 4px #ccadffb0) drop-shadow(0 0 2px #070b14); }
+[data-look=b] #tags .ride.camera { filter: drop-shadow(0 0 4px #a9e2ffb0) drop-shadow(0 0 2px #070b14); }
+@media (max-width: 760px) { [data-look=b] #tags span:not(.bare) { background: #0f1a2ecc; } }
