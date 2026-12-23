@@ -37,7 +37,13 @@ export interface Resort {
 }
 
 /** `lift`: people at a lift station can be seen. `slopes`: snow and pistes. `village`: streets and car parks. */
-export interface Camera { name: string; shows: 'lift' | 'slopes' | 'village'; url: string }
+export interface Camera {
+  name: string; shows: 'lift' | 'slopes' | 'village'; url: string;
+  /** Longitude and latitude, or null when nothing says where it is. */
+  at: readonly [number, number] | null;
+  /** The place that its name or picture points to, not the camera itself. */
+  roughly: boolean;
+}
 
 export interface Lift { name: string; type: string | null; state: OpenState }
 export interface PisteStatus {

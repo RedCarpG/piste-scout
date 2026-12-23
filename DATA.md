@@ -13,6 +13,8 @@ The MIT licence covers the code only. The data keeps its own licences.
 | Elevation where the French model ends | [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) | Free use with credit: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved | Parts of `data/terrain/*.relief.gz` |
 | School holidays (France) | [Ministère de l’Éducation nationale](https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/) | Licence Ouverte 2.0 | `data/school-holidays.json` |
 
+Where the cameras are on the map comes from their own pages (Serre Chevalier) and from OpenStreetMap (the others, mostly the place that the name or the picture points to).
+
 Live cameras are only linked: Stations Nice Côte d’Azur (Isola 2000, Auron), Valberg and Serre Chevalier (Skaping). Their pictures are not open data. Valberg's legal notice asks that its pages open in their own window, and Skaping reserves all rights.
 
 The `.json` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL.
