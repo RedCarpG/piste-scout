@@ -1,1 +1,60 @@
-# piste-scout
+# Piste Scout
+
+Which pistes are open today, and do they suit your board or skis?
+
+[中文说明](README.zh-CN.md)
+
+Piste Scout combines what ski resorts report (lifts, pistes, snow, avalanche bulletin) with real terrain.
+It finds the steepest part and the longest flat of every piste, so it can tell a snowboarder where they
+would have to walk, and a beginner which green piste has a steep part.
+
+```
+$ piste-scout pistes isola-2000 --discipline ski --level beginner
+Isola 2000, beginner ski (open-piste, reported 23 Dec, 06:01)
+  good    green scheduled CHASTILLON: groomed; never steeper than 14%
+  avoid   green scheduled GRAND TOUR: steepest part 29%; 140 m nearly flat, needs poling
+```
+
+**Status: early.** It is a command-line tool for four resorts in the southern French Alps: Isola 2000,
+Valberg, Auron and Serre Chevalier. A web dashboard, alerts, and 3D terrain with piste previews are planned.
+
+## Use it
+
+Needs Node 22.18 or later. There is nothing to build and there are no runtime dependencies.
+
+```
+git clone https://github.com/RedCarpG/piste-scout
+cd piste-scout
+node src/cli.ts status
+node src/cli.ts pistes isola-2000 --discipline snowboard --level advanced
+```
+
+Add `--json` for machine-readable output. To set defaults, create `~/.piste-scout/config.json`:
+
+```json
+{ "resorts": ["isola-2000", "valberg"], "discipline": "snowboard", "level": "advanced" }
+```
+
+## What to know before you rely on it
+
+- **Not live.** The sources read the resorts a few times a day. A lift that just stopped still shows as open. Every line says when its data was reported or read.
+- **Not a safety tool.** The avalanche level is repeated from the official bulletin. Always follow the resort's signs and staff.
+- **Provisional limits.** "Nearly flat" means below 5% for 100 m or more. Beginners get at most 25% on the steepest 50 m. These limits are estimates and have not been checked on the snow. They live in `src/fit.ts` and `src/geo.ts`.
+- **Summer terrain.** Slopes are measured on bare ground, without snow.
+- **It does not plan routes.** A piste marked "good" may still only be reachable by a harder one.
+- **Some pistes are not matched** to the map. They are listed as `unknown` instead of guessed.
+- **Auron** currently publishes no report that the sources can read. You only get its avalanche bulletin and weather.
+
+## Development
+
+```
+npm install
+npm run check      # types and tests
+npm run terrain    # rebuild data/terrain (downloads about 870 MB of map data the first time)
+```
+
+To add a French resort, add it to `src/resorts.ts` and run `npm run terrain -- <id>`. Terrain outside France needs another elevation source.
+
+## Licence
+
+Code: [MIT](LICENSE). Data: see [DATA.md](DATA.md); `data/terrain/` is under the ODbL.

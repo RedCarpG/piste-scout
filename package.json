@@ -1,0 +1,19 @@
+{
+  "name": "piste-scout",
+  "version": "0.1.0",
+  "description": "Snow, lift and piste status for ski resorts, matched to real terrain, with separate advice for snowboarders and skiers.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.18" },
+  "bin": { "piste-scout": "./src/cli.ts" },
+  "exports": "./src/index.ts",
+  "scripts": {
+    "start": "node src/cli.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc",
+    "check": "npm run typecheck && npm test",
+    "terrain": "node scripts/build-terrain.ts"
+  },
+  "devDependencies": { "@types/node": "^22.10.0", "typescript": "^5.8.0" }
+}

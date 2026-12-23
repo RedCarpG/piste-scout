@@ -1,0 +1,155 @@
+{
+ "$schema": "https://liftradar.eu/schema/resort.schema.json",
+ "id": "isola-2000",
+ "country": "fr",
+ "name": "Isola 2000",
+ "aliases": [
+  "Isola"
+ ],
+ "region": "Alpes-Maritimes",
+ "location": {
+  "lat": 44.1869,
+  "lon": 7.1454
+ },
+ "website": "https://isola2000.com",
+ "status": "open",
+ "fetched_at": "2026-12-23T09:41:05.103945+01:00",
+ "status_from": null,
+ "snow": {
+  "mountain_cm": 89,
+  "valley_cm": 66,
+  "fresh_cm": null,
+  "last_snowfall": "2026-12-20",
+  "condition": "Fraîche",
+  "condition_type": "fresh",
+  "stations": [
+   {
+    "name": "STATION",
+    "elevation_m": 2000,
+    "depth_cm": 66,
+    "fresh_cm": null,
+    "temperature_c": null,
+    "condition": "Fraîche",
+    "condition_type": "fresh"
+   },
+   {
+    "name": "ALTITUDE",
+    "elevation_m": 2603,
+    "depth_cm": 89,
+    "fresh_cm": null,
+    "temperature_c": null,
+    "condition": "Fraîche",
+    "condition_type": "fresh"
+   }
+  ]
+ },
+ "lifts": {
+  "open": 13,
+  "total": 17
+ },
+ "slopes": {
+  "open": 28,
+  "total": 45,
+  "open_km": 79.3,
+  "total_km": 120,
+  "open_km_estimated": true
+ },
+ "lifts_by_type": {
+  "carpet": {
+   "open": 1,
+   "total": 1
+  },
+  "chairlift": {
+   "open": 5,
+   "total": 7
+  },
+  "drag_lift": {
+   "open": 6,
+   "total": 8
+  },
+  "gondola": {
+   "open": 1,
+   "total": 1
+  }
+ },
+ "slopes_by_difficulty": {
+  "easy": {
+   "open": 21,
+   "total": 29,
+   "open_km": null,
+   "total_km": null,
+   "open_km_estimated": false
+  },
+  "intermediate": {
+   "open": 7,
+   "total": 13,
+   "open_km": null,
+   "total_km": null,
+   "open_km_estimated": false
+  },
+  "difficult": {
+   "open": 0,
+   "total": 3,
+   "open_km": null,
+   "total_km": null,
+   "open_km_estimated": false
+  }
+ },
+ "lifts_updated_at": null,
+ "details": "json/fr/isola-2000.details.json",
+ "lift_history": "history/fr/isola-2000.lifts.json",
+ "season": {
+  "opens": {
+   "date": "2026-12-05",
+   "source": "https://isola2000.com",
+   "checked": "2026-12-01"
+  },
+  "closes": null
+ },
+ "avalanche": {
+  "region_id": "FR-23",
+  "region": "Mercantour",
+  "danger_level": 2,
+  "danger": "moderate",
+  "ratings": [
+   {
+    "level": "low",
+    "lower_bound": null,
+    "upper_bound": 2200,
+    "period": "all_day"
+   },
+   {
+    "level": "moderate",
+    "lower_bound": 2200,
+    "upper_bound": null,
+    "period": "all_day"
+   }
+  ],
+  "problems": [],
+  "published_at": "2026-12-22T15:00:00+01:00",
+  "valid_from": "2026-12-22T15:00:00+01:00",
+  "valid_until": "2026-12-23T18:00:00+01:00"
+ },
+ "source_details": {
+  "conditions": [
+   {
+    "url": "https://www.lumiplan.com/",
+    "attribution_required": true
+   },
+   {
+    "url": "https://meteofrance.com/",
+    "attribution_required": null
+   }
+  ],
+  "resort_info": [
+   {
+    "url": "https://isola2000.com/",
+    "attribution_required": null
+   },
+   {
+    "url": "https://www.openstreetmap.org/copyright",
+    "attribution_required": null
+   }
+  ]
+ }
+}

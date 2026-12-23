@@ -1,0 +1,99 @@
+{
+ "slug": "isola-2000",
+ "season_open": null,
+ "season_close": null,
+ "is_open": true,
+ "in_season": true,
+ "weather_updated_at": "2026-12-23T05:01:10.267Z",
+ "lifts_updated_at": "2026-12-23T05:01:10.267Z",
+ "pistes_updated_at": "2026-12-23T05:01:10.267Z",
+ "weather": {
+  "avalanche_risk": 3
+ },
+ "lifts": [
+  {
+   "name": "TAPIS FRONT DE NEIGE",
+   "sector": "LOMBARDE",
+   "lift_type": "magic_carpet",
+   "status": "scheduled",
+   "opening_time": "09:00",
+   "closing_time": "17:15",
+   "updated_at": "2026-12-22T21:01:21.582Z"
+  },
+  {
+   "name": "TK BELVEDERE",
+   "sector": "LOMBARDE",
+   "lift_type": "surface_lift",
+   "status": "scheduled",
+   "opening_time": "10:15",
+   "closing_time": "16:50",
+   "updated_at": "2026-12-21T21:01:10.502Z"
+  },
+  {
+   "name": "TK CHASTILLON",
+   "sector": "LOMBARDE",
+   "lift_type": "surface_lift",
+   "status": "closed",
+   "opening_time": "09:00",
+   "closing_time": "17:05",
+   "updated_at": "2026-12-02T14:01:48.054Z"
+  }
+ ],
+ "pistes": [
+  {
+   "name": "BALADE RAQUETTE LOMBARDE",
+   "sector": "LOMBARDE",
+   "difficulty": null,
+   "activity_type": "other",
+   "status": "closed",
+   "grooming": "unknown",
+   "opening_time": "09:00",
+   "closing_time": "17:00",
+   "updated_at": "2026-12-02T14:01:48.054Z"
+  },
+  {
+   "name": "LEVANT",
+   "sector": "LOMBARDE",
+   "difficulty": "green",
+   "activity_type": "downhill",
+   "status": "scheduled",
+   "grooming": "groomed",
+   "opening_time": "09:00",
+   "closing_time": "17:05",
+   "updated_at": "2026-12-22T21:01:21.582Z"
+  },
+  {
+   "name": "CHASTILLON",
+   "sector": "PELEVOS",
+   "difficulty": "green",
+   "activity_type": "downhill",
+   "status": "scheduled",
+   "grooming": "groomed",
+   "opening_time": "09:00",
+   "closing_time": "17:05",
+   "updated_at": "2026-12-22T21:01:21.582Z"
+  },
+  {
+   "name": "ACCES GENISSERIE",
+   "sector": "SAINT SAUVEUR",
+   "difficulty": "green",
+   "activity_type": "downhill",
+   "status": "scheduled",
+   "grooming": "groomed",
+   "opening_time": "09:00",
+   "closing_time": "16:30",
+   "updated_at": "2026-12-22T21:01:21.582Z"
+  },
+  {
+   "name": "BARTAVELLE",
+   "sector": "SAINT SAUVEUR",
+   "difficulty": "red",
+   "activity_type": "downhill",
+   "status": "closed",
+   "grooming": "not_groomed",
+   "opening_time": "09:30",
+   "closing_time": "16:00",
+   "updated_at": "2026-12-04T14:01:30.267Z"
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "$schema": "https://liftradar.eu/schema/resort.schema.json",
+ "id": "auron",
+ "country": "fr",
+ "name": "Auron",
+ "aliases": [
+  "Saint-Étienne-de-Tinée"
+ ],
+ "region": "Alpes-Maritimes",
+ "location": {
+  "lat": 44.2263,
+  "lon": 6.931
+ },
+ "website": "https://hiver.auron.com",
+ "status": "no_report",
+ "fetched_at": "2026-12-23T09:41:05.104529+01:00",
+ "status_from": null,
+ "snow": {
+  "mountain_cm": null,
+  "valley_cm": null,
+  "fresh_cm": null,
+  "last_snowfall": null,
+  "condition": null,
+  "condition_type": null,
+  "stations": []
+ },
+ "lifts": {
+  "open": 0,
+  "total": 16
+ },
+ "slopes": {
+  "open": null,
+  "total": null,
+  "open_km": null,
+  "total_km": 135,
+  "open_km_estimated": false
+ },
+ "lifts_by_type": null,
+ "slopes_by_difficulty": null,
+ "lifts_updated_at": null,
+ "season": {
+  "opens": {
+   "date": "2026-12-05",
+   "source": "https://hiver.auron.com",
+   "checked": "2026-12-01"
+  },
+  "closes": null
+ },
+ "avalanche": {
+  "region_id": "FR-22",
+  "region": "Haut-Var/Haut-Verdon",
+  "danger_level": 2,
+  "danger": "moderate",
+  "ratings": [
+   {
+    "level": "low",
+    "lower_bound": null,
+    "upper_bound": 2000,
+    "period": "all_day"
+   },
+   {
+    "level": "moderate",
+    "lower_bound": 2000,
+    "upper_bound": null,
+    "period": "all_day"
+   }
+  ],
+  "problems": [],
+  "published_at": "2026-12-22T15:00:00+01:00",
+  "valid_from": "2026-12-22T15:00:00+01:00",
+  "valid_until": "2026-12-23T18:00:00+01:00"
+ },
+ "source_details": {
+  "conditions": [
+   {
+    "url": "https://meteofrance.com/",
+    "attribution_required": null
+   }
+  ],
+  "resort_info": [
+   {
+    "url": "https://hiver.auron.com/",
+    "attribution_required": null
+   }
+  ]
+ }
+}

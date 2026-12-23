@@ -1,0 +1,76 @@
+{
+ "$schema": "https://liftradar.eu/schema/resort-details.schema.json",
+ "id": "serre-chevalier",
+ "country": "fr",
+ "fetched_at": "2026-12-23T09:41:05.104422+01:00",
+ "updated_at": "2026-12-23T09:34:47.265000+01:00",
+ "source": "https://www.serre-chevalier.com/",
+ "lifts": [
+  {
+   "id": "telecabine-prorel-2",
+   "ref": null,
+   "name": "Télécabine PROREL 2",
+   "type": "gondola",
+   "status": "open",
+   "length_m": null,
+   "map_length_m": 2410,
+   "capacity_per_hour": null,
+   "bottom_m": null,
+   "top_m": null,
+   "map_bottom_m": 1622,
+   "map_top_m": 2352,
+   "stations": null
+  },
+  {
+   "id": "telesiege-croix-la-nore",
+   "ref": null,
+   "name": "Télésiège CROIX LA NORE",
+   "type": "chairlift",
+   "status": "open",
+   "length_m": null,
+   "map_length_m": 390,
+   "capacity_per_hour": null,
+   "bottom_m": null,
+   "top_m": null,
+   "map_bottom_m": 2268,
+   "map_top_m": 2374,
+   "stations": null
+  }
+ ],
+ "slopes": [
+  {
+   "id": "bergers",
+   "ref": null,
+   "name": "BERGERS",
+   "difficulty": "easy",
+   "colour": "green",
+   "status": "open",
+   "length_m": null,
+   "map_length_m": 980,
+   "map_bottom_m": 2281,
+   "map_top_m": 2406
+  },
+  {
+   "id": "pelvoux",
+   "ref": null,
+   "name": "PELVOUX",
+   "difficulty": "easy",
+   "colour": "green",
+   "status": "open",
+   "length_m": null,
+   "map_length_m": 780,
+   "map_bottom_m": 2264,
+   "map_top_m": 2375
+  }
+ ],
+ "bottom": {
+  "lat": 44.89677,
+  "lon": 6.63001,
+  "elevation_m": 1204
+ },
+ "top": {
+  "lat": 44.93487,
+  "lon": 6.49148,
+  "elevation_m": 2764
+ }
+}

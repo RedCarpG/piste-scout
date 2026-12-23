@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { collect } from '../src/collect.ts';
+import { append, latest } from '../src/history.ts';
+import { cachedGetter } from '../src/http.ts';
+import type { GetJson } from '../src/http.ts';
+import { RESORTS } from '../src/resorts.ts';
+import type { Resort, Snapshot } from '../src/types.ts';
+
+const fixture = async (n: string) => JSON.parse(await readFile(new URL(`fixtures/${n}.json`, import.meta.url), 'utf8')) as unknown;
+const by = (id: string): Resort => RESORTS.find((r) => r.id === id)!;
+// Written from the documented response format, not recorded.
+const forecast = { hourly: { time: ['2026-12-23T10:00'], temperature_2m: [-4], snowfall: [1.5], rain: [0], wind_gusts_10m: [80], freezing_level_height: [1500] } };
+
+/** Answers by URL fragment; anything not listed fails. */
+const web = (routes: [string, unknown][]): GetJson => async (url) => {
+  const hit = routes.find(([part]) => url.includes(part));
+  if (!hit) throw new Error('HTTP 503');
+  return { body: hit[1], at: new Date().toISOString() };
+};
+const isola = async () => web([
+  ['liftradar', await fixture('liftradar-isola-2000')], ['open-piste', await fixture('openpiste-isola-2000')], ['open-meteo', forecast],
+]);
+
+test('reads every source and keeps where each value came from', async () => {
+  const s = await collect(by('isola-2000'), await isola());
+  assert.ok(s.summary.ok && s.avalanche.ok && s.detail.ok && s.weather.ok);
+  assert.equal(s.summary.data.liftsOpen, 13);
+  assert.equal(s.detail.source, 'open-piste');
+  assert.equal(s.weather.data[0]!.gustKmh, 80);
+  assert.equal(s.weather.data[0]!.visibilityM, null, 'a missing value is null, not 0');
+});
+
+test('avalanche level comes from the official bulletin, not from open-piste', async () => {
+  const other = (await fixture('openpiste-isola-2000')) as { weather: { avalanche_risk: number } };
+  assert.equal(other.weather.avalanche_risk, 3);
+  const s = await collect(by('isola-2000'), await isola());
+  assert.ok(s.avalanche.ok);
+  assert.equal(s.avalanche.data.level, 2);
+  assert.equal(s.avalanche.data.massif, 'Mercantour');
+});
+
+test('snowshoe trails are not pistes', async () => {
+  const s = await collect(by('isola-2000'), await isola());
+  assert.ok(s.detail.ok);
+  assert.ok(!s.detail.data.pistes.some((p) => p.name.includes('RAQUETTE')));
+});
+
+test('a resort without a report says so instead of showing zero open lifts', async () => {
+  const s = await collect(by('auron'), web([
+    ['details', { lifts: null, slopes: null }], ['liftradar', await fixture('liftradar-auron')], ['open-piste', await fixture('openpiste-auron')],
+  ]));
+  assert.ok(s.summary.ok);
+  assert.equal(s.summary.data.state, 'no_report');
+  assert.equal(s.summary.data.liftsOpen, null);
+  assert.equal(s.detail.ok, false);
+});
+
+test('uses LiftRadar for pistes when open-piste has none', async () => {
+  const s = await collect(by('serre-chevalier'), web([['details', await fixture('liftradar-details-serre-chevalier')]]));
+  assert.ok(s.detail.ok);
+  assert.equal(s.detail.source, 'LiftRadar');
+  assert.deepEqual(s.detail.data.pistes[0], { name: 'BERGERS', difficulty: 'green', state: 'open', grooming: 'unknown' });
+});
+
+test('one failing source leaves the others alone', async () => {
+  const s = await collect(by('isola-2000'), web([['open-piste', await fixture('openpiste-isola-2000')]]));
+  assert.ok(!s.summary.ok && !s.weather.ok && s.detail.ok);
+});
+
+test('a failed source falls back to the last value, marked stale, for one day', async () => {
+  const good = await collect(by('isola-2000'), await isola()), down = web([]);
+  const s = await collect(by('isola-2000'), down, good);
+  assert.ok(s.summary.ok && s.detail.ok);
+  assert.ok(s.summary.stale && s.detail.stale);
+  const old = structuredClone(good);
+  for (const v of [old.summary, old.detail]) if (v.ok) v.readAt = new Date(Date.now() - 25 * 3_600_000).toISOString();
+  const t = await collect(by('isola-2000'), down, old);
+  assert.ok(!t.summary.ok && !t.detail.ok);
+});
+
+test('history only grows when something changed', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ps-')), s = await collect(by('isola-2000'), await isola());
+  assert.equal(await append(dir, s), true);
+  const again = structuredClone(s) as Snapshot;
+  if (again.summary.ok) again.summary.readAt = '2030-01-01T00:00:00.000Z';
+  assert.equal(await append(dir, again), false);
+  if (again.summary.ok) again.summary.data.liftsOpen = 14;
+  assert.equal(await append(dir, again), true);
+  assert.deepEqual(await latest(dir, s.resort), again);
+});
+
+test('asks a source at most once an hour, then revalidates', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ps-')), seen: (string | null)[] = [];
+  let now = 1_000_000;
+  const fake = (async (_: unknown, init?: RequestInit) => {
+    const tag = new Headers(init?.headers).get('if-none-match');
+    seen.push(tag);
+    return tag ? new Response(null, { status: 304 }) : new Response('{"a":1}', { headers: { etag: '"x"' } });
+  }) as typeof fetch;
+  const get = cachedGetter(dir, fake, () => now);
+  await get('https://example.com/a'); await get('https://example.com/a');
+  assert.deepEqual(seen, [null]);
+  now += 3_600_001;
+  const r = await get('https://example.com/a');
+  assert.deepEqual(seen, [null, '"x"']);
+  assert.deepEqual(r, { body: { a: 1 }, at: new Date(now).toISOString() });
+});
