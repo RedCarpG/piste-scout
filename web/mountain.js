@@ -117,11 +117,14 @@ void main(){
   vec3 c=mix(vec3(.040,.063,.112),vec3(.470,.565,.715),pow(lit,1.7)); c+=vec3(.012,.018,.032)*n.y; c*=mix(1.,.55,steep); c*=1.+.38*bend; c*=1.+.45*smoothstep(7000.,2500.,d);
   // Snow as deep as reported: depth is cm at the base and at the top, and their heights. In between it is interpolated; where it is thin, and first where it is steep, the ground shows.
   float cm=max(0.,mix(depth.x,depth.y,min(1.2,(l.x-depth.z)/(depth.w-depth.z))));
-  float patchy=noise(w.xz*.011)*.6+noise(w.xz*.047)*.4,bare=1.-smoothstep(6.,30.,cm*mix(1.,.28,smoothstep(.90,.62,n.y))+(patchy-.5)*34.*smoothstep(130.,40.,cm));
-  c=mix(c*(1.14+.12*fresh),vec3(.072,.070,.078)*(.45+1.5*lit)*(.75+.5*patchy),bare*.9);
+  float patchy=.5,bare=0.;
+  if(cm<130.) { patchy=noise(w.xz*.011)*.6+noise(w.xz*.047)*.4; bare=1.-smoothstep(6.,30.,cm*mix(1.,.28,smoothstep(.90,.62,n.y))+(patchy-.5)*34.*smoothstep(130.,40.,cm)); }
+  c=mix(c*(1.12+.08*fresh),vec3(.072,.070,.078)*(.45+1.5*lit)*(.75+.5*patchy),bare*.9);
   c+=vec3(.055,.080,.121)*pow(1.-max(0.,dot(n,-v)),4.);
   c=mix(c,vec3(.56,.68,.88),max(iso(l.x,20.,0.)*.075,iso(l.x,100.,.2)*.22)*(1.-.4*steep));
   c=mix(c*(1.+.22*fine),tree*(1.+.3*close),wood*.88);
+  // The brightest snow stays blue instead of running into white.
+  if(c.b>.7) c*=(.7+.24*(1.-exp((.7-c.b)/.24)))/c.b;
   // A little mist where it is low and far away.
   c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);

@@ -337,7 +337,7 @@ async function load() {
     picked = (sameRider && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || longest(of('good')) || longest(of('ok')) || choice()[0] || null;
     const o = d.summary.origin;
     snowfall(falling());
-    $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}${falling() >= 0.1 ? ' · ' : ''}`;
+    $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
     if (falling() >= 0.1) $('when').append(el('span', '', T.snowing));
     way = null; if (S.mode === 'route') { picked = null; checkStops(); }
     stats(); crowd(); notices(); legend(); run(); list();

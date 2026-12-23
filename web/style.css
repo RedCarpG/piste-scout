@@ -23,7 +23,7 @@ a { color: var(--dim); }
 #resort { font: 300 46px/1.15 Jost, system-ui, sans-serif; appearance: none; field-sizing: content; max-width: 100%; padding-right: 34px; background: linear-gradient(45deg, transparent 50%, var(--dim) 50%) right 11px top 26px / 8px 8px no-repeat, linear-gradient(-45deg, transparent 50%, var(--dim) 50%) right 3px top 26px / 8px 8px no-repeat; }
 #resort option { font-size: 17px; background: #111827; }
 #when, #message { color: var(--dim); }
-#when span { display: inline-block; }
+#when span::before { content: ' · '; }
 #message { color: var(--gold); }
 #bar { position: absolute; z-index: 3; right: var(--edge); top: 32px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 14px; max-width: calc(100% - 2 * var(--edge) - 270px); align-items: center; }
 /* Switches look like switches: a box around the choices, the one that is on filled in. */
@@ -207,6 +207,8 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #scene > header { top: 12px; right: 18px; }
   #resort { font-size: 32px; padding-right: 28px; background-position: right 11px top 17px, right 3px top 17px; }
   #when, #message { font-size: 14px; }
+  #when span { display: block; }
+  #when span::before { content: none; }
   #camera { top: calc(var(--picture) - 50px); right: 10px; bottom: auto; }
   #hint { display: none; }
   #tags span { height: 20px; padding: 0 6px; font-size: 11.5px; background: #0a111f99; box-shadow: none; }
