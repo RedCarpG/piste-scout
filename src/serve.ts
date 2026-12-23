@@ -16,16 +16,14 @@ import type { Resort, Snapshot } from './types.ts';
 export interface ServeOptions { port: number; home: string; snapshot: (r: Resort) => Promise<Snapshot>; defaults: Record<string, unknown> }
 
 const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webp': 'image/webp',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.gz': 'application/octet-stream',
 };
-const maplibre = new URL('./', import.meta.resolve('maplibre-gl'));
 /** The only files the page may load: a name looked up in a list, never a path from the request. */
 const FILES = new Map<string, URL>([
   ['/', new URL('../web/index.html', import.meta.url)],
-  ...['app.js', 'map.js', 'text.js', 'style.css'].map((f) => [`/${f}`, new URL(`../web/${f}`, import.meta.url)] as const),
-  ...['maplibre-gl.mjs', 'maplibre-gl-worker.mjs', 'maplibre-gl-shared.mjs', 'maplibre-gl.css'].map((f) => [`/maplibre/${f}`, new URL(f, maplibre)] as const),
-  ...RESORTS.flatMap((r) => ['json', 'webp'].map((e) => [`/terrain/${r.id}.${e}`, new URL(`../data/terrain/${r.id}.${e}`, import.meta.url)] as const)),
+  ...['app.js', 'mountain.js', 'text.js', 'style.css', 'jost.woff2'].map((f) => [`/${f}`, new URL(`../web/${f}`, import.meta.url)] as const),
+  ...RESORTS.flatMap((r) => ['json', 'relief.gz'].map((e) => [`/terrain/${r.id}.${e}`, new URL(`../data/terrain/${r.id}.${e}`, import.meta.url)] as const)),
 ]);
 
 class HttpError extends Error {

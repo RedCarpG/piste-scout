@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { addDays, crowd, loadCalendar, parisDay } from './crowd.ts';
 import type { CrowdLevel } from './crowd.ts';
 import { LEVELS as CROWD_LEVELS, logCrowd } from './crowdlog.ts';
+import { serve } from './serve.ts';
 import { append, cachedGetter, collect, crowdDays, crowdLevelText, crowdText, latest, loadTerrain, pisteRows, RESORTS } from './index.ts';
 import type { Discipline, Lang, Level, Resort, Rider, Snapshot, Sourced } from './index.ts';
 import { isRunning } from './report.ts';
@@ -15,7 +16,7 @@ piste-scout pistes <resort>            pistes open today, with advice for you
 piste-scout crowd <resort>             how busy the next 7 days may be
 piste-scout crowd <resort> --log quiet|medium|busy|peak [--date YYYY-MM-DD]
                                        note how it really was, to correct the estimate later
-piste-scout serve [--port 8765]        piste map in your browser
+piste-scout serve [--port 8765]        dashboard in your browser
 
   --discipline snowboard|ski   --level beginner|intermediate|advanced
   --lang en|zh
@@ -127,12 +128,8 @@ async function main(): Promise<void> {
   } else if (command === 'serve') {
     const port = Number(v.port ?? 8765);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new UsageError('--port must be a number from 1 to 65535');
-    // Only the map needs an installed package, so the other commands work without one.
-    const { serve } = await import('./serve.ts').catch((e: NodeJS.ErrnoException) => {
-      throw e.code === 'ERR_MODULE_NOT_FOUND' ? new UsageError('The map needs one package. Run npm install first.') : e;
-    });
     await serve({ port, home, snapshot, defaults: { resort: Array.isArray(c.resorts) ? c.resorts[0] : undefined, discipline: c.discipline, level: c.level, lang: c.lang } });
-    console.log(`Piste map: http://127.0.0.1:${port}  (Ctrl+C to stop)`);
+    console.log(`Piste Scout: http://127.0.0.1:${port}  (Ctrl+C to stop)`);
   } else throw new UsageError(`Unknown command "${command}"\n\n${HELP}`);
 }
 

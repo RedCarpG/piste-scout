@@ -6,11 +6,13 @@
 
 Piste Scout 把雪场公布的信息（缆车、雪道、雪深、雪崩公报）和真实地形对在一起，算出每条雪道最陡的一段和最长的平路：单板能知道哪里要下来走，新手能知道哪条绿道藏着陡坡。
 
-**目前是早期版本**，有命令行和本机雪道地图，支持法国南阿尔卑斯的四家雪场：Isola 2000、Valberg、Auron、Serre Chevalier。计划中：预警、正式的看板界面、3D 地形和雪道预览。
+![Isola 2000 夜景：真实地形，适合的雪道是金色](docs/dashboard.jpg)
+
+**目前是早期版本**，有命令行和本机看板，支持法国南阿尔卑斯的四家雪场：Isola 2000、Valberg、Auron、Serre Chevalier。计划中：发到手机的预警、第一人称雪道预览。
 
 ## 使用
 
-需要 Node 22.18 或更高版本，不用编译。只有地图需要先 `npm install`。
+需要 Node 22.18 或更高版本，不用编译，也不用安装依赖。
 
 ```
 git clone https://github.com/RedCarpG/piste-scout
@@ -18,12 +20,10 @@ cd piste-scout
 node src/cli.ts status
 node src/cli.ts pistes isola-2000 --discipline snowboard --level advanced
 node src/cli.ts crowd isola-2000 --lang zh
-
-npm install
-node src/cli.ts serve        # 雪道地图：http://127.0.0.1:8765
+node src/cli.ts serve        # 看板：http://127.0.0.1:8765
 ```
 
-地图可按难度或适合程度上色，标出长平路；选中一条雪道会显示最陡的一段。不加载其他网站的底图，只在本机能访问。
+看板显示真实的山，高度没有夸张。颜色只回答「该滑哪条」：金色适合你，红色是要避开的，其余是淡蓝，未开放的是虚线。拖动可旋转，点一条雪道看它的高度剖面。需要支持 WebGL 2 的浏览器，不加载其他网站的内容，只在本机能访问。
 
 加 `--json` 输出 JSON。默认设置写在 `~/.piste-scout/config.json`，格式见英文说明。
 
@@ -36,8 +36,8 @@ node src/cli.ts serve        # 雪道地图：http://127.0.0.1:8765
 - **坡度按夏天的地面算**，不含积雪。
 - **不规划路线。** 标为 good 的雪道，也可能要先经过更难的雪道才能到。
 - **对不上地图的雪道**标为 `unknown`，不猜。
-- **Auron** 目前没有来源能读到的当天报告，只有雪崩公报和天气。
+- **Auron** 目前没有来源能读到的当天报告，看板能显示各条雪道适不适合你，但不知道哪些开放。
 
 ## 许可
 
-代码：[MIT](LICENSE)。数据见 [DATA.md](DATA.md)，其中 `data/terrain/` 为 ODbL。
+代码：[MIT](LICENSE)。数据见 [DATA.md](DATA.md)，其中 `data/terrain/` 里的雪道为 ODbL。

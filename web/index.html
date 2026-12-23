@@ -3,33 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070b14">
 <title>Piste Scout</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/maplibre/maplibre-gl.css">
+<link rel="preload" href="/jost.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
-<script type="importmap">{ "imports": { "maplibre-gl": "/maplibre/maplibre-gl.mjs" } }</script>
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header>
-  <select id="resort" data-label="resort"></select>
-  <div class="seg" id="discipline" role="group" data-label="discipline"></div>
-  <div class="seg" id="level" role="group" data-label="level"></div>
-  <button id="lang" type="button"></button>
-</header>
-<main>
-  <section id="stage">
-    <div id="map"></div>
-    <div id="tools"><div class="seg" id="colour" role="group" data-label="colour"></div><ul id="legend"></ul></div>
-    <p id="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> (ODbL) · <a href="https://openskidata.org" target="_blank" rel="noreferrer">OpenSkiData</a> · IGN LiDAR HD</p>
-    <div id="card" hidden></div>
-  </section>
-  <aside>
-    <p id="message" role="status"></p>
-    <section id="today"></section>
-    <section id="crowd"></section>
-    <section id="pistes"></section>
-  </aside>
-</main>
+<div id="scene">
+  <canvas id="mountain" role="img"></canvas>
+  <div id="tags" aria-hidden="true"></div>
+  <header><h1><select id="resort" data-label="resort"></select></h1><p id="when"></p><p id="message" role="status"></p></header>
+  <div id="rider"><div class="tabs" id="discipline" role="group" data-label="discipline"></div><div class="tabs" id="level" role="group" data-label="level"></div><button id="lang" type="button"></button></div>
+  <div id="camera"><span id="hint"></span><button type="button" id="all"></button><button type="button" id="in">＋</button><button type="button" id="out">－</button></div>
+  <section id="run" aria-live="polite"></section>
+  <nav id="list" data-label="pistes"></nav>
+</div>
+<dl id="stats"></dl>
+<main><section id="crowd"></section><section id="resorts"></section><section id="notices"></section></main>
+<footer id="sources"></footer>
 </body>
 </html>

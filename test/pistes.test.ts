@@ -9,7 +9,7 @@ import type { PisteStatus, TerrainPiste } from '../src/types.ts';
 
 const status = (name: string, o: Partial<PisteStatus> = {}): PisteStatus => ({ name, difficulty: 'green', state: 'open', grooming: 'groomed', ...o });
 const run = (name: string, o: Partial<TerrainPiste> = {}): TerrainPiste =>
-  ({ id: name, name, difficulty: 'green', lengthM: 500, dropM: 60, avgPct: 12, maxPct: 20, flatM: 0, aspect: 'N', flatAt: null, steepAt: [0, 50], line: [], ...o });
+  ({ id: name, name, difficulty: 'green', lengthM: 500, dropM: 60, avgPct: 12, maxPct: 20, flatM: 0, aspect: 'N', flatAt: null, steepAt: [0, 50], profile: [], line: [], ...o });
 
 test('Lambert-93 agrees with PROJ', () => {
   const [x, y] = toLambert93(7.1454, 44.1869);

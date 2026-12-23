@@ -4,12 +4,15 @@ import { fit } from './fit.ts';
 import type { Rider, Verdict } from './fit.ts';
 import { matchLifts, matchPistes } from './match.ts';
 import { crowdText, fitText } from './text.ts';
+import { noticeText, notices } from './notices.ts';
 import type { Lang } from './text.ts';
-import type { Difficulty, Grooming, OpenState, Resort, Snapshot, Sourced, TerrainFile } from './types.ts';
+import type { Difficulty, Grooming, OpenState, PisteStatus, Resort, Snapshot, Sourced, TerrainFile, TerrainPiste } from './types.ts';
 
 export type Origin = Omit<Extract<Sourced<unknown>, { ok: true }>, 'data'> | Extract<Sourced<unknown>, { ok: false }>;
 export interface PisteRow {
   name: string; difficulty: Difficulty | null; state: OpenState; grooming: Grooming; verdict: Verdict; reasons: string[];
+  /** What a piste to avoid is avoided for, if it shows on the terrain. */
+  issue: 'steep' | 'flat' | null;
   /** Ids of the runs on the map. */
   runs: string[];
 }
@@ -22,15 +25,24 @@ export const origin = (s: Sourced<unknown>): Origin => {
 };
 export const isRunning = (s: OpenState) => s === 'open' || s === 'scheduled';
 
+const row = (rider: Rider, status: PisteStatus, t: TerrainPiste[], lang: Lang): PisteRow => {
+  const f = fit(rider, status, t), why = f.verdict === 'avoid' ? f.reasons.map((x) => x.code) : [];
+  return { ...status, verdict: f.verdict, reasons: f.reasons.map((x) => fitText(x, lang)), issue: why.includes('steepest') ? 'steep' : why.includes('flat') ? 'flat' : null, runs: t.map((x) => x.id) };
+};
+const order: Record<Verdict, number> = { good: 0, ok: 1, avoid: 2, unknown: 3 };
+const best = (a: PisteRow, b: PisteRow) => +isRunning(b.state) - +isRunning(a.state) || order[a.verdict] - order[b.verdict] || a.name.localeCompare(b.name);
+
+/** Named pistes of the map, for a resort without a report: how they suit the rider, but not whether they are open. */
+function mapRows(terrain: TerrainFile, rider: Rider, lang: Lang): PisteRow[] {
+  const groups = Map.groupBy(terrain.pistes.filter((p) => p.name && p.difficulty), (p) => `${p.name} ${p.difficulty}`);
+  return [...groups.values()].map((t) => row(rider, { name: t[0]!.name, difficulty: t[0]!.difficulty, state: 'unknown', grooming: 'unknown' }, t, lang)).sort(best);
+}
+
 export function pisteRows(r: Resort, s: Snapshot, terrain: TerrainFile, rider: Rider, lang: Lang): PisteRow[] {
   if (!s.detail.ok) return [];
-  const order: Record<Verdict, number> = { good: 0, ok: 1, avoid: 2, unknown: 3 };
   return matchPistes(s.detail.data.pistes, terrain.pistes, r)
-    .map(({ status, terrain: t }) => {
-      const f = fit(rider, status, t);
-      return { ...status, verdict: f.verdict, reasons: f.reasons.map((x) => fitText(x, lang)), runs: t.map((x) => x.id) };
-    })
-    .sort((a, b) => +isRunning(b.state) - +isRunning(a.state) || order[a.verdict] - order[b.verdict] || a.name.localeCompare(b.name));
+    .map(({ status, terrain: t }) => row(rider, status, t, lang))
+    .sort(best);
 }
 
 export function crowdDays(r: Resort, s: Snapshot, calendar: Calendar, days = 7, today = parisDay()) {
@@ -43,16 +55,19 @@ export function crowdDays(r: Resort, s: Snapshot, calendar: Calendar, days = 7, 
 
 /** Everything one screen needs about a resort. */
 export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: Calendar, rider: Rider, lang: Lang) {
+  const crowds = crowdDays(r, s, calendar);
   return {
-    resort: { id: r.id, name: r.name, website: r.website },
+    resort: { id: r.id, name: r.name, website: r.website, view: r.view },
     rider,
     summary: { origin: origin(s.summary), data: s.summary.ok ? s.summary.data : null },
     avalanche: { origin: origin(s.avalanche), data: s.avalanche.ok ? s.avalanche.data : null },
     weather: { origin: origin(s.weather), data: s.weather.ok ? s.weather.data : null },
     detail: origin(s.detail),
-    pistes: pisteRows(r, s, terrain, rider, lang),
+    /** Without a report: the pistes of the map, all with state `unknown`. */
+    pistes: s.detail.ok ? pisteRows(r, s, terrain, rider, lang) : mapRows(terrain, rider, lang),
     lifts: s.detail.ok ? matchLifts(s.detail.data.lifts, terrain.lifts, r).map((m) => ({ ...m.status, line: m.terrain?.id ?? null })) : [],
-    crowd: crowdDays(r, s, calendar).map((c): CrowdRow => ({ date: c.date, level: c.level, reasons: c.reasons.map((x) => crowdText(x, lang)) })),
+    notices: notices(s, crowds).map((n) => noticeText(n, lang)),
+    crowd: crowds.map((c): CrowdRow => ({ date: c.date, level: c.level, reasons: c.reasons.map((x) => crowdText(x, lang)) })),
   };
 }
 export type Report = ReturnType<typeof report>;

@@ -30,7 +30,7 @@ export function resample(xy: [number, number][]): [number, number][] {
 }
 
 const NAMES = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-type Metrics = Omit<TerrainPiste, 'id' | 'name' | 'difficulty' | 'line'>;
+type Metrics = Omit<TerrainPiste, 'id' | 'name' | 'difficulty' | 'line' | 'profile'>;
 
 /** Slope figures from points STEP_M apart and their heights. `reversed`: the line was given bottom first. */
 export function measure(xy: [number, number][], heights: number[]): (Metrics & { reversed: boolean }) | null {

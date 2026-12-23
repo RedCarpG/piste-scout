@@ -17,14 +17,12 @@
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc",
     "check": "npm run typecheck && npm test",
-    "terrain": "node scripts/build-terrain.ts"
+    "terrain": "node scripts/build-terrain.ts",
+    "relief": "node scripts/build-relief.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "sharp": "^0.35.6",
     "typescript": "^5.8.0"
-  },
-  "dependencies": {
-    "maplibre-gl": "^6.23.1"
   }
 }

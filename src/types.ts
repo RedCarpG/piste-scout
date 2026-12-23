@@ -21,6 +21,8 @@ export interface Resort {
   zone: Zone;
   /** Mostly visited from a nearby town for the day, rather than for a week. */
   dayTrips: boolean;
+  /** Where the 3D view first looks from: compass bearing of the camera and its angle above the horizon. */
+  view: { from: number; above: number };
   /** Status name (normalised) -> map names, for pairs checked by hand. */
   aliases?: Record<string, string[]>;
   liftAliases?: Record<string, string[]>;
@@ -89,6 +91,8 @@ export interface TerrainPiste {
   /** Where the longest flat and the steepest 50 m are, in metres from the top. */
   flatAt: [from: number, to: number] | null;
   steepAt: [from: number, to: number];
+  /** Heights at 49 evenly spaced points from the top, in metres. */
+  profile: number[];
   /** Always from the top down. */
   line: LonLat[];
 }
@@ -98,8 +102,6 @@ export interface TerrainFile {
   resort: string;
   builtAt: string;
   sources: string[];
-  /** Corners of the background image: west, south, east, north. */
-  bounds: [number, number, number, number];
   pistes: TerrainPiste[];
   lifts: TerrainLift[];
 }

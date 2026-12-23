@@ -9,6 +9,8 @@ export { RESORTS } from './resorts.ts';
 export { loadTerrain } from './terrain.ts';
 export { crowd, loadCalendar } from './crowd.ts';
 export type { Calendar, Crowd, CrowdLevel, CrowdReason } from './crowd.ts';
+export { notices, noticeText, NOTICE } from './notices.ts';
+export type { Notice } from './notices.ts';
 export { crowdDays, pisteRows, report } from './report.ts';
 export type { Report } from './report.ts';
 export { crowdLevelText, crowdText, fitText } from './text.ts';

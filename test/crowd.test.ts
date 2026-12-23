@@ -64,12 +64,12 @@ test('server: serves the page, refuses other hosts, forms and paths', async (t) 
     });
     req.on('error', reject).end(o.body);
   });
-  for (const p of ['/', '/map.js', '/maplibre/maplibre-gl.mjs', '/terrain/auron.webp']) assert.equal((await call(p)).status, 200, p);
+  for (const p of ['/', '/mountain.js', '/jost.woff2', '/terrain/auron.json', '/terrain/auron.relief.gz']) assert.equal((await call(p)).status, 200, p);
   for (const p of ['/../package.json', '/terrain/..%2f..%2fpackage.json', '/api/resorts/nope']) assert.equal((await call(p)).status, 404, p);
   assert.equal((await call('/api/resorts', { headers: { host: 'evil.test' } })).status, 403);
   const report = JSON.parse((await call('/api/resorts/isola-2000?lang=zh')).text);
   assert.equal(report.crowd.length, 7);
-  assert.deepEqual(report.pistes, []);
+  assert.ok(report.pistes.length > 20 && report.pistes.every((p: { state: string }) => p.state === 'unknown'), 'without a report the map still says what suits you');
   const post = (type: string, actual: string) => call('/api/crowd-log', { method: 'POST', headers: { 'content-type': type }, body: JSON.stringify({ resort: 'auron', actual }) });
   assert.equal((await post('text/plain', 'busy')).status, 415);
   assert.equal((await post('application/json', 'lots')).status, 400);
