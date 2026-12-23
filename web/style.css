@@ -129,6 +129,11 @@ a { color: var(--dim); }
 #tags { position: absolute; z-index: 1; inset: 0; pointer-events: none; overflow: hidden; }
 #tags span { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 12px; white-space: nowrap; font-size: 13px; font-weight: 500; color: #dfe7f3; background: #0a111fd9; box-shadow: 0 0 0 1px #ffffff1f; }
 #tags .grade { width: 8px; height: 8px; margin-right: 6px; }
+#tags span { transition: opacity .22s, visibility .22s; }
+#tags .off { opacity: 0; visibility: hidden; }
+#tags .on { z-index: 1; }
+#tags .over { z-index: 2; }
+@starting-style { #tags span { opacity: 0; } }
 #tags .good { color: #ffdca6; }
 #tags .shut { color: #a9b7cc; background: #0a111fb0; }
 #tags .bare { padding: 0 3px; background: none; box-shadow: none; }
