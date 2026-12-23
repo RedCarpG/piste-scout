@@ -260,8 +260,11 @@ function crowd() {
     b.setAttribute('aria-pressed', data.noted === l);
     return b;
   }), data.noted ? el('small', '', api.here ? T.notedHere : T.noted) : null);
-  $('crowd').replaceChildren(el('h2', '', T.crowd), chart, el('p', 'note', `${days[day].reasons.join(T.stop)}${S.lang === 'zh' ? '。' : '. '}${T.crowdNote}`), log);
+  $('crowd').replaceChildren(el('h2', '', T.crowd), chart, el('p', 'note', `${days[day].reasons.join(T.stop)}${S.lang === 'zh' ? '。' : '. '}${T.crowdNote}`), log, cameras());
 }
+/** Links to the resort's own live pictures, those with a lift station first: a look at the queue beats the estimate. */
+const cameras = () => el('div', 'cameras', el('h3', '', T.cameras), el('p', 'note', T.camerasNote),
+  el('dl', '', ...['lift', 'slopes', 'village'].flatMap((k) => { const all = data.cameras.filter((c) => c.shows === k); return all.length ? [el('dt', '', T.shows[k]), el('dd', '', ...all.map((c) => link(c.name, c.url)))] : []; })));
 function compare(reports) {
   const cell = (v, c) => el('td', c, v);
   $('resorts').replaceChildren(el('h2', '', T.resorts), el('div', 'scroll', el('table', '', el('thead', '', el('tr', '', ...[T.resort, T.lifts, T.pistes, T.depth, T.avalanche, T.good].map((x) => el('th', '', x)))),

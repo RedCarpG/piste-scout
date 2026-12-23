@@ -171,6 +171,13 @@ main h2 { font: inherit; font-size: 17px; font-weight: 500; margin-bottom: 16px;
 .log button { min-height: 36px; border-bottom: 2px solid transparent; }
 .log button[aria-pressed=true] { color: var(--ink); border-color: var(--gold); }
 .log small { color: var(--gold); }
+.cameras { margin-top: 30px; }
+.cameras h3 { font: inherit; font-weight: 500; }
+.cameras .note { margin: 4px 0 8px; }
+.cameras dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 18px; align-items: baseline; }
+.cameras dt { color: var(--dim); }
+.cameras dd { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; }
+.cameras a { display: inline-flex; align-items: center; min-height: 40px; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 td, th { padding: 9px 18px 9px 0; border-bottom: 1px solid var(--line); font-weight: 400; text-align: left; white-space: nowrap; }

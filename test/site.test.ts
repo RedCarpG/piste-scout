@@ -42,4 +42,5 @@ test('site: a full report without a server, and notes kept in the browser', asyn
   assert.ok(r.summary.data!.liftsOpen === 13 && r.pistes.some((p) => p.verdict === 'good') && r.crowd.length === 7);
   assert.ok(!r.weather.origin.ok, 'a source that fails does not stop the others');
   assert.equal(r.noted, 'busy');
+  assert.equal(r.cameras[0]!.shows, 'lift');
 });
