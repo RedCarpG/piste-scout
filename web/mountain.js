@@ -269,7 +269,7 @@ export function createMountain(canvas, tags, onPick) {
   return {
     /** Shows another resort. `next` as in show(). */
     async load(t, first, next) {
-      const r = await readRelief(`/terrain/${t.resort}.relief.gz`);
+      const r = await readRelief(`terrain/${t.resort}.relief.gz`);
       relief = r; terrain = t; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
       build(); camera = home(); kick();
     },

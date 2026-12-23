@@ -1,14 +1,16 @@
-import { createMountain } from '/mountain.js';
-import { TEXT } from '/text.js';
+import { api } from './api.js';
+import { createMountain } from './mountain.js';
+import { TEXT } from './text.js';
 
 const $ = (id) => document.getElementById(id);
 /** Elements are built from text, never from HTML: names come from other websites. */
 const el = (tag, className, ...kids) => { const e = document.createElement(tag); if (className) e.className = className; e.append(...kids.filter((k) => k !== null && k !== undefined)); return e; };
+const link = (text, href) => Object.assign(el('a', '', text), { href, target: '_blank', rel: 'noreferrer' });
 const button = (className, onclick, ...kids) => Object.assign(el('button', className, ...kids), { type: 'button', onclick });
 const svg = (tag, attributes, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v); e.append(...kids); return e; };
 
 const saved = (() => { try { return JSON.parse(localStorage.getItem('piste-scout')) ?? {}; } catch { return {}; } })();
-const { defaults, resorts } = await (await fetch('/api/resorts')).json();
+const { defaults, resorts } = await api.resorts();
 const one = (allowed, ...values) => values.find((v) => allowed.includes(v)) ?? allowed[0];
 const S = {
   resort: one(resorts.map((r) => r.id), saved.resort, defaults.resort),
@@ -37,7 +39,8 @@ const nice = (p) => tidy(terrain.pistes.find((r) => p.runs.includes(r.id) && pla
 const lang = () => (S.lang === 'zh' ? 'zh-CN' : 'en-GB');
 const on = (date, options) => new Date(`${date}T12:00:00Z`).toLocaleDateString(lang(), { timeZone: 'UTC', ...options });
 const clock = (iso) => new Date(iso).toLocaleString(lang(), { timeZone: 'Europe/Paris', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-const age = (o) => (o.ok ? `${o.source}, ${o.reportedAt ? `${clock(o.reportedAt)} ${T.reported}` : `${clock(o.readAt)} ${T.read}`}${o.stale ? ` (${T.stale})` : ''}` : `${o.source}, ${T.missing}`);
+const HOMES = { LiftRadar: 'https://liftradar.eu', 'open-piste': 'https://open-piste.raed.workers.dev', 'Open-Meteo': 'https://open-meteo.com', 'Météo-France via LiftRadar': 'https://meteofrance.com' };
+const age = (o) => [HOMES[o.source] ? link(o.source, HOMES[o.source]) : o.source, o.ok ? `, ${o.reportedAt ? `${clock(o.reportedAt)} ${T.reported}` : `${clock(o.readAt)} ${T.read}`}${o.stale ? ` (${T.stale})` : ''}` : `, ${T.missing}`];
 
 function tabs(id, options) {
   $(id).replaceChildren(...options.map((value) => {
@@ -123,13 +126,13 @@ function crowd() {
   }));
   const log = el('div', 'log', el('span', '', T.actual), ...['quiet', 'medium', 'busy', 'peak'].map((l) => {
     const b = button('', async () => {
-      const mine = data, res = await fetch('/api/crowd-log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ resort: mine.resort.id, actual: l }) }).catch(() => null);
-      if (!res?.ok) { $('message').textContent = T.failed; return; }
+      const mine = data;
+      try { await api.note(mine.resort.id, l); } catch { $('message').textContent = T.failed; return; }
       mine.noted = l; if (mine === data) crowd();
     }, T[l]);
     b.setAttribute('aria-pressed', data.noted === l);
     return b;
-  }), data.noted ? el('small', '', T.noted) : null);
+  }), data.noted ? el('small', '', api.here ? T.notedHere : T.noted) : null);
   $('crowd').replaceChildren(el('h2', '', T.crowd), chart, el('p', 'note', `${days[day].reasons.join(T.stop)}${S.lang === 'zh' ? '。' : '. '}${T.crowdNote}`), log);
 }
 function compare(reports) {
@@ -145,10 +148,10 @@ function compare(reports) {
 }
 function notices() {
   $('notices').replaceChildren(el('h2', '', T.notices), data.notices.length ? el('ul', '', ...data.notices.map(([subject, text]) => el('li', '', el('b', '', subject), text))) : el('p', 'note', T.noNotices),
-    Object.assign(el('a', '', `${T.website} ›`), { href: data.resort.website, target: '_blank', rel: 'noreferrer' }));
-  const link = (text, href) => Object.assign(el('a', '', text), { href, target: '_blank', rel: 'noreferrer' });
-  $('sources').replaceChildren(...[[T.status, age(data.summary.origin)], [T.pisteList, age(data.detail)], [T.avalanche, age(data.avalanche.origin)], [T.weather, age(data.weather.origin)]].map(([k, v]) => el('span', '', `${k}: ${v}`)),
-    el('span', '', `${T.map}: © `, link('OpenStreetMap', 'https://www.openstreetmap.org/copyright'), ' (ODbL), ', link('OpenSkiData', 'https://openskidata.org')), el('span', '', `${T.relief}: IGN LiDAR HD, Copernicus DEM (© DLR, Airbus, EU / ESA)`));
+    ...data.resort.bulletins.map((b) => el('p', '', link(`${T.bulletin(b.name)} ›`, b.url))), link(`${T.website} ›`, data.resort.website));
+  $('sources').replaceChildren(...[[T.status, age(data.summary.origin)], [T.pisteList, age(data.detail)], [T.avalanche, age(data.avalanche.origin)], [T.weather, age(data.weather.origin)]].map(([k, v]) => el('span', '', `${k}: `, ...v)),
+    el('span', '', `${T.map}: © `, link('OpenStreetMap', 'https://www.openstreetmap.org/copyright'), ' (ODbL), ', link('OpenSkiData', 'https://openskidata.org')), el('span', '', `${T.relief}: IGN LiDAR HD, Copernicus DEM (© DLR, Airbus, EU / ESA)`),
+    el('span', '', T.safety), link(T.code, 'https://github.com/RedCarpG/piste-scout'));
 }
 
 function drawing() {
@@ -164,14 +167,13 @@ function pick(p, move = true) {
   mountain?.choose(p?.runs ?? [], p?.verdict === 'avoid', move);
 }
 
-const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
 let shown = null;
 async function load() {
   localStorage.setItem('piste-scout', JSON.stringify(S)); chrome();
-  const mine = ++turn, q = new URLSearchParams({ discipline: S.discipline, level: S.level, lang: S.lang }), url = (id) => `/api/resorts/${id}?${q}`;
+  const mine = ++turn, rider = { discipline: S.discipline, level: S.level }, ask = (id) => api.report(id, rider, S.lang);
   $('message').textContent = T.loading;
   try {
-    const [d, t] = await Promise.all([get(url(S.resort)), terrain?.resort === S.resort ? terrain : get(`/terrain/${S.resort}.json`)]);
+    const [d, t] = await Promise.all([ask(S.resort), terrain?.resort === S.resort ? terrain : api.terrain(S.resort)]);
     if (mine !== turn) return; // a later choice is already loading
     const same = data?.resort.id === d.resort.id, sameRider = same && data.rider.discipline === d.rider.discipline && data.rider.level === d.rider.level, name = picked?.name, id = picked?.runs[0];
     data = d; terrain = t;
@@ -188,7 +190,7 @@ async function load() {
     document.body.dataset.ready = S.resort;
     const reports = new Map([[d.resort.id, d]]);
     compare(reports);
-    await Promise.all(resorts.filter((r) => r.id !== d.resort.id).map((r) => get(url(r.id)).then((x) => { reports.set(r.id, x); if (mine === turn) compare(reports); }, () => {})));
+    await Promise.all(resorts.filter((r) => r.id !== d.resort.id).map((r) => ask(r.id).then((x) => { reports.set(r.id, x); if (mine === turn) compare(reports); }, () => {})));
     if (mine === turn) document.body.dataset.compared = S.resort;
   } catch (e) {
     if (mine === turn) $('message').textContent = T.failed;

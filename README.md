@@ -2,7 +2,7 @@
 
 Which pistes are open today, and do they suit your board or skis?
 
-[中文说明](README.zh-CN.md)
+**[Open the dashboard](https://redcarpg.github.io/piste-scout/)** · [中文说明](README.zh-CN.md)
 
 Piste Scout combines what ski resorts report (lifts, pistes, snow, avalanche bulletin) with real terrain.
 It finds the steepest part and the longest flat of every piste, so it can tell a snowboarder where they
@@ -54,6 +54,13 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 - **Some pistes are not matched** to the map. They are listed as `unknown` instead of guessed.
 - **Auron** currently publishes no report that the sources can read. The dashboard shows how its pistes suit you, but not which are open.
 
+## The public website
+
+It is the same dashboard without a server: the code in `src/` runs in your browser, which reads LiftRadar and Open-Meteo
+itself, at most once an hour. open-piste cannot be read from other websites, so a scheduled job saves its piste lists
+four times a day (`.github/workflows/site.yml`). Crowd notes stay in your browser. GitHub pauses the schedule after 60
+days without a change to the repository; turn it on again on the Actions page.
+
 ## Development
 
 ```
@@ -61,6 +68,7 @@ npm install
 npm run check      # types and tests
 npm run terrain    # rebuild pistes and lifts (downloads about 1 GB of map data the first time)
 npm run relief     # rebuild the mountains of the 3D view (about 90 MB the first time)
+node scripts/build-site.ts       # the public website, into _site/
 node scripts/build-holidays.ts   # school holidays, once a year
 ```
 

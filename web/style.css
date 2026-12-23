@@ -1,5 +1,5 @@
 /* Jost by the Jost Project Authors, SIL Open Font License 1.1, see jost-LICENSE.txt */
-@font-face { font-family: Jost; src: url(/jost.woff2) format('woff2'); font-weight: 100 900; }
+@font-face { font-family: Jost; src: url(jost.woff2) format('woff2'); font-weight: 100 900; }
 :root { --bg: #070b14; --ink: #eef2f8; --dim: #97a5ba; --line: #1d2738; --gold: #ffcf87; --warn: #ff8f7d; --edge: 40px; --stats: 104px; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { background: var(--bg); }

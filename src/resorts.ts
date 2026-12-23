@@ -12,7 +12,10 @@ export const RESORTS: Resort[] = [
     aliases: { 'geants noire': ['Géants'], 'geants rouge': ['Géants'], kl: ['Stade KL'] },
     liftAliases: { 'clos maty': ['Clot de Maty'], 'liaison saint jean eguilles': ['Éguilles - Saint Jean'], olympic: ['Olympique'], 'cimes rages': ['Ragès'] } },
   { id: 'auron', name: 'Auron', lat: 44.2126, lon: 6.8984, baseM: 1600, summitM: 2445,
-    website: 'https://hiver.auron.com', liftradar: 'auron', openpiste: 'auron', areas: ['Auron'], zone: 'B', dayTrips: true, view: { from: 20, above: 28 } },
+    website: 'https://hiver.auron.com',
+    // Its own bulletin is an embedded document, which the sources cannot read.
+    bulletins: [{ name: 'Auron', url: 'https://hiver.auron.com/bulletin-des-pistes/' }, { name: 'Skiinfo', url: 'https://www.skiinfo.fr/alpes-du-sud/auron/bulletin-neige' }],
+    liftradar: 'auron', openpiste: 'auron', areas: ['Auron'], zone: 'B', dayTrips: true, view: { from: 20, above: 28 } },
   { id: 'serre-chevalier', name: 'Serre Chevalier', lat: 44.9349, lon: 6.4915, baseM: 1400, summitM: 2800,
     website: 'https://www.serre-chevalier.com', liftradar: 'serre-chevalier', openpiste: 'serre-chevalier', areas: ['Serre-Chevalier'], zone: 'B', dayTrips: false, view: { from: 60, above: 28 },
     aliases: {

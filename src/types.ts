@@ -13,6 +13,8 @@ export interface Resort {
   baseM: number;
   summitM: number;
   website: string;
+  /** Pages to look at when no source has a daily report. */
+  bulletins?: { name: string; url: string }[];
   liftradar: string;
   openpiste: string;
   /** Ski area names in OpenSkiData. */

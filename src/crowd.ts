@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import type { Hour, Resort, Zone } from './types.ts';
 
 export type CrowdLevel = 'quiet' | 'medium' | 'busy' | 'peak';
@@ -9,10 +8,6 @@ export type CrowdReason =
   | { code: 'fewLifts'; open: number; total: number };
 export interface Crowd { date: string; level: CrowdLevel; score: number; reasons: CrowdReason[] }
 export interface Calendar { from: string; to: string; holidays: { zone: string; name: string; from: string; back: string }[] }
-
-export async function loadCalendar(): Promise<Calendar> {
-  return JSON.parse(await readFile(new URL('../data/school-holidays.json', import.meta.url), 'utf8')) as Calendar;
-}
 
 const utc = (date: string) => new Date(`${date}T12:00:00Z`);
 export const addDays = (date: string, n: number) => new Date(utc(date).getTime() + n * 86_400_000).toISOString().slice(0, 10);

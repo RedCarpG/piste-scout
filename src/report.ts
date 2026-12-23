@@ -57,7 +57,7 @@ export function crowdDays(r: Resort, s: Snapshot, calendar: Calendar, days = 7, 
 export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: Calendar, rider: Rider, lang: Lang) {
   const crowds = crowdDays(r, s, calendar);
   return {
-    resort: { id: r.id, name: r.name, website: r.website, view: r.view },
+    resort: { id: r.id, name: r.name, website: r.website, bulletins: s.detail.ok ? [] : r.bulletins ?? [], view: r.view },
     rider,
     summary: { origin: origin(s.summary), data: s.summary.ok ? s.summary.data : null },
     avalanche: { origin: origin(s.avalanche), data: s.avalanche.ok ? s.avalanche.data : null },

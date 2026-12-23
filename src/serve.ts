@@ -4,7 +4,8 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCalendar, parisDay } from './crowd.ts';
+import { loadCalendar } from './calendar.ts';
+import { parisDay } from './crowd.ts';
 import type { CrowdLevel } from './crowd.ts';
 import { crowdNotes, LEVELS as CROWD_LEVELS, logCrowd } from './crowdlog.ts';
 import type { Rider } from './fit.ts';
@@ -22,7 +23,7 @@ const TYPES: Record<string, string> = {
 /** The only files the page may load: a name looked up in a list, never a path from the request. */
 const FILES = new Map<string, URL>([
   ['/', new URL('../web/index.html', import.meta.url)],
-  ...['app.js', 'mountain.js', 'text.js', 'style.css', 'jost.woff2'].map((f) => [`/${f}`, new URL(`../web/${f}`, import.meta.url)] as const),
+  ...['app.js', 'api.js', 'mountain.js', 'text.js', 'style.css', 'jost.woff2'].map((f) => [`/${f}`, new URL(`../web/${f}`, import.meta.url)] as const),
   ...RESORTS.flatMap((r) => ['json', 'relief.gz'].map((e) => [`/terrain/${r.id}.${e}`, new URL(`../data/terrain/${r.id}.${e}`, import.meta.url)] as const)),
 ]);
 

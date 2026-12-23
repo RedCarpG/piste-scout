@@ -5,7 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { crowd, loadCalendar } from '../src/crowd.ts';
+import { loadCalendar } from '../src/calendar.ts';
+import { crowd } from '../src/crowd.ts';
 import type { CrowdInput } from '../src/crowd.ts';
 import { matchLifts } from '../src/match.ts';
 import { serve } from '../src/serve.ts';
@@ -64,7 +65,7 @@ test('server: serves the page, refuses other hosts, forms and paths', async (t) 
     });
     req.on('error', reject).end(o.body);
   });
-  for (const p of ['/', '/mountain.js', '/jost.woff2', '/terrain/auron.json', '/terrain/auron.relief.gz']) assert.equal((await call(p)).status, 200, p);
+  for (const p of ['/', '/api.js', '/mountain.js', '/jost.woff2', '/terrain/auron.json', '/terrain/auron.relief.gz']) assert.equal((await call(p)).status, 200, p);
   for (const p of ['/../package.json', '/terrain/..%2f..%2fpackage.json', '/api/resorts/nope']) assert.equal((await call(p)).status, 404, p);
   assert.equal((await call('/api/resorts', { headers: { host: 'evil.test' } })).status, 403);
   const report = JSON.parse((await call('/api/resorts/isola-2000?lang=zh')).text);

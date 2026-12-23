@@ -1,0 +1,31 @@
+name: site
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Shortly after open-piste reads the resorts, at 5:00, 8:00, 14:00 and 21:00 UTC.
+    - cron: '17 5,8,14,21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: site
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build-site.ts
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
