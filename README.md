@@ -76,11 +76,12 @@ npm install
 npm run check      # types and tests
 npm run terrain    # rebuild pistes and lifts (downloads about 1 GB of map data the first time)
 npm run relief     # rebuild the mountains of the 3D view (about 90 MB the first time)
+npm run detail     # rebuild the finer ground and trees around the pistes (about 100 MB)
 node scripts/build-site.ts       # the public website, into _site/
 node scripts/build-holidays.ts   # school holidays, once a year
 ```
 
-To add a French resort, add it to `src/resorts.ts` and run `npm run terrain -- <id>`, then `npm run relief -- <id>`. Terrain outside France needs another elevation source.
+To add a French resort, add it to `src/resorts.ts` and run `npm run terrain -- <id>`, then `npm run relief -- <id>` and `npm run detail -- <id>`. Terrain outside France needs another elevation source.
 
 ## Licence
 

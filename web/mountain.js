@@ -42,39 +42,78 @@ async function readRelief(url) {
   };
 }
 
+/** The finer ground around the pistes, written by scripts/build-detail.ts. Null where a resort has none. */
+async function readDetail(url) {
+  const res = await fetch(url).catch(() => null);
+  if (!res?.ok) return null;
+  const b = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), [x, z, cell, w, h, base] = new Float64Array(b.buffer, 0, 6), n = w * h, pairs = new Float32Array(n * 2);
+  let above = new Int32Array(w), row = new Int32Array(w);
+  for (let j = 0, o = 0; j < h; j++) {
+    for (let i = 0; i < w; i++, o++) {
+      const v = b[48 + o] | (b[48 + n + o] << 8);
+      row[i] = ((v >> 1) ^ -(v & 1)) + (i ? row[i - 1] - above[i - 1] : 0) + above[i];
+      pairs[2 * o] = base + row[i] / 20; pairs[2 * o + 1] = b[48 + 2 * n + o];
+    }
+    [above, row] = [row, above];
+  }
+  return { x, z, cell, w, h, pairs };
+}
+
 const SKY = 'vec3 sky(float y){return mix(vec3(.060,.092,.158),vec3(.014,.022,.045),smoothstep(-.02,.42,y));}';
 // Light and contour lines are worked out for every pixel from the heights themselves, so they stay sharp close up.
 const TERRAIN = [`
 layout(location=0) in vec3 p; uniform mat4 m; out vec3 w;
 void main(){ w=p; gl_Position=m*vec4(p,1); }`, `
-in vec3 w; uniform vec3 eye,moon; uniform float side,cell; uniform highp sampler2D heights; out vec4 o; ${SKY}
-float at(ivec2 q){ return texelFetch(heights,clamp(q,ivec2(0),ivec2(${N - 1})),0).r; }
+in vec3 w; uniform vec3 eye,moon; uniform float side,cell,low; uniform highp sampler2D heights,ground; uniform vec4 inset; out vec4 o; ${SKY}
+// heights: the whole mountain, and how deep each point lies in the shadow of a ridge. ground: the finer grid around the pistes, and the trees on it.
+vec2 at(ivec2 q){ return texelFetch(heights,clamp(q,ivec2(0),ivec2(${N - 1})),0).rg; }
+vec2 on(ivec2 q){ return texelFetch(ground,clamp(q,ivec2(0),textureSize(ground,0)-1),0).rg; }
+vec2 blend(vec2 g){ vec2 b=floor(g),f=g-b; ivec2 q=ivec2(b); return mix(mix(on(q),on(q+ivec2(1,0)),f.x),mix(on(q+ivec2(0,1)),on(q+1),f.x),f.y); }
+float shade(vec2 g){ vec2 b=floor(g),f=g-b; ivec2 q=ivec2(b); return mix(mix(at(q).g,at(q+ivec2(1,0)).g,f.x),mix(at(q+ivec2(0,1)).g,at(q+1).g,f.x),f.y); }
 // Height and slope from the sixteen points around, without the creases that straight lines between them leave.
-vec3 land(vec2 g){
+vec3 land(vec2 g,float cell,bool fine){
   vec2 b=floor(g),f=g-b; vec4 X=vec4(-1,0,1,2);
   vec2 f2=f*f,f3=f2*f;
   mat2x4 W=mat2x4(vec4(-.5*f3.x+f2.x-.5*f.x,1.5*f3.x-2.5*f2.x+1.,-1.5*f3.x+2.*f2.x+.5*f.x,.5*f3.x-.5*f2.x),vec4(-.5*f3.y+f2.y-.5*f.y,1.5*f3.y-2.5*f2.y+1.,-1.5*f3.y+2.*f2.y+.5*f.y,.5*f3.y-.5*f2.y));
   mat2x4 D=mat2x4(vec4(-1.5*f2.x+2.*f.x-.5,4.5*f2.x-5.*f.x,-4.5*f2.x+4.*f.x+.5,1.5*f2.x-f.x),vec4(-1.5*f2.y+2.*f.y-.5,4.5*f2.y-5.*f.y,-4.5*f2.y+4.*f.y+.5,1.5*f2.y-f.y));
   vec3 r=vec3(0);
-  for(int j=0;j<4;j++){ vec4 h; for(int i=0;i<4;i++) h[i]=at(ivec2(b)+ivec2(i-1,j-1)); float a=dot(h,W[0]); r+=vec3(a*W[1][j],dot(h,D[0])*W[1][j]/cell,a*D[1][j]/cell); }
+  for(int j=0;j<4;j++){ vec4 h; for(int i=0;i<4;i++) { ivec2 q=ivec2(b)+ivec2(i-1,j-1); h[i]=fine?on(q).r:at(q).r; } float a=dot(h,W[0]); r+=vec3(a*W[1][j],dot(h,D[0])*W[1][j]/cell,a*D[1][j]/cell); }
   return r;
 }
 float hash(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 float noise(vec2 p){ vec2 i=floor(p),f=p-i; f*=f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
 float iso(float h,float d,float px){ float f=h/d,k=max(fwidth(f),1e-5); return (1.-smoothstep(px*.5,px*.5+1.,abs(fract(f-.5)-.5)/k))*smoothstep(.42,.16,k); }
 void main(){
-  vec2 g=(w.xz+side*.5)/cell; vec3 l=land(g); vec2 s=l.yz;
-  vec3 v=w-eye; float d=length(v); v/=d;
+  vec2 g=(w.xz+side*.5)/cell; vec3 v=w-eye; float d=length(v); v/=d;
+  // The finer grid fades in over its outer 150 metres.
+  float fine=0.; vec2 p=vec2(0);
+  if(inset.z>0.){ p=(w.xz-inset.xy)/inset.z; vec2 e=min(p,vec2(textureSize(ground,0))-1.-p)*inset.z; fine=smoothstep(0.,150.,min(e.x,e.y)); }
+  vec3 l=fine<1.?land(g,cell,false):vec3(0); if(fine>0.) l=mix(l,land(p,inset.z,true),fine);
+  vec2 s=l.yz;
   // Ridges a little lighter, gullies a little darker: what a soft sky does.
-  ivec2 q=ivec2(g+.5); float bend=clamp((l.x-.25*(at(q+ivec2(4,0))+at(q-ivec2(4,0))+at(q+ivec2(0,4))+at(q-ivec2(0,4))))/cell*.55,-1.,1.);
+  ivec2 q=ivec2(g+.5); float bend=clamp((at(q).r-.25*(at(q+ivec2(4,0)).r+at(q-ivec2(4,0)).r+at(q+ivec2(0,4)).r+at(q-ivec2(0,4)).r))/cell*.55,-1.,1.);
+  float dark=smoothstep(1.,24.,shade(g)),wood=0.; vec3 tree=vec3(0);
+  if(fine>0.){
+    vec2 c=blend(p),to=normalize(moon.xz); float rise=moon.y/length(moon.xz),short_=0.;
+    for(int i=1;i<6;i++){ float far=float(i)*max(inset.z*1.1,4.5); vec2 h=blend(p+to*far/inset.z); short_=max(short_,smoothstep(0.,3.,h.r+h.g-l.x-c.g-far*rise)); }
+    dark=max(dark,short_*.75*fine);
+    wood=smoothstep(1.,4.,c.g)*fine;
+    if(wood>0.){
+      vec2 k=vec2(1,0); vec2 r=vec2(dot(blend(p+k.xy)-blend(p-k.xy),vec2(1,.6)),dot(blend(p+k.yx)-blend(p-k.yx),vec2(1,.6)))/(2.*inset.z);
+      vec3 m=normalize(vec3(-r.x,1.,-r.y)); tree=mix(vec3(.014,.026,.044),vec3(.135,.185,.245),pow(max(0.,dot(m,moon)),1.6))*(1.-.6*dark);
+    }
+  }
   // Wind marks on the snow, only close up. They are drawn, not measured.
   float close=smoothstep(4200.,1300.,d);
-  if(close>0.){ vec2 u=mat2(.8,.6,-.6,.8)*w.xz*vec2(.030,.075); float e=.35; float n0=noise(u)+.5*noise(u*2.7),nx=noise(u+vec2(e,0))+.5*noise((u+vec2(e,0))*2.7),ny=noise(u+vec2(0,e))+.5*noise((u+vec2(0,e))*2.7); s+=vec2(nx-n0,ny-n0)*.20*close; }
+  if(close>0.){ vec2 u=mat2(.8,.6,-.6,.8)*w.xz*vec2(.030,.075); float e=.35; float n0=noise(u)+.5*noise(u*2.7),nx=noise(u+vec2(e,0))+.5*noise((u+vec2(e,0))*2.7),ny=noise(u+vec2(0,e))+.5*noise((u+vec2(0,e))*2.7); s+=vec2(nx-n0,ny-n0)*mix(.20,.10,fine)*close; }
   vec3 n=normalize(vec3(-s.x,1.,-s.y));
-  float lit=max(0.,dot(n,moon)),steep=smoothstep(.80,.60,n.y);
+  float lit=max(0.,dot(n,moon))*(1.-.72*dark),steep=smoothstep(.80,.60,n.y);
   vec3 c=mix(vec3(.026,.043,.082),vec3(.385,.470,.610),pow(lit,1.9)); c+=vec3(.012,.018,.032)*n.y; c*=mix(1.,.55,steep); c*=1.+.38*bend; c*=1.+.45*smoothstep(7000.,2500.,d);
   c+=vec3(.055,.080,.121)*pow(1.-max(0.,dot(n,-v)),4.);
   c=mix(c,vec3(.56,.68,.88),max(iso(l.x,20.,0.)*.075,iso(l.x,100.,.2)*.22)*(1.-.4*steep));
+  c=mix(c,tree,wood*.92);
+  // A little mist where it is low and far away.
+  c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);
   o=vec4(mix(c,sky(v.y),far),1.);
 }`];
@@ -132,13 +171,36 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) ?? 0; i--;) { const { name } = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); }
     return { p, u };
   };
+  let detail = null, low = 0, slow = false, late = 0, last = 0, resting = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, places = [], held = new Map(), blocked = [];
+  let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, places = [], held = new Map(), blocked = [];
   const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; };
   start();
 
   function upload(target, data) { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); }
+  function texture(w, h, pairs) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, w, h, 0, gl.RG, gl.FLOAT, pairs);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    return t;
+  }
+  /** Where the light comes from: the left of the first view, so every resort shows its shape. It stays put when the camera turns. */
+  const moonlight = () => { const a = (view.from - 74) * RAD; return unit([Math.sin(a) * 0.766, 0.5, -Math.cos(a) * 0.766]); };
+  /** Metres that each point lies below the edge of the shadow behind a ridge, 0 in the light. Every point looks at the one before it, going away from the moon. */
+  function shadows() {
+    const { h, step } = relief, m = moonlight(), top = Math.max(Math.abs(m[0]), Math.abs(m[2])), dx = m[0] / top, dz = m[2] / top, drop = (Math.hypot(dx, dz) * step * m[1]) / Math.hypot(m[0], m[2]);
+    const edge = new Float32Array(N * N), out = new Float32Array(N * N), rows = Math.abs(m[2]) >= Math.abs(m[0]), ahead = Math.sign(rows ? dz : dx), side = rows ? dx : dz;
+    for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) {
+      const j = ahead > 0 ? N - 1 - k : k, o = rows ? j * N + i : i * N + j, u = i + side, a = Math.floor(u), t = u - a;
+      let e = -Infinity;
+      if (k && a >= 0 && a < N - 1) { const p = rows ? (j + ahead) * N + a : a * N + j + ahead, n = p + (rows ? 1 : N); e = edge[p] * (1 - t) + edge[n] * t - drop; }
+      edge[o] = Math.max(h[o], e); out[o] = edge[o] - h[o];
+    }
+    return out;
+  }
+  /** Puts the finer grid on the graphics card, or an empty one while there is none. */
+  function refine() { gl.deleteTexture(ground_); ground_ = detail ? texture(detail.w, detail.h, detail.pairs) : texture(1, 1, new Float32Array(2)); }
   function build() {
     for (const b of buffers) gl.deleteBuffer(b);
     gl.deleteVertexArray(surface ?? null); gl.deleteVertexArray(lines ?? null); buffers = [];
@@ -152,9 +214,11 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     surface = gl.createVertexArray(); gl.bindVertexArray(surface); upload(gl.ARRAY_BUFFER, points);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     upload(gl.ELEMENT_ARRAY_BUFFER, corners);
-    gl.deleteTexture(heights); heights = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, heights);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, N, N, 0, gl.RED, gl.FLOAT, h);
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    const both = new Float32Array(N * N * 2), dark = shadows();
+    for (let i = 0; i < N * N; i++) { both[2 * i] = h[i]; both[2 * i + 1] = dark[i]; }
+    gl.deleteTexture(heights); heights = texture(N, N, both);
+    low = Infinity; for (const o of [...terrain.pistes, ...terrain.lifts]) for (const p of [o.line[0], o.line.at(-1)]) low = Math.min(low, ground(...place(p)));
+    refine();
 
     const data = [];
     const add = (line, length, lift) => {
@@ -230,7 +294,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   const partOf = (o, a, b) => { const n = o.path.length - 1, [i, j] = [a, b].sort((x, y) => x - y).map((v) => clamp(Math.round((v / o.length) * n), 0, n)); return o.path.slice(i, j + 1); };
   const routePoints = () => style.route.flatMap((p) => partOf(lineOf(p.id), p.from, p.to));
 
-  const scale = () => Math.min(2, devicePixelRatio || 1);
+  /** Fewer pixels while it moves, on computers that would stutter otherwise. */
+  const scale = () => (slow && late ? 1 : Math.min(2, devicePixelRatio || 1));
   /** metres: half the width on the ground. dots, arrows: about how many pixels apart. */
   function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0 } = {}) {
     const { u } = P.line, k = scale();
@@ -249,9 +314,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     eye = look({ ...camera, above: clear() });
     gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-    gl.useProgram(P.terrain.p); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights);
-    // Light from the left of the first view, so every resort shows its shape. It stays put when the camera turns.
-    const moon = (view.from - 74) * RAD; gl.uniform3f(P.terrain.u.moon, ...unit([Math.sin(moon) * 0.766, 0.5, -Math.cos(moon) * 0.766]));
+    gl.useProgram(P.terrain.p); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); gl.uniform1i(P.terrain.u.ground, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ground_); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(P.terrain.u.low, low); gl.uniform4f(P.terrain.u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0);
+    gl.uniform3f(P.terrain.u.moon, ...moonlight());
     gl.bindVertexArray(surface); gl.drawElements(gl.TRIANGLES, triangles, gl.UNSIGNED_INT, 0);
     gl.useProgram(P.stars.p); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -372,6 +436,10 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   function tick(now) {
     frame = 0;
     if (!canvas.clientWidth) return;
+    const took = now - last; last = now;
+    late = took < 250 ? late * 0.8 + took * 0.2 : late && 1;
+    if (late > 36) slow = true;
+    if (slow) { late ||= 1; clearTimeout(resting); resting = setTimeout(() => { late = 0; last = 0; kick(); }, 220); }
     if (flight) {
       const t = still.matches ? 1 : clamp((now - flight.at) / flight.ms, 0, 1), e = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
       for (const k in flight.to) camera[k] = flight.start[k] + (flight.to[k] - flight.start[k]) * e;
@@ -487,7 +555,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     onPick(id);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { buffers = []; surface = lines = undefined; heights = null; start(); if (relief) { build(); kick(); } });
+  canvas.addEventListener('webglcontextrestored', () => { buffers = []; surface = lines = undefined; surface = lines = undefined; heights = ground_ = null; if (relief) { build(); kick(); } });
   const resized = new ResizeObserver(() => { measure(); kick(); });
   for (const e of [canvas, ...panels]) resized.observe(e);
 
@@ -495,8 +563,10 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     /** Shows another resort. `next` as in show(). */
     async load(t, first, next) {
       const r = await readRelief(`terrain/${t.resort}.relief.gz`);
-      relief = r; terrain = t; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
+      relief = r; terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
       pointed = null; held = new Map(); build(); measure(); camera = home(); kick();
+      // The mountain is there already; the finer part follows when it has arrived.
+      readDetail(`terrain/${t.resort}.detail.gz`).then((d) => { if (d && terrain === t) { detail = d; refine(); kick(); } }, (e) => console.warn(e));
     },
     /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all. */
     show(next) { style = next; kick(); },
