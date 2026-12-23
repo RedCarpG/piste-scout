@@ -26,7 +26,7 @@ const S = {
 };
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, day = 0, opened = new Set();
 let mountain = null;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } const p = found(id); if (p) pick(p, false); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q))); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q))); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -108,6 +108,12 @@ function arrive(i) {
   if (part() >= 0 && part() !== i) { S.part[S.resort] = i; keep(); legend(); }
   picked = { gate: i, name: '', runs: [], verdict: 'gate' };
   run(); list(); mountain?.show(drawing()); mountain?.choose([], false, false); mountain?.visit(data.entrances[i].at);
+}
+/** Nothing chosen any more, and the whole resort in the picture. */
+function leave() {
+  if (!data) return;
+  picked = null;
+  run(); list(); mountain.show(drawing()); mountain.choose([], false, false); mountain.home();
 }
 function gateBox(box, i) {
   const e = data.entrances[i];

@@ -113,7 +113,7 @@ uniform vec3 col; uniform float size,alpha; out vec4 o;
 void main(){ float r=length(gl_PointCoord-.5)*size,R=size*.5; o=vec4(mix(col,vec3(.027,.043,.078),smoothstep(R*.62-.6,R*.62+.6,r)),alpha*(1.-smoothstep(R-1.2,R,r))); }`];
 
 /**
- * onPick(id): a piste, lift or entrance was clicked. panels: elements over the picture that names must keep clear of.
+ * onPick(id): a piste, lift or entrance was clicked; null for a place with nothing there. panels: elements over the picture that names must keep clear of.
  * Throws when the browser has no WebGL 2.
  */
 export function createMountain(canvas, tags, onPick, panels = []) {
@@ -234,7 +234,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   /** metres: half the width on the ground. dots, arrows: about how many pixels apart. */
   function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0 } = {}) {
     const { u } = P.line, k = scale();
-    gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * (phone() ? 0.8 : 1)); gl.uniform1f(u.extra, extra * k);
+    gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * (phone() ? 0.9 : 1)); gl.uniform1f(u.extra, extra * k);
     gl.uniform1f(u.metres, (metres * eye.lens[1] * canvas.height) / 2);
     // Faint where a ridge hides it, so a piste never seems to end.
     if (behind) { gl.disable(gl.DEPTH_TEST); gl.uniform4f(u.col, ...colour, behind); gl.drawArrays(gl.TRIANGLE_STRIP, o.first, o.count); gl.enable(gl.DEPTH_TEST); }
@@ -296,8 +296,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   }
   const letters = document.createElement('canvas').getContext('2d'), widths = new Map();
   const widthOf = (text, on) => {
-    const key = (on ? '+' : '-') + text;
-    if (!widths.has(key)) { letters.font = `500 ${on ? 16 : 13}px Jost, system-ui, sans-serif`; widths.set(key, letters.measureText(text).width); }
+    const size = phone() ? (on ? 13 : 11.5) : on ? 16 : 13, key = `${size} ${text}`;
+    if (!widths.has(key)) { letters.font = `500 ${size}px Jost, system-ui, sans-serif`; widths.set(key, letters.measureText(text).width); }
     return widths.get(key);
   };
   // Widths measured before the typeface arrived are wrong.
@@ -315,10 +315,12 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     for (const [r, , item] of all) {
       const { id, text, ids = [], kind, grade, at, part, number, letter, icon, minor } = item, on = r === 0, forced = r < 2;
       if (minor && !forced && camera.far > (small ? 2400 : 3000)) continue;
+      // A phone shows the whole mountain in a few centimetres: names there wait until it is closer.
+      if (small && !forced && !letter && !number && camera.far > 5600) continue;
       const path = at ? [spot(at)] : part ? partOf(lineOf(part.id), part.from, part.to) : ids.map(lineOf).filter(Boolean).reduce((a, l) => (l.path.length > a.length ? l.path : a), []);
       if (!path.length) continue;
       const sign = letter || icon || number, open = !sign || forced || (number ? !icon && !small : near && !letter);
-      const high = on ? 30 : 24, mark = letter ? 20 : (number ? 20 : 0) + (icon ? 18 : 0) + (number && icon ? 5 : 0) || 8;
+      const high = small ? (on ? 24 : 20) : on ? 30 : 24, mark = letter ? 20 : (number ? 20 : 0) + (icon ? 18 : 0) + (number && icon ? 5 : 0) || 8;
       const long = mark + (open ? widthOf(text, on) + (letter ? 7 : 6) : 0) + (open || !letter ? (sign && !open ? 6 : 16) : 0);
       // It keeps its spot on the line while that is free, so names do not jump about when the picture moves.
       const spots = path.length === 1 ? [0] : [...(last.has(id) ? [last.get(id)] : []), 0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9];
@@ -348,17 +350,23 @@ export function createMountain(canvas, tags, onPick, panels = []) {
       return s;
     }));
   }
-  const signAt = (x, y) => signs.find((s) => x >= s.x - 4 && x <= s.to + 4 && Math.abs(y - s.y) <= s.half + 4)?.id ?? null;
+  const signAt = (x, y, more = 4) => {
+    const off = (s) => Math.hypot(Math.max(0, s.x - x, x - s.to), Math.max(0, Math.abs(y - s.y) - s.half));
+    return signs.map((s) => [off(s), s.id]).filter(([d]) => d <= more).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
+  };
   /** The piste or lift under a place in the picture. Open ones win when several are close. */
   function lineAt(x, y, within) {
     let best = null, near = within;
+    // What is closed is easy to miss, so a finger has to be nearer to it; otherwise no place would count as empty.
+    const shut = within > 30 ? 18 : 6;
     const w = canvas.clientWidth, width = (d) => Math.max(0, (HALF * eye.lens[1] * canvas.clientHeight) / 2 / d - 4);
     const search = (all, more) => { for (const [id, o] of all) for (const p of o.path) { const s = project(p); if (s[2] < 0 || Math.abs(s[0] - x) > w / 4) continue; const d = Math.hypot(s[0] - x, s[1] - y) - (o.flatAt === undefined ? 0 : width(s[2])) + more(id); if (d < near && inSight(p)) { near = d; best = id; } } };
-    search(runs, (id) => ({ good: 0, plain: 2 })[style.runs.get(id)?.look] ?? 6);
-    search(lifts, (id) => (style.lifts.get(id) ? 1 : 6));
+    search(runs, (id) => ({ good: 0, plain: 2 })[style.runs.get(id)?.look] ?? shut);
+    search(lifts, (id) => (style.lifts.get(id) ? 1 : shut));
     return best;
   }
-  const under = (x, y, within) => signAt(x, y) ?? lineAt(x, y, within);
+  /** For a finger, what lies right under it comes first, then lines and signs further around it. */
+  const under = (x, y, within) => signAt(x, y) ?? lineAt(x, y, within) ?? signAt(x, y, within);
 
   const kick = () => { if (!frame && relief && !gl.isContextLost()) frame = requestAnimationFrame(tick); };
   function tick(now) {
@@ -475,8 +483,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     if (fingers.size) { grip = camera.far; return; }
     settle();
     if (moved > 6 || turning) return;
-    const id = under(e.offsetX, e.offsetY, e.pointerType === 'mouse' ? 14 : 24);
-    if (id) onPick(id);
+    const id = under(e.offsetX, e.offsetY, e.pointerType === 'mouse' ? 14 : 36);
+    onPick(id);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   canvas.addEventListener('webglcontextrestored', () => { buffers = []; surface = lines = undefined; heights = null; start(); if (relief) { build(); kick(); } });
