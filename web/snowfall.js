@@ -21,7 +21,7 @@ export function createSnowfall(canvas) {
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; last = performance.now(); run(); }).observe(canvas);
   document.addEventListener('visibilitychange', () => { last = performance.now(); run(); });
   return (cm) => {
-    const count = cm < 0.1 ? 0 : Math.round(Math.min(1, 0.35 + cm / 3) * (innerWidth <= 760 ? 90 : 220));
+    const count = cm < 0.1 ? 0 : Math.round(Math.min(1, 0.35 + cm / 3) * (innerWidth <= 760 ? 150 : 260));
     flakes = Array.from({ length: count }, flake);
     canvas.hidden = !count; last = performance.now(); run();
   };
