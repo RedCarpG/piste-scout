@@ -12,6 +12,8 @@ export { crowd } from './crowd.ts';
 export type { Calendar, Crowd, CrowdLevel, CrowdReason } from './crowd.ts';
 export { notices, noticeText, NOTICE } from './notices.ts';
 export type { Notice } from './notices.ts';
+export { planRoute } from './route.ts';
+export type { Route, Step, Stop } from './route.ts';
 export { crowdDays, pisteRows, report } from './report.ts';
 export type { Report } from './report.ts';
 export { crowdLevelText, crowdText, fitText } from './text.ts';

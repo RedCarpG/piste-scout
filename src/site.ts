@@ -6,6 +6,7 @@ import type { Calendar, CrowdLevel } from './crowd.ts';
 import type { Rider } from './fit.ts';
 import type { GetJson } from './http.ts';
 import { report as build } from './report.ts';
+import { planRoute } from './route.ts';
 import { RESORTS } from './resorts.ts';
 import type { Lang } from './text.ts';
 import type { Resort, Snapshot, TerrainFile } from './types.ts';
@@ -49,7 +50,7 @@ export function browserGetter(store: Store, base: string, fetcher: typeof fetch,
 }
 
 export function site(store: Store, base: string, fetcher: typeof fetch) {
-  const get = browserGetter(store, base, fetcher), files = new Map<string, Promise<unknown>>();
+  const get = browserGetter(store, base, fetcher), files = new Map<string, Promise<unknown>>(), seen = new Map<string, Snapshot>();
   const file = <T>(path: string) => {
     if (!files.has(path)) files.set(path, fetcher(base + path).then((r) => { if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r.json(); }).catch((e: unknown) => { files.delete(path); throw e; }));
     return files.get(path)! as Promise<T>;
@@ -63,8 +64,12 @@ export function site(store: Store, base: string, fetcher: typeof fetch) {
     async report(id: string, rider: Rider, lang: Lang) {
       const r = find(id), key = `piste-scout last ${id}`, last = load<Snapshot>(store, key) ?? undefined;
       const [s, terrain, calendar] = await Promise.all([collect(r, get, last), file<TerrainFile>(`terrain/${id}.json`), file<Calendar>('school-holidays.json')]);
-      save(store, key, s);
+      save(store, key, s); seen.set(id, s);
       return { ...build(r, s, terrain, calendar, rider, lang), noted: load<CrowdLevel>(store, noteKey(id)) };
+    },
+    async route(id: string, rider: Rider, stops: string[]) {
+      const r = find(id);
+      return planRoute(r, seen.get(id) ?? await collect(r, get), await file<TerrainFile>(`terrain/${id}.json`), rider, stops);
     },
     /** Kept in this browser only. */
     async note(id: string, actual: CrowdLevel) { store.setItem(noteKey(find(id).id), JSON.stringify(actual)); },

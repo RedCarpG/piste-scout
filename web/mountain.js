@@ -2,7 +2,7 @@
 // Plain WebGL 2. A frame is only drawn when something changed.
 
 const N = 1000, EARTH = 6378137, RAD = Math.PI / 180;
-const GOLD = [1, 0.8, 0.5], WARN = [1, 0.52, 0.44], PALE = [0.62, 0.74, 0.93];
+const GOLD = [1, 0.8, 0.5], WARN = [1, 0.52, 0.44], PALE = [0.62, 0.74, 0.93], LIFT = [0.8, 0.68, 1];
 /** The colours on the signs. A black line would vanish at night, so black pistes are drawn dark with a pale edge. */
 const GRADES = { green: [0.33, 0.83, 0.47], blue: [0.33, 0.6, 1], red: [1, 0.33, 0.33], black: [0.03, 0.04, 0.07] };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -70,8 +70,8 @@ in float x,t; uniform vec4 col; uniform vec2 cut; uniform float dash,wide; out v
 void main(){ if(t<cut.x||t>cut.y||(dash>0.&&fract(t/dash)>.5)) discard; o=vec4(col.rgb,col.a*(1.-smoothstep(1.-1.6/wide,1.,abs(x)))); }`];
 // Round spots along a line, combined by taking the brightest: bends do not add up to bright knots.
 const GLOW = [`
-layout(location=0) in vec3 p; layout(location=3) in vec2 e; uniform mat4 m; uniform float size,to;
-void main(){ gl_Position=m*vec4(p,1); gl_Position.z-=.004*gl_Position.w; gl_PointSize=size; if(e.y>to||e.x>0.) gl_Position=vec4(2,2,2,1); }`, `
+layout(location=0) in vec3 p; layout(location=3) in vec2 e; uniform mat4 m; uniform float size,from,to;
+void main(){ gl_Position=m*vec4(p,1); gl_Position.z-=.004*gl_Position.w; gl_PointSize=size; if(e.y<from||e.y>to||e.x>0.) gl_Position=vec4(2,2,2,1); }`, `
 uniform vec3 col; out vec4 o; void main(){ o=vec4(col*pow(1.-min(1.,length(gl_PointCoord-.5)*2.),2.),1); }`];
 
 /**
@@ -95,7 +95,7 @@ export function createMountain(canvas, tags, onPick) {
     return { p, u };
   };
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
-  let runs = new Map(), lifts = [], style = { runs: new Map(), lifts: new Map(), names: [] }, chosen = { ids: [], warn: false, at: 0 };
+  let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
   let surface, lines, triangles = 0;
   const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), line: program(LINE), glow: program(GLOW) }; };
   start();
@@ -134,7 +134,7 @@ export function createMountain(canvas, tags, onPick) {
       return { first, count: data.length / 11 - first, path, length: length ?? total };
     };
     runs = new Map(terrain.pistes.map((r) => [r.id, { ...add(r.line, r.lengthM), flatAt: r.flatAt, steepAt: r.steepAt }]));
-    lifts = terrain.lifts.map((l) => ({ id: l.id, ...add(l.line, null, true) }));
+    lifts = new Map(terrain.lifts.map((l) => [l.id, add(l.line, l.lengthM, true)]));
     lines = gl.createVertexArray(); gl.bindVertexArray(lines); upload(gl.ARRAY_BUFFER, new Float32Array(data));
     [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 2, 36]].forEach(([at, size, from]) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 44, from); });
   }
@@ -153,10 +153,10 @@ export function createMountain(canvas, tags, onPick) {
     return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * 0.5 + 0.5) * canvas.clientWidth, (0.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * 0.5) * canvas.clientHeight, w];
   };
   /** The nearest camera that has every one of these points in the free part of the picture. */
-  function frameOf(points, from, above, least = 0) {
+  function frameOf(points, from, above, least = 0, left = 0.19) {
     const range = (i) => { const v = points.map((p) => p[i]); return [Math.min(...v), Math.max(...v)]; }, mid = ([a, b]) => (a + b) / 2;
     const c = { x: mid(range(0)), y: mid(range(1)), z: mid(range(2)), from, above, far: 0 }, w = canvas.clientWidth, h = canvas.clientHeight, small = phone();
-    const [l, r, t, b] = small ? [0.04, 0.96, 0.2, 0.92] : tall() ? [0.05, 0.95, 0.17, 0.43] : [0.19, 0.76, 0.15, 0.78];
+    const [l, r, t, b] = small ? [0.04, 0.96, 0.2, 0.92] : tall() ? [0.05, 0.95, 0.17, 0.43] : [left, 0.76, 0.15, 0.78];
     let lo = 1500, hi = relief.side * 1.6;
     for (let i = 0; i < 14; i++) {
       c.far = (lo + hi) / 2;
@@ -167,10 +167,22 @@ export function createMountain(canvas, tags, onPick) {
     return c;
   }
   /** Everything that can be ridden, or the whole resort when nothing can. */
+  const lineOf = (id) => runs.get(id) ?? lifts.get(id);
+  const spot = ([lon, lat]) => { const [x, z] = relief.place([lon, lat]); return [x, relief.ground(x, z) + 8, z]; };
   const home = () => {
-    const shown = [...runs].filter(([id]) => (style.runs.get(id)?.look ?? 'closed') !== 'closed').map(([, r]) => r);
-    return frameOf((shown.length ? shown : [...runs.values()]).flatMap((r) => r.path.filter((_, i) => i % 6 === 0)), view.from, view.above, 6000);
+    // Entrances must not end up behind the words at the bottom left.
+    const gates = style.names.filter((n) => n.at).map((n) => spot(n.at)), first = whole(gates);
+    if (phone() || tall()) return first;
+    const e = look(first), hidden = (p) => { const [x, y] = project(p, e); return x < 460 && y > canvas.clientHeight - 380; };
+    return (style.route ? [routePoints()[0], routePoints().at(-1)] : gates).some(hidden) ? whole(gates, Math.min(0.42, 470 / canvas.clientWidth)) : first;
   };
+  const whole = (gates, left) => {
+    if (style.route) return frameOf(routePoints(), view.from, view.above, 3000, left);
+    const shown = [...runs].filter(([id]) => (style.runs.get(id)?.look ?? 'closed') !== 'closed').map(([, r]) => r);
+    return frameOf([...(shown.length ? shown : [...runs.values()]).flatMap((r) => r.path.filter((_, i) => i % 6 === 0)), ...gates], view.from, view.above, 6000, left);
+  };
+  const partOf = (o, a, b) => { const n = o.path.length - 1, [i, j] = [a, b].sort((x, y) => x - y).map((v) => clamp(Math.round((v / o.length) * n), 0, n)); return o.path.slice(i, j + 1); };
+  const routePoints = () => style.route.flatMap((p) => partOf(lineOf(p.id), p.from, p.to));
 
   const scale = () => Math.min(2, devicePixelRatio || 1);
   function stroke(o, colour, alpha, wide, { cut = [-1, 1e9], dash = 0, behind = 0 } = {}) {
@@ -180,9 +192,9 @@ export function createMountain(canvas, tags, onPick) {
     if (behind) { gl.disable(gl.DEPTH_TEST); gl.uniform4f(u.col, ...colour, behind); gl.drawArrays(gl.TRIANGLE_STRIP, o.first, o.count); gl.enable(gl.DEPTH_TEST); }
     gl.uniform4f(u.col, ...colour, alpha); gl.drawArrays(gl.TRIANGLE_STRIP, o.first, o.count);
   }
-  function glow(o, colour, strength, size, to = 1e9) {
+  function glow(o, colour, strength, size, to = 1e9, from = -1) {
     const { u } = P.glow;
-    gl.uniform3f(u.col, ...colour.map((v) => v * strength)); gl.uniform1f(u.size, size * scale()); gl.uniform1f(u.to, to); gl.drawArrays(gl.POINTS, o.first, o.count);
+    gl.uniform3f(u.col, ...colour.map((v) => v * strength)); gl.uniform1f(u.size, size * scale()); gl.uniform1f(u.to, to); gl.uniform1f(u.from, from); gl.drawArrays(gl.POINTS, o.first, o.count);
   }
   function draw(now) {
     const w = Math.round(canvas.clientWidth * scale()), h = Math.round(canvas.clientHeight * scale());
@@ -197,23 +209,27 @@ export function createMountain(canvas, tags, onPick) {
 
     const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); };
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
-    for (const l of lifts) stroke(l, PALE, style.lifts.get(l.id) ? 0.42 : 0.16, 0.8);
+    const dim = style.route ? 0.4 : 1;
+    for (const [id, l] of lifts) style.lifts.get(id) ? stroke(l, LIFT, 0.95 * dim, 1.7, { behind: 0.15 * dim }) : stroke(l, LIFT, 0.5 * dim, 1.2, { dash: 50 });
     const look_ = (id) => style.runs.get(id)?.look ?? 'closed', good = [...runs].filter(([id]) => look_(id) === 'good');
     const tint = (id) => { const g = style.runs.get(id)?.grade; return !style.grades ? null : look_(id) === 'closed' && g === 'black' ? [0.9, 0.94, 1] : GRADES[g] ?? null; };
-    for (const [id, r] of runs) if (look_(id) === 'closed') stroke(r, tint(id) ?? PALE, 0.75, 1.4, { dash: 50 });
+    for (const [id, r] of runs) if (look_(id) === 'closed') stroke(r, tint(id) ?? PALE, 0.75 * dim, 1.4, { dash: 50 });
     if (style.grades) for (const [id, r] of runs) if (look_(id) !== 'closed') {
       const c = tint(id);
-      if (style.runs.get(id)?.grade === 'black') stroke(r, [0.9, 0.94, 1], 1, 3.8, { behind: 0.2 });
-      stroke(r, c ?? PALE, 1, c ? 2.2 : 1.5, { behind: 0.25 });
+      if (style.runs.get(id)?.grade === 'black') stroke(r, [0.9, 0.94, 1], dim, 3.8, { behind: 0.2 * dim });
+      stroke(r, c ?? PALE, dim, c ? 2.2 : 1.5, { behind: 0.25 * dim });
     }
-    for (const [id, r] of runs) if (look_(id) === 'plain' && !style.grades) stroke(r, PALE, 0.8, 1.5, { behind: 0.12 });
-    for (const [id, r] of runs) { const { mark } = (!style.grades && style.runs.get(id)) || {}; if (mark === 'flat' && r.flatAt) stroke(r, WARN, 1, 2.6, { cut: r.flatAt, behind: 0.3 }); if (mark === 'steep') stroke(r, WARN, 0.9, 2.2, { cut: r.steepAt, behind: 0.2 }); }
-    const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = style.runs.get(chosen.ids[0])?.grade, colour = style.grades ? (first === 'black' ? [0.9, 0.94, 1] : GRADES[first] ?? PALE) : chosen.warn ? WARN : GOLD, picked = chosen.ids.map((id) => runs.get(id)).filter(Boolean);
+    for (const [id, r] of runs) if (look_(id) === 'plain' && !style.grades) stroke(r, PALE, 0.8 * dim, 1.5, { behind: 0.12 * dim });
+    for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && style.runs.get(id)) || {}; if (mark === 'flat' && r.flatAt) stroke(r, WARN, 1, 2.6, { cut: r.flatAt, behind: 0.3 }); if (mark === 'steep') stroke(r, WARN, 0.9, 2.2, { cut: r.steepAt, behind: 0.2 }); }
+    const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = style.runs.get(chosen.ids[0])?.grade, colour = style.grades ? (first === 'black' ? [0.9, 0.94, 1] : GRADES[first] ?? PALE) : chosen.warn ? WARN : GOLD, picked = chosen.ids.map(lineOf).filter(Boolean), on = lifts.has(chosen.ids[0]) ? LIFT : colour;
     gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX);
-    if (!style.grades) for (const [id, r] of good) if (!chosen.ids.includes(id)) glow(r, GOLD, 0.42, 22);
-    for (const r of picked) { glow(r, colour, 0.55, 90, r.length * drawn); glow(r, colour, 0.85, 30, r.length * drawn); }
+    for (const [id, l] of lifts) if (style.lifts.get(id)) for (const at of [l.first, l.first + l.count - 2]) glow({ first: at, count: 1 }, LIFT, 0.9 * dim, 13);
+    if (style.route) for (const p of style.route) glow(lineOf(p.id), lifts.has(p.id) ? LIFT : GOLD, 0.6, 26, Math.max(p.from, p.to) + 1, Math.min(p.from, p.to) - 1);
+    if (!style.grades && !style.route) for (const [id, r] of good) if (!chosen.ids.includes(id)) glow(r, GOLD, 0.42, 22);
+    for (const r of picked) { glow(r, on, 0.55, 90, r.length * drawn); glow(r, on, 0.85, 30, r.length * drawn); }
     gl.blendEquation(gl.FUNC_ADD); line();
-    if (!style.grades) for (const [, r] of good) stroke(r, GOLD, 0.95, 2.2, { behind: 0.3 });
+    if (!style.grades) for (const [, r] of good) stroke(r, GOLD, 0.95 * dim, 2.2, { behind: 0.3 * dim });
+    if (style.route) for (const p of style.route) stroke(lineOf(p.id), lifts.has(p.id) ? [0.9, 0.84, 1] : [1, 0.9, 0.7], 1, 3, { cut: [Math.min(p.from, p.to) - 1, Math.max(p.from, p.to) + 1], behind: 0.5 });
     for (const r of picked) stroke(r, [1, 0.95, 0.86], 1, 2.6, { cut: [-1, r.length * drawn + 0.1], behind: 0.45 });
     gl.depthMask(true);
     names();
@@ -221,16 +237,18 @@ export function createMountain(canvas, tags, onPick) {
   }
   function names() {
     const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], out = [];
-    for (const { text, ids, kind, grade } of style.names) {
-      const on = ids.some((id) => chosen.ids.includes(id)), path = ids.map((id) => runs.get(id)).filter(Boolean).flatMap((r) => r.path);
+    for (const { text, ids = [], kind, grade, at, part, number } of style.names) {
+      const on = ids.some((id) => chosen.ids.includes(id)), path = at ? [spot(at)] : part ? partOf(lineOf(part.id), part.from, part.to) : ids.map(lineOf).filter(Boolean).flatMap((r) => r.path), middle = part || kind === 'lift', gate = kind === 'gate';
       if (!path.length || (kind === 'avoid' && small && !on)) continue;
-      const p = path.map((q) => project(q)).reduce((a, b) => (b[0] > a[0] ? b : a)), x = p[0] + (on ? 16 : 9), y = p[1], long = text.length * (on ? 9.5 : 7.6) + 20;
+      const p = middle ? project(path[path.length >> 1]) : path.map((q) => project(q)).reduce((a, b) => (b[0] > a[0] ? b : a)), y = p[1], long = [...text].reduce((a, c) => a + (c > '\u2e80' ? 14 : 7.6), 0) * (on ? 1.25 : 1) + (gate ? 26 : number ? 30 : 20);
+      let x = p[0] + (on ? 16 : 9);
+      if (gate && x + long > w - (small || y < 130 ? 6 : 300)) x = p[0] - long - 9;
       const covered = small ? y < 70 : y < 110 || (w - x - long < 300 && y > 130) || (x < 450 && y > h - 360) || (x < 200 && y < 330);
       if (p[2] < 0 || x < 6 || x + long > w || y > h - 24 || covered || taken.some(([a, b, c]) => x < c && x + long > a && Math.abs(y - b) < 21)) continue;
       taken.push([x, y, x + long]);
       const s = document.createElement('span');
-      const dot = document.createElement('i'); dot.className = `grade ${grade ?? ''}`;
-      s.append(dot, text); s.className = on ? 'on' : kind; s.style.transform = `translate(${x}px,${y - 12}px)`; out.push(s);
+      const dot = document.createElement('i'); dot.className = number ? 'number' : kind === 'lift' ? 'cable' : gate ? '' : `grade ${grade ?? ''}`; if (number) dot.textContent = number;
+      s.append(dot, text); s.className = on ? `on ${kind}` : kind; s.style.transform = `translate(${x}px,${y - 12}px)`; out.push(s);
     }
     tags.replaceChildren(...out);
   }
@@ -287,6 +305,7 @@ export function createMountain(canvas, tags, onPick) {
     if (!fingers.delete(e.pointerId) || moved > 6 || !eye) return;
     let best = null, near = 16;
     for (const [id, r] of runs) for (const p of r.path) { const s = project(p), d = Math.hypot(s[0] - e.offsetX, s[1] - e.offsetY) + ({ good: 0, plain: 2 }[style.runs.get(id)?.look] ?? 6); if (d < near && inSight(p)) { near = d; best = id; } }
+    for (const [id, l] of lifts) for (const p of l.path) { const s = project(p), d = Math.hypot(s[0] - e.offsetX, s[1] - e.offsetY) + (style.lifts.get(id) ? 1 : 6); if (d < near && inSight(p)) { near = d; best = id; } }
     if (best) onPick(best);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -300,17 +319,17 @@ export function createMountain(canvas, tags, onPick) {
       relief = r; terrain = t; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
       build(); camera = home(); kick();
     },
-    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ text, ids, kind, grade }], most important first; grades: colour by grade. */
+    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ text, ids | at | part, kind, grade, number }], most important first; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back. */
     show(next) { style = next; kick(); },
     choose(ids, warn, move) {
       chosen = { ids, warn, at: performance.now() };
-      const points = ids.map((id) => runs.get(id)).filter(Boolean).flatMap((r) => r.path);
+      const points = ids.map(lineOf).filter(Boolean).flatMap((r) => r.path);
       if (move && points.length) fly(frameOf(points, camera.from, camera.above, 3300));
       kick();
     },
     home: () => { if (relief) fly(home()); },
     zoom: (k) => { if (relief) fly({ far: reach(camera.far * k) }); },
     get camera() { return { ...camera }; },
-    project: (id) => { const r = runs.get(id); return project(r.path[r.path.length >> 1]); },
+    project: (id) => { const r = lineOf(id); return project(r.path[r.path.length >> 1]); },
   };
 }

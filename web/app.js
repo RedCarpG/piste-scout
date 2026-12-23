@@ -17,11 +17,14 @@ const S = {
   discipline: one(['snowboard', 'ski'], saved.discipline, defaults.discipline),
   level: one(['beginner', 'intermediate', 'advanced'], saved.level, defaults.level, 'intermediate'),
   colour: one(['fit', 'grade'], saved.colour),
+  mode: one(['pistes', 'route'], saved.mode),
+  /** Resort -> stops of the route, see src/route.ts. */
+  stops: Object(saved.stops),
   lang: one(['zh', 'en'], saved.lang, defaults.lang, navigator.language.startsWith('zh') ? 'zh' : 'en'),
 };
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, day = 0, opened = new Set();
 let mountain = null;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { const p = rowOf(id) ?? alone(id); if (p) pick(p); }); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { const p = found(id); if (p) pick(p); }); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -31,6 +34,9 @@ const longest = (rows) => rows.reduce((a, p) => { const m = Math.max(0, ...runsO
 const rowOf = (id) => data?.pistes.find((p) => p.runs.includes(id));
 /** A run on the map that no report mentions. */
 const alone = (id) => { const r = terrain?.pistes.find((p) => p.id === id); return r && { name: r.name || T.noGrade, difficulty: r.difficulty, state: 'unknown', grooming: 'unknown', verdict: 'unknown', reasons: [], issue: null, runs: [id] }; };
+/** A lift, in the shape of a piste row so that it can be picked too. */
+const liftRow = (id) => { const l = terrain?.lifts.find((x) => x.id === id); return l && { name: l.name || T.liftLine, lift: l, difficulty: null, state: data.lifts.find((x) => x.line === id)?.state ?? 'unknown', verdict: 'lift', reasons: [], issue: null, runs: [id] }; };
+const found = (id) => rowOf(id) ?? alone(id) ?? liftRow(id);
 const runsOf = (p) => terrain.pistes.filter((r) => p.runs.includes(r.id));
 /** Sources shout their names; "LES 3 SAPINS" reads better as "Les 3 Sapins". */
 const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -45,7 +51,7 @@ const age = (o) => [HOMES[o.source] ? link(o.source, HOMES[o.source]) : o.source
 
 function tabs(id, options) {
   $(id).replaceChildren(...options.map((value) => {
-    const b = button('', () => { if (S[id] !== value) { S[id] = value; if (id === 'colour') recolour(); else load(); } }, T[value]);
+    const b = button('', () => { if (S[id] !== value) { S[id] = value; if (id === 'colour') recolour(); else if (id === 'mode') enter(); else load(); } }, T[value]);
     b.setAttribute('aria-pressed', S[id] === value);
     return b;
   }));
@@ -55,6 +61,7 @@ function chrome() {
   document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
   for (const e of document.querySelectorAll('[data-label]')) e.setAttribute('aria-label', T[e.dataset.label]);
   $('resort').replaceChildren(...resorts.map((r) => Object.assign(el('option', '', r.name), { value: r.id, selected: r.id === S.resort })));
+  tabs('mode', ['pistes', 'route']); document.body.dataset.mode = S.mode;
   tabs('discipline', ['snowboard', 'ski']); tabs('level', ['beginner', 'intermediate', 'advanced']);
   $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文';
   $('hint').textContent = matchMedia('(hover: hover)').matches ? T.hint : T.hintTouch; $('more').textContent = `${T.more} ↓`; $('all').textContent = T.all; $('in').setAttribute('aria-label', T.zoomIn); $('out').setAttribute('aria-label', T.zoomOut);
@@ -66,7 +73,7 @@ const grade = (d) => el('i', `grade ${d ?? ''}`);
 function legend() {
   const line = (c, text) => el('li', '', el('i', c), text), known = data.detail.ok;
   tabs('colour', ['fit', 'grade']);
-  $('legend').replaceChildren(...(S.colour === 'grade' ? ['green', 'blue', 'red', 'black'].map((d) => line(d, T[d])) : [line('good', T.good), line('plain', known ? T.otherOpen : T.otherAll), ...(S.discipline === 'snowboard' ? [line('warn', T.longFlat)] : S.level === 'beginner' ? [line('warn', T.tooSteep)] : [])]), line('closed', known ? T.closedLine : T.noGrade));
+  $('legend').replaceChildren(...(S.colour === 'grade' ? ['green', 'blue', 'red', 'black'].map((d) => line(d, T[d])) : [line('good', T.good), line('plain', known ? T.otherOpen : T.otherAll), ...(S.discipline === 'snowboard' ? [line('warn', T.longFlat)] : S.level === 'beginner' ? [line('warn', T.tooSteep)] : [])]), line('lift', T.liftLine), line('closed', known ? T.closedLine : T.noGrade));
 }
 
 /** The number that decides about a piste: its longest flat if that is the problem, else its steepest part. */
@@ -87,17 +94,95 @@ function profile(run, issue) {
 
 function run() {
   const box = $('run');
+  if (!picked && S.mode === 'route') { summary(box); return; }
   if (!picked) { box.replaceChildren(data.detail.ok && !choice().length ? el('p', 'sub', T.noPistes) : ''); return; }
   const p = picked, f = figure(p), fact = (k, v, c) => el('div', c, el('dt', '', k), el('dd', '', v));
   const shut = running(p.state) ? null : p.state === 'unknown' ? (data.detail.ok ? T.notReported : T.stateUnknown) : T[p.state];
+  const go = el('p', 'go', button('', () => setStop(0, stopOf(p)), T.startHere), button('', () => setStop(-1, stopOf(p)), T.goHere));
+  if (p.lift) {
+    const l = p.lift;
+    box.replaceChildren(el('h2', '', tidy(p.name)), el('p', 'sub', el('b', '', shut ?? T[p.state]), ` · ${kindOf(l)}`), el('p', 'big', el('b', '', `${l.topM - l.bottomM} m`), el('span', '', T.dropShort)),
+      el('dl', 'facts', fact(T.lowEnd, `${l.bottomM} m`), fact(T.highEnd, `${l.topM} m`), fact(T.length, `${l.lengthM} m`)), go);
+    return;
+  }
   const known = [T[p.difficulty] ?? T.noGrade, p.grooming === 'none' ? T.ungroomed : T[{ groomed: 'groomed', partial: 'partial' }[p.grooming]]].filter(Boolean);
   const line = el('p', 'sub', shut && el('b', '', shut), shut && ' · ', el('b', p.verdict, T[p.verdict]), ' · ', grade(p.difficulty), known.join(' · '));
   if (!f) { box.replaceChildren(el('h2', '', nice(p)), line, el('p', 'sub', p.reasons.join(T.stop))); return; }
   const r = f.run, flat = S.discipline === 'snowboard' && r.flatM >= 100;
   box.replaceChildren(el('h2', '', nice(p)), line, p.runs.length > 1 ? el('p', 'sub', T.parts(p.runs.length, f.flat)) : '', el('p', 'big', el('b', '', f.text), el('span', '', f.flat ? T.flatNow : T.steepest)), ...profile(r, p.issue),
-    el('dl', 'facts', fact(T.length, `${r.lengthM} m`), fact(T.drop, `${r.dropM} m`), f.flat ? fact(T.steepest, `${r.maxPct}%`) : fact(T.flat, `${r.flatM} m`, flat ? 'bad' : '')));
+    el('dl', 'facts', fact(T.length, `${r.lengthM} m`), fact(T.drop, `${r.dropM} m`), f.flat ? fact(T.steepest, `${r.maxPct}%`) : fact(T.flat, `${r.flatM} m`, flat ? 'bad' : '')), go);
+}
+const kindOf = (l) => T.liftKind[l.type] ?? T.liftKind.other;
+const stopOf = (p) => (p.lift ? `lift:${p.lift.id}` : `run:${runsOf(p).reduce((a, r) => (!a || r.lengthM > a.lengthM ? r : a), null)?.id}`);
+
+let way = null, asked = 0;
+const stops = () => S.stops[S.resort];
+/** Stops that this resort really has; a first visit gets a way from the main entrance to the best piste. */
+function checkStops() {
+  const real = (s) => { const [kind, id] = s.split(/:(.*)/s); return kind === 'entrance' ? !!data.entrances[+id] : !!(kind === 'run' ? terrain.pistes : terrain.lifts).some((x) => x.id === id); };
+  const old = Array.isArray(stops()) ? stops().filter((s) => typeof s === 'string' && (s === '' || real(s))) : [], goal = longest(of('good')) ?? longest(of('ok'));
+  S.stops[S.resort] = old.length > 1 ? old : ['entrance:0', goal ? stopOf(goal) : data.entrances[1] ? 'entrance:1' : ''];
+}
+function setStop(i, value) {
+  checkStops();
+  stops()[i < 0 ? stops().length - 1 : i] = value;
+  S.mode = 'route'; enter();
+}
+/** Works out the way and shows it. */
+async function plan(move = true) {
+  const mine = ++asked, wanted = stops().filter((s, i, all) => s && s !== all[i - 1]);
+  keep();
+  try { way = wanted.length < 2 ? null : await api.route(S.resort, { discipline: S.discipline, level: S.level }, wanted); } catch (e) { console.error(e); if (mine === asked) $('message').textContent = T.failed; return; }
+  if (mine !== asked || S.mode !== 'route') return;
+  picked = null; run(); list(); mountain?.show(drawing()); mountain?.choose([], false, false);
+  if (move && way?.ok) mountain?.home();
+}
+function enter() {
+  keep(); chrome();
+  if (S.mode === 'route') { checkStops(); list(); plan(); return; }
+  asked++; way = null; pick(longest(of('good')) || longest(of('ok')) || choice()[0] || null, false); mountain?.home();
+}
+const stepName = (s) => (s.name ? (s.kind === 'run' ? nice({ name: s.name, runs: [s.id] }) : tidy(s.name)) : s.kind === 'run' ? T.noName : kindOf(s));
+/** Heights along the whole way: lifts go up, pistes come down. */
+function summary(box) {
+  if (!way) { box.replaceChildren(el('p', 'sub', T.pickStops)); return; }
+  if (!way.ok) { box.replaceChildren(el('h2', '', T.noWay), el('p', 'sub', way.closed.length ? T.needs(way.closed.slice(0, 6).map(tidy).join(S.lang === 'zh' ? '、' : ', ') + (way.closed.length > 6 ? '…' : '')) : T.noWayMap)); return; }
+  const lines = way.steps.map((s) => ({ lift: s.kind === 'lift', long: s.lengthM || 1, z: s.kind === 'lift' ? [s.fromM, s.toM] : s.parts.flatMap((p) => { const r = terrain.pistes.find((x) => x.id === p.id), n = r.profile.length - 1; return r.profile.slice(Math.floor((p.from / r.lengthM) * n), Math.ceil((p.to / r.lengthM) * n) + 1); }) }));
+  const z = lines.flatMap((l) => l.z), top = Math.max(...z), low = Math.min(...z), total = lines.reduce((a, l) => a + l.long, 0), w = 600, h = 100;
+  let x = 0;
+  const draw = lines.map((l) => { const x0 = x; x += l.long; return svg('path', { class: l.lift ? 'cable' : 'steep', d: `M${l.z.map((v, i) => `${(((x0 + (l.long * i) / (l.z.length - 1 || 1)) / total) * w).toFixed(1)} ${(6 + ((top - v) / (top - low || 1)) * (h - 14)).toFixed(1)}`).join('L')}` }); });
+  const fact = (k, v) => el('div', '', el('dt', '', k), el('dd', '', v)), rides = way.steps.filter((s) => s.kind === 'lift').length;
+  box.replaceChildren(el('p', 'big', el('b', '', String(way.minutes)), el('span', '', T.minutes)), svg('svg', { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: 'none', class: 'profile', 'aria-hidden': 'true' }, ...draw),
+    el('div', 'ends', el('span', '', `${way.steps[0]?.fromM ?? ''} m`), el('span', '', `${way.steps.at(-1)?.toM ?? ''} m`)), el('dl', 'facts', fact(T.rideDown, `${(way.lengthM / 1000).toFixed(1)} km`), fact(T.drop, `${way.downM} m`), fact(T.liftRides, T.times(rides))));
+}
+function routeList() {
+  const open = (state) => !data.detail.ok || running(state), mark = (name, state) => (open(state) || state === 'unknown' ? name : name + T.notOpen);
+  const byName = (a, b) => a[1].localeCompare(b[1]);
+  const lifts = terrain.lifts.filter((l) => l.name && l.type !== 'magic_carpet').map((l) => [`lift:${l.id}`, `${mark(tidy(l.name), liftRow(l.id).state)} ${l.topM} m`]).sort(byName);
+  const runs = [...new Map(data.pistes.filter((p) => runsOf(p).length).map((p) => [stopOf(p), mark(nice(p), p.state)]))].sort(byName);
+  const groups = [[T.entrances, data.entrances.map((e, i) => [`entrance:${i}`, `${e.name} ${e.bottomM} m`])], [T.liftTops, lifts], [T.pistes, runs]], all = stops();
+  // A piste picked on the map may be one that no report lists.
+  for (const s of all) if (s.startsWith('run:') && !runs.some(([v]) => v === s)) runs.push([s, nice(found(s.slice(4)))]);
+  const pickers = all.map((value, i) => {
+    const label = i === 0 ? T.from : i === all.length - 1 ? T.to : T.via;
+    const select = el('select', '', Object.assign(el('option', '', T.choose), { value: '' }), ...groups.map(([name, options]) => { const g = el('optgroup', '', ...options.map(([v, text]) => Object.assign(el('option', '', text), { value: v }))); g.label = name; return g; }));
+    select.value = value; select.setAttribute('aria-label', label); select.onchange = () => { all[i] = select.value; plan(); list(); };
+    const drop = all.length > 2 ? button('', () => { all.splice(i, 1); list(); plan(); }, '×') : null;
+    drop?.setAttribute('aria-label', T.remove);
+    return el('li', '', el('span', '', label), select, drop);
+  });
+  const more = el('p', 'go', all.length < 8 ? button('', () => { all.push(''); list(); }, T.addStop) : null, all.at(-1) !== all[0] && all.length < 8 ? button('', () => { if (all.at(-1) === '') all.pop(); all.push(all[0]); list(); plan(); }, T.back) : null);
+  const rows = way?.ok ? way.steps.map((s, i) => {
+    const id = s.id, warn = [s.walkM && T.walk(s.walkM), s.flatM && T.flatPart(s.flatM), s.steepPct && T.steepPart(s.steepPct), s.unknown && T.stateUnknown].filter(Boolean);
+    const b = button(picked?.runs.includes(id) ? 'on' : '', () => { if (picked?.runs.includes(id)) { picked = null; run(); list(); mountain?.choose([], false, false); mountain?.home(); } else pick(found(id)); },
+      el('i', `number ${s.kind}`, String(i + 1)), el('span', '', s.kind === 'run' ? grade(s.difficulty) : null, stepName(s), el('small', '', s.kind === 'lift' ? `${s.down ? T.liftDown : kindOf(s)}，`.replace('，', S.lang === 'zh' ? '，' : ', ') : '', `${s.fromM} → ${s.toM} m`), warn.length ? el('small', 'bad', warn.join(T.stop)) : null),
+      el('em', '', s.lengthM >= 1000 ? `${(s.lengthM / 1000).toFixed(1)} km` : `${s.lengthM} m`));
+    return el('li', '', b);
+  }) : [];
+  $('list').replaceChildren(el('ol', 'stops', ...pickers), more, el('ol', 'steps', ...rows), way?.ok ? el('p', 'note', data.detail.ok ? '' : `${T.allOpen}${S.lang === 'zh' ? '。' : '. '}`, T.routeNote) : '');
 }
 function list() {
+  if (S.mode === 'route') { routeList(); return; }
   const few = { good: 6, avoid: 4, ok: 0, unknown: 0 };
   $('list').replaceChildren(...['good', 'avoid', 'ok', 'unknown'].flatMap((v) => {
     const all = of(v), some = opened.has(v) ? all : all.slice(0, few[v]);
@@ -167,8 +252,16 @@ function notices() {
 function drawing() {
   const state = new Map(data.lifts.filter((l) => l.line).map((l) => [l.line, running(l.state)])), pistes = choice(), runs = new Map();
   for (const r of terrain.pistes) { const p = pistes.find((x) => x.runs.includes(r.id)); runs.set(r.id, { look: p ? (p.verdict === 'good' ? 'good' : 'plain') : 'closed', mark: p?.verdict !== 'avoid' ? null : p.issue === 'flat' ? (r.flatM >= 100 ? 'flat' : null) : p.issue === 'steep' && S.level === 'beginner' ? 'steep' : null, grade: r.difficulty }); }
-  const names = [picked, ...of('good').filter((p) => p !== picked), ...of('avoid').filter((p) => p !== picked && p.issue === 'flat')].filter((p) => p?.runs.length).map((p) => ({ text: nice(p), ids: p.runs, kind: p.verdict, grade: p.difficulty }));
-  return { runs, lifts: new Map(terrain.lifts.map((l) => [l.id, data.detail.ok ? state.get(l.id) ?? false : true])), names, grades: S.colour === 'grade' };
+  const gates = data.entrances.map((e) => ({ text: `${T.entrance} ${e.name}`, at: e.at, kind: 'gate' })), liftsOn = new Map(terrain.lifts.map((l) => [l.id, data.detail.ok ? state.get(l.id) ?? false : true]));
+  if (S.mode === 'route' && way?.ok) {
+    const steps = way.steps.map((s, i) => ({ text: stepName(s), ids: [s.id], part: s.parts.reduce((a, p) => (Math.abs(p.to - p.from) > Math.abs(a.to - a.from) ? p : a)), kind: s.kind === 'lift' ? 'lift' : 'good', number: String(i + 1) }));
+    return { runs, lifts: liftsOn, names: [...gates, ...steps], grades: S.colour === 'grade', route: way.steps.flatMap((s) => s.parts) };
+  }
+  // The lifts that carry people up the mountain, longest first.
+  const big = terrain.lifts.filter((l) => l.name && liftsOn.get(l.id) && l.id !== picked?.lift?.id && /gondola|cable|funicular|chair/.test(l.type)).sort((a, b) => b.lengthM - a.lengthM).map((l) => ({ text: tidy(l.name), ids: [l.id], kind: 'lift' }));
+  const pistesNamed = [picked, ...of('good').filter((p) => p !== picked), ...of('avoid').filter((p) => p !== picked && p.issue === 'flat')].filter((p) => p?.runs.length).map((p) => ({ text: p.lift ? tidy(p.name) : nice(p), ids: p.runs, kind: p.verdict, grade: p.difficulty })), first = picked ? pistesNamed.splice(0, 1) : [];
+  const names = [...gates, ...first, ...big.slice(0, 6), ...pistesNamed, ...big.slice(6)];
+  return { runs, lifts: liftsOn, names, grades: S.colour === 'grade', route: null };
 }
 function recolour() { keep(); legend(); mountain?.show(drawing()); }
 const keep = () => localStorage.setItem('piste-scout', JSON.stringify(S));
@@ -191,13 +284,14 @@ async function load() {
     data = d; terrain = t;
     if (!same) day = 0;
     if (!sameRider) opened = new Set();
-    picked = (sameRider && (d.pistes.find((p) => p.name === name) ?? (id && alone(id)))) || longest(of('good')) || longest(of('ok')) || choice()[0] || null;
+    picked = (sameRider && (d.pistes.find((p) => p.name === name) ?? (id && (alone(id) ?? liftRow(id))))) || longest(of('good')) || longest(of('ok')) || choice()[0] || null;
     const o = d.summary.origin;
     $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
+    way = null; if (S.mode === 'route') { picked = null; checkStops(); }
     stats(); crowd(); notices(); legend(); run(); list();
     if (mountain && shown !== t.resort) { await mountain.load(t, d.resort.view, drawing()); shown = t.resort; if (mine !== turn) return; }
-    pick(picked, false);
-    if (mountain && same && !sameRider) mountain.home();
+    if (S.mode === 'route') { await plan(!same || !sameRider); if (mine !== turn) return; }
+    else { pick(picked, false); if (mountain && same && !sameRider) mountain.home(); }
     $('message').textContent = !mountain ? T.noView : d.detail.ok ? '' : T.noStatus;
     document.body.dataset.ready = S.resort;
     const reports = new Map([[d.resort.id, d]]);

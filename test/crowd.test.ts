@@ -45,7 +45,7 @@ test('crowd: snow overnight adds, strong wind removes', () => {
   assert.equal(at(near, '2027-01-12', { hours: [snow, hour('2027-01-12T10:00+01:00', { gustKmh: 90 })] }).score, -1);
 });
 test('lifts: codes and types tell lifts with one name apart', () => {
-  const t = (id: string, name: string, type: string) => ({ id, name, type, line: [] });
+  const t = (id: string, name: string, type: string) => ({ id, name, type, bottomM: 1, topM: 2, lengthM: 3, seconds: null, oneWay: false, line: [] });
   const lift = (name: string, type: string) => ({ name, type, state: 'open' as const });
   const lines = [t('a', 'TSD6 Prorel', 'chair_lift'), t('b', 'Prorel', 'magic_carpet'), t('c', 'TKE1Alpage', 'drag_lift'), t('d', 'Bas 1', 'platter'), t('e', 'Bas 2', 'platter')];
   const rows = matchLifts([lift('Télésiège PROREL', 'chairlift'), lift('Téléski ALPAGE', 'draglift'), lift('Téléski BAS', 'draglift')], lines, {});

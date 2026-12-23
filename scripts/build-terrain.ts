@@ -14,7 +14,7 @@ import { grid } from './ign.ts';
 const CELL = 2, TILE = 1000;
 interface Feature {
   geometry: { type: string; coordinates: unknown };
-  properties: { id: string; name: string | null; difficulty?: string | null; uses?: string[]; liftType?: string; skiAreas: { properties: { name: string | null } }[] };
+  properties: { id: string; name: string | null; difficulty?: string | null; uses?: string[]; liftType?: string; oneway?: boolean | null; duration?: number | null; skiAreas: { properties: { name: string | null } }[] };
 }
 const COLOUR: Record<string, Difficulty> = { novice: 'green', easy: 'blue', intermediate: 'red', advanced: 'black', expert: 'black' };
 
@@ -60,12 +60,22 @@ function terrain() {
   };
 }
 
+const round = (l: LonLat[]): LonLat[] => l.map(([lon, lat]) => [+lon.toFixed(5), +lat.toFixed(5)]);
+const lineOf = (f: Feature) => (f.geometry.coordinates as number[][]).map((p) => [p[0]!, p[1]!] as LonLat);
+/** Heights of lift stations come with the map. */
+function liftOf(f: Feature): TerrainLift {
+  const p = f.properties, z = (f.geometry.coordinates as number[][]).map((c) => c[2]!), xy = lineOf(f).map(([lon, lat]) => toLambert93(lon, lat)), up = z[0]! <= z.at(-1)!;
+  const lengthM = xy.reduce((a, b, i) => (i ? a + Math.hypot(b[0] - xy[i - 1]![0], b[1] - xy[i - 1]![1]) : 0), 0);
+  return {
+    id: p.id, name: p.name ?? '', type: p.liftType ?? null, bottomM: Math.round(Math.min(z[0]!, z.at(-1)!)), topM: Math.round(Math.max(z[0]!, z.at(-1)!)), lengthM: Math.round(lengthM),
+    seconds: p.duration ?? null, oneWay: p.oneway === true, line: round(up ? lineOf(f) : lineOf(f).toReversed()),
+  };
+}
+
 await mkdir('data/terrain', { recursive: true });
 await Promise.all(todo.map(async (r) => {
   const height = terrain(), pistes: TerrainPiste[] = [];
   let short = 0;
-  const round = (l: LonLat[]): LonLat[] => l.map(([lon, lat]) => [+lon.toFixed(5), +lat.toFixed(5)]);
-  const lineOf = (f: Feature) => (f.geometry.coordinates as number[][]).map((p) => [p[0]!, p[1]!] as LonLat);
   await Promise.all(runs.get(r.id)!.filter((f) => f.properties.uses?.includes('downhill')).map(async (run) => {
     const line = lineOf(run), xy = resample(line.map(([lon, lat]) => toLambert93(lon, lat)));
     const z = await Promise.all(xy.map(height)), m = measure(xy, z);
@@ -81,7 +91,7 @@ await Promise.all(todo.map(async (r) => {
   if (!pistes.length) throw new Error(`${r.id}: no runs found, check "areas"`);
   const byName = (a: { name: string; id: string }, b: { name: string; id: string }) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
   pistes.sort(byName);
-  const up: TerrainLift[] = lifts.get(r.id)!.map((f) => ({ id: f.properties.id, name: f.properties.name ?? '', type: f.properties.liftType ?? null, line: round(lineOf(f)) })).sort(byName);
+  const up: TerrainLift[] = lifts.get(r.id)!.map(liftOf).sort(byName);
   const head = { resort: r.id, builtAt: new Date().toISOString().slice(0, 10), sources: ['OpenSkiData / OpenStreetMap contributors (ODbL)', 'IGN LiDAR HD (Licence Ouverte 2.0)'] };
   const rows = (xs: unknown[]) => '[\n' + xs.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
   await writeFile(`data/terrain/${r.id}.json`, `${JSON.stringify(head).slice(0, -1)},"pistes":${rows(pistes)},"lifts":${rows(up)}}\n`);

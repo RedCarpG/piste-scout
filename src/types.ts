@@ -23,6 +23,8 @@ export interface Resort {
   zone: Zone;
   /** Mostly visited from a nearby town for the day, rather than for a week. */
   dayTrips: boolean;
+  /** Where people arrive by car or bus, checked against the car parks and village names of the official French map, and the lifts there. */
+  entrances: { name: string; lifts: string[] }[];
   /** Where the 3D view first looks from: compass bearing of the camera and its angle above the horizon. */
   view: { from: number; above: number };
   /** Status name (normalised) -> map names, for pairs checked by hand. */
@@ -99,7 +101,16 @@ export interface TerrainPiste {
   line: LonLat[];
 }
 export type LonLat = [lon: number, lat: number];
-export interface TerrainLift { id: string; name: string; type: string | null; line: LonLat[] }
+export interface TerrainLift {
+  id: string; name: string; type: string | null;
+  bottomM: number; topM: number; lengthM: number;
+  /** How long a ride takes, where the map says so. */
+  seconds: number | null;
+  /** Takes nobody down. */
+  oneWay: boolean;
+  /** Always from the bottom up. */
+  line: LonLat[];
+}
 export interface TerrainFile {
   resort: string;
   builtAt: string;

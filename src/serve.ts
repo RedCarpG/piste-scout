@@ -11,6 +11,7 @@ import { crowdNotes, LEVELS as CROWD_LEVELS, logCrowd } from './crowdlog.ts';
 import type { Rider } from './fit.ts';
 import { crowdDays, report } from './report.ts';
 import { RESORTS } from './resorts.ts';
+import { planRoute } from './route.ts';
 import { loadTerrain } from './terrain.ts';
 import type { Resort, Snapshot } from './types.ts';
 
@@ -65,11 +66,17 @@ export async function serve(o: ServeOptions): Promise<Server> {
     if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
     if (url.pathname === '/api/resorts') return json(res, { defaults: o.defaults, resorts: RESORTS.map(({ id, name }) => ({ id, name })) });
     if (url.pathname.startsWith('/api/resorts/')) {
-      const r = find(url.pathname.slice('/api/resorts/'.length));
+      const [id, what, ...rest] = url.pathname.slice('/api/resorts/'.length).split('/'), r = find(id);
+      if (rest.length || (what !== undefined && what !== 'route')) throw new HttpError(404, 'not found');
       const rider: Rider = {
         discipline: pick(q.get('discipline'), ['snowboard', 'ski'] as const, 'snowboard'),
         level: pick(q.get('level'), ['beginner', 'intermediate', 'advanced'] as const, 'intermediate'),
       };
+      if (what === 'route') {
+        const stops = q.getAll('stop');
+        if (stops.length < 2 || stops.length > 12) throw new HttpError(400, 'send 2 to 12 stops');
+        return json(res, planRoute(r, await o.snapshot(r), await loadTerrain(r.id), rider, stops));
+      }
       const [s, terrain, notes] = await Promise.all([o.snapshot(r), loadTerrain(r.id), crowdNotes(o.home)]);
       const noted: CrowdLevel | null = notes.find((n) => n.resort === r.id && n.date === parisDay())?.actual ?? null;
       return json(res, { ...report(r, s, terrain, calendar, rider, pick(q.get('lang'), ['en', 'zh'] as const, 'en')), noted });

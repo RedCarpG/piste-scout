@@ -34,7 +34,8 @@ node src/cli.ts serve        # dashboard at http://127.0.0.1:8765
 ```
 
 The dashboard shows the real mountain, at its true height. Colour answers one question: which piste should I ride?
-Gold ones suit you, red marks what to avoid, the rest is pale, closed pistes are dashed. Switch to "By grade" for the
+Gold ones suit you, red marks what to avoid, the rest is pale, closed pistes are dashed. Lifts are purple and entrances
+have a white label. Switch to "By grade" for the
 colours on the signs. Drag to turn, scroll to zoom, and click a piste for its profile. It needs a browser with WebGL 2, loads nothing from other websites and only listens on your own computer.
 
 Add `--json` for machine-readable output. To set defaults, create `~/.piste-scout/config.json`:
@@ -53,6 +54,13 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 - **It does not plan routes.** A piste marked "good" may still only be reachable by a harder one.
 - **Some pistes are not matched** to the map. They are listed as `unknown` instead of guessed.
 - **Auron** currently publishes no report that the sources can read. The dashboard shows how its pistes suit you, but not which are open.
+
+### Routes
+
+Choose "Route", then where to start and where to go: an entrance, the top of a lift or a piste, with stops in between if
+you like. The way uses only what is open today, goes up by lift and down by piste, and avoids long flats on a snowboard
+and slopes that are too steep for your level where it can. If there is no way, it says what would have to open. Times are
+rough and leave out queues. Links that no report mentions are marked. The code is `planRoute` in `src/route.ts`.
 
 ## The public website
 
