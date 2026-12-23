@@ -67,7 +67,8 @@ void main(){ w=p; gl_Position=m*vec4(p,1); }`, `
 in vec3 w; uniform vec3 eye,moon; uniform float side,cell,low; uniform highp sampler2D heights,ground; uniform vec4 inset; out vec4 o; ${SKY}
 // heights: the whole mountain, and how deep each point lies in the shadow of a ridge. ground: the finer grid around the pistes, and the trees on it.
 vec2 at(ivec2 q){ return texelFetch(heights,clamp(q,ivec2(0),ivec2(${N - 1})),0).rg; }
-vec2 on(ivec2 q){ return texelFetch(ground,clamp(q,ivec2(0),textureSize(ground,0)-1),0).rg; }
+int L=0; // which of the smaller copies of the finer grid fits the size of a pixel here
+vec2 on(ivec2 q){ return texelFetch(ground,clamp(q,ivec2(0),textureSize(ground,L)-1),L).rg; }
 vec2 blend(vec2 g){ vec2 b=floor(g),f=g-b; ivec2 q=ivec2(b); return mix(mix(on(q),on(q+ivec2(1,0)),f.x),mix(on(q+ivec2(0,1)),on(q+1),f.x),f.y); }
 float shade(vec2 g){ vec2 b=floor(g),f=g-b; ivec2 q=ivec2(b); return mix(mix(at(q).g,at(q+ivec2(1,0)).g,f.x),mix(at(q+ivec2(0,1)).g,at(q+1).g,f.x),f.y); }
 // Height and slope from the sixteen points around, without the creases that straight lines between them leave.
@@ -86,32 +87,33 @@ float iso(float h,float d,float px){ float f=h/d,k=max(fwidth(f),1e-5); return (
 void main(){
   vec2 g=(w.xz+side*.5)/cell; vec3 v=w-eye; float d=length(v); v/=d;
   // The finer grid fades in over its outer 150 metres.
-  float fine=0.; vec2 p=vec2(0);
+  float fine=0.,unit=inset.z; vec2 p=vec2(0);
   if(inset.z>0.){ p=(w.xz-inset.xy)/inset.z; vec2 e=min(p,vec2(textureSize(ground,0))-1.-p)*inset.z; fine=smoothstep(0.,150.,min(e.x,e.y)); }
-  vec3 l=fine<1.?land(g,cell,false):vec3(0); if(fine>0.) l=mix(l,land(p,inset.z,true),fine);
+  vec2 px=max(abs(dFdx(p)),abs(dFdy(p))); L=int(clamp(floor(log2(max(max(px.x,px.y),1e-3))+.5),0.,4.)); float half_=exp2(float(L)); p=(p+.5)/half_-.5; unit*=half_;
+  vec3 l=fine<1.?land(g,cell,false):vec3(0); if(fine>0.) l=mix(l,land(p,unit,true),fine);
   vec2 s=l.yz;
   // Ridges a little lighter, gullies a little darker: what a soft sky does.
   ivec2 q=ivec2(g+.5); float bend=clamp((at(q).r-.25*(at(q+ivec2(4,0)).r+at(q-ivec2(4,0)).r+at(q+ivec2(0,4)).r+at(q-ivec2(0,4)).r))/cell*.55,-1.,1.);
   float dark=smoothstep(1.,24.,shade(g)),wood=0.; vec3 tree=vec3(0);
   if(fine>0.){
     vec2 c=blend(p),to=normalize(moon.xz); float rise=moon.y/length(moon.xz),short_=0.;
-    for(int i=1;i<6;i++){ float far=float(i)*max(inset.z*1.1,4.5); vec2 h=blend(p+to*far/inset.z); short_=max(short_,smoothstep(0.,3.,h.r+h.g-l.x-c.g-far*rise)); }
+    for(int i=1;i<6;i++){ float far=float(i)*max(unit*1.1,4.5); vec2 h=blend(p+to*far/unit); short_=max(short_,smoothstep(0.,3.,h.r+h.g-l.x-c.g-far*rise)); }
     dark=max(dark,short_*.75*fine);
     wood=smoothstep(1.,4.,c.g)*fine;
     if(wood>0.){
-      vec2 k=vec2(1,0); vec2 r=vec2(dot(blend(p+k.xy)-blend(p-k.xy),vec2(1,.6)),dot(blend(p+k.yx)-blend(p-k.yx),vec2(1,.6)))/(2.*inset.z);
-      vec3 m=normalize(vec3(-r.x,1.,-r.y)); tree=mix(vec3(.014,.026,.044),vec3(.135,.185,.245),pow(max(0.,dot(m,moon)),1.6))*(1.-.6*dark);
+      vec2 k=vec2(1,0); vec2 r=vec2(dot(blend(p+k.xy)-blend(p-k.xy),vec2(1,.6)),dot(blend(p+k.yx)-blend(p-k.yx),vec2(1,.6)))/(2.*unit);
+      vec3 m=normalize(vec3(-r.x,1.,-r.y)); tree=mix(vec3(.026,.046,.074),vec3(.190,.262,.345),pow(max(0.,dot(m,moon)),1.3))*(1.-.45*dark);
     }
   }
   // Wind marks on the snow, only close up. They are drawn, not measured.
   float close=smoothstep(4200.,1300.,d);
   if(close>0.){ vec2 u=mat2(.8,.6,-.6,.8)*w.xz*vec2(.030,.075); float e=.35; float n0=noise(u)+.5*noise(u*2.7),nx=noise(u+vec2(e,0))+.5*noise((u+vec2(e,0))*2.7),ny=noise(u+vec2(0,e))+.5*noise((u+vec2(0,e))*2.7); s+=vec2(nx-n0,ny-n0)*mix(.20,.10,fine)*close; }
   vec3 n=normalize(vec3(-s.x,1.,-s.y));
-  float lit=max(0.,dot(n,moon))*(1.-.72*dark),steep=smoothstep(.80,.60,n.y);
-  vec3 c=mix(vec3(.026,.043,.082),vec3(.385,.470,.610),pow(lit,1.9)); c+=vec3(.012,.018,.032)*n.y; c*=mix(1.,.55,steep); c*=1.+.38*bend; c*=1.+.45*smoothstep(7000.,2500.,d);
+  float lit=max(0.,dot(n,moon))*(1.-.55*dark),steep=smoothstep(.80,.60,n.y);
+  vec3 c=mix(vec3(.040,.063,.112),vec3(.470,.565,.715),pow(lit,1.7)); c+=vec3(.012,.018,.032)*n.y; c*=mix(1.,.55,steep); c*=1.+.38*bend; c*=1.+.45*smoothstep(7000.,2500.,d);
   c+=vec3(.055,.080,.121)*pow(1.-max(0.,dot(n,-v)),4.);
   c=mix(c,vec3(.56,.68,.88),max(iso(l.x,20.,0.)*.075,iso(l.x,100.,.2)*.22)*(1.-.4*steep));
-  c=mix(c,tree,wood*.92);
+  c=mix(c*(1.+.22*fine),tree*(1.+.3*close),wood*.88);
   // A little mist where it is low and far away.
   c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);
@@ -200,7 +202,19 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     return out;
   }
   /** Puts the finer grid on the graphics card, or an empty one while there is none. */
-  function refine() { gl.deleteTexture(ground_); ground_ = detail ? texture(detail.w, detail.h, detail.pairs) : texture(1, 1, new Float32Array(2)); }
+  function refine() {
+    gl.deleteTexture(ground_); ground_ = detail ? texture(detail.w, detail.h, detail.pairs) : texture(1, 1, new Float32Array(2));
+    if (!detail) return;
+    // Smaller copies, each point the mean of four: seen from afar the fine one would flicker.
+    let { w, h, pairs } = detail;
+    for (let level = 1; level < 5; level++) {
+      const a = w >> 1, b = h >> 1, half = new Float32Array(a * b * 2);
+      for (let j = 0, o = 0; j < b; j++) for (let i = 0; i < a; i++) for (let c = 0; c < 2; c++, o++) { const p = (2 * j * w + 2 * i) * 2 + c, q = p + 2 * w; half[o] = (pairs[p] + pairs[p + 2] + pairs[q] + pairs[q + 2]) / 4; }
+      gl.texImage2D(gl.TEXTURE_2D, level, gl.RG32F, a, b, 0, gl.RG, gl.FLOAT, half);
+      [w, h, pairs] = [a, b, half];
+    }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+  }
   function build() {
     for (const b of buffers) gl.deleteBuffer(b);
     gl.deleteVertexArray(surface ?? null); gl.deleteVertexArray(lines ?? null); buffers = [];
