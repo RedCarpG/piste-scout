@@ -4,11 +4,12 @@
 import { AIR, createWeather, strength } from './weather.js';
 
 const N = 1000, EARTH = 6378137, RAD = Math.PI / 180;
-const GOLD = [1, 0.8, 0.5], WARN = [1, 0.52, 0.44], PALE = [0.62, 0.74, 0.93], LIFT = [0.8, 0.68, 1];
+const LOOK = new URLSearchParams(location.search).get('look') ?? '', LK = { day: 1, topo: 2, lights: 3 }[LOOK] ?? 0, LIGHT = LK === 1 || LK === 2;
+const GOLD = LK === 1 ? [1, 0.56, 0] : LK === 2 ? [0.93, 0.47, 0] : [1, 0.8, 0.5], WARN = LIGHT ? [0.84, 0.12, 0.14] : [1, 0.52, 0.44], PALE = LK === 1 ? [0.30, 0.50, 0.84] : LK === 2 ? [0.40, 0.50, 0.64] : [0.62, 0.74, 0.93], LIFT = LIGHT ? [0.13, 0.12, 0.16] : [0.8, 0.68, 1];
 /** The colours on the signs. A black line would vanish at night, so black pistes are drawn dark with a pale edge. */
 const GRADES = { green: [0.33, 0.83, 0.47], blue: [0.33, 0.6, 1], red: [1, 0.33, 0.33], black: [0.03, 0.04, 0.07] };
 /** The white edge around what is chosen, and the dark one under every line. */
-const EDGE = [0.96, 0.97, 1], NIGHT = [0.02, 0.032, 0.06];
+const EDGE = [0.96, 0.97, 1], NIGHT = LK === 1 ? [0.16, 0.26, 0.48] : LK === 2 ? [0.36, 0.28, 0.20] : [0.02, 0.032, 0.06];
 /** Half the width of a piste on the ground, in metres. */
 const HALF = 5;
 /** How far the end of a piste may move to meet another, in metres. */
@@ -129,6 +130,26 @@ void main(){
   if(c.b>.7) c*=(.7+.24*(1.-exp((.7-c.b)/.24)))/c.b;
   // A little mist where it is low and far away.
   c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
+  if(look==1){
+    // A painted ski map by day: warm sun, blue shadow, grey rock, dark green wood.
+    float sun=smoothstep(.04,.72,lit);
+    vec3 snow=mix(vec3(.47,.60,.86),vec3(1.,.985,.95),sun)*(1.+.14*bend);
+    vec3 rock=mix(vec3(.27,.29,.36),vec3(.63,.59,.55),sun)*(.8+.4*noise(w.xz*.05));
+    c=mix(snow,rock,max(steep*.8,bare*.9));
+    c=mix(c,mix(vec3(.07,.16,.19),vec3(.26,.40,.28),sun),wood*.92);
+    c=mix(c,vec3(.30,.42,.66),max(iso(l.x,20.,0.)*.05,iso(l.x,100.,.2)*.13));
+    c=mix(c,vec3(.74,.83,.95),.55*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
+  } else if(look==2){
+    // A printed map: paper, soft grey relief, brown contours, pale green wood.
+    float sh=smoothstep(-.25,.9,dot(n,moon))*(1.-.25*dark);
+    c=vec3(.955,.94,.895)*mix(.70,1.05,sh);
+    c=mix(c,vec3(.74,.73,.75)*mix(.62,1.02,sh),steep*.55);
+    c=mix(c,vec3(.78,.87,.70)*mix(.80,1.03,sh),wood*.85);
+    c=mix(c,vec3(.58,.37,.20),max(iso(l.x,20.,0.)*.34,iso(l.x,100.,.2)*.72));
+  } else if(look==3){
+    // A darker night, so that what is lit carries the picture.
+    float g=dot(c,vec3(.3,.55,.15)); c=mix(vec3(g),c,.8)*.58;
+  }
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);
   o=vec4(mix(air(c,w,d),sky(v.y),far),1.);
 }`];
@@ -149,7 +170,8 @@ void main(){
   float up=(w.y-p.y)/max(h,1.),lit=max(0.,dot(n,moon))*(1.-.7*at.w);
   c=mix(vec3(.022,.040,.066),vec3(.250,.335,.440),lit)*mix(.55,1.25,up)*mix(.85,1.15,tree.y);
   c+=mix(vec3(.10,.125,.165)*smoothstep(.55,1.,up),vec3(.17,.20,.25)*smoothstep(.1,.9,up),fresh)*(1.-.6*at.w);
-  vec3 a=w-eye; c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
+  if(look==1) c=mix(vec3(.05,.13,.16),vec3(.25,.40,.27),lit)*mix(.6,1.25,up)*mix(.85,1.15,tree.y)+vec3(.5,.5,.5)*smoothstep(.75,1.,up)*fresh; if(look==3) c*=.6;
+  vec3 a=w-eye; if(look!=1) c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   c=air(c*(1.-.3*wet(w.y)),w,d); c=mix(c,sky(a.y/d),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8));
   gl_Position=m*vec4(w,1);
 }`, `
@@ -159,7 +181,7 @@ uniform vec3 right,up,ahead; uniform vec4 lens; out vec3 d;
 void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.; gl_Position=vec4(p,.99999,1); d=ahead+right*(p.x+lens.z)/lens.x+up*(p.y+lens.w)/lens.y; }`, `
 in vec3 d; out vec4 o; ${AIR}
 float r(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
-void main(){ vec3 v=normalize(d),g=v*170.,c=floor(g); float s=0.; if(r(c)>.9965) s=smoothstep(.16,.0,length(fract(g)-.5))*r(c+7.); o=vec4(sky(v.y)+vec3(.75,.82,1.)*s*smoothstep(.03,.25,v.y)*(1.-storm.x),1); }`];
+void main(){ vec3 v=normalize(d),g=v*170.,c=floor(g); float s=0.; if(r(c)>.9965) s=smoothstep(.16,.0,length(fract(g)-.5))*r(c+7.); o=vec4(sky(v.y)+(look==1||look==2?vec3(0):vec3(.75,.82,1.))*s*smoothstep(.03,.25,v.y)*(1.-storm.x),1); }`];
 // Never thinner than `thin` pixels, and as wide as a real piste (`metres`) once that is more. `extra` pixels go around it, for an edge.
 const LINE = [`
 layout(location=0) in vec3 p; layout(location=1) in vec3 a; layout(location=2) in vec3 b; layout(location=3) in vec3 e;
@@ -170,7 +192,7 @@ void main(){
   // Half a line's width further at both ends, for the round end.
   c.xy+=(vec2(-q.y,q.x)*e.x+q*e.z)*wide/px*c.w; c.z-=.0012*c.w; gl_Position=c; x=e.x; t=e.y; end=abs(e.z);
 }`, `
-in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows,reach; out vec4 o;
+in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows,reach; uniform vec3 mist; out vec4 o;
 void main(){
   float m=max(fwidth(t),1e-3),off=length(vec2(x,max(end,max(cut.x-t,t-cut.y)/(wide*m))));
   if(off>1.) discard;
@@ -179,7 +201,7 @@ void main(){
   if(dots>0.){ float s=exp2(ceil(log2(m*dots))); a*=1.-smoothstep(-.6,.6,abs(fract(t/s)-.5)*s/m-s/m*.24); }
   if(arrows>0.){ float s=exp2(ceil(log2(m*arrows))),k=abs(fract((t+abs(x)*wide*m*.7)/s)-.5)*s/m; c=mix(c,c*.18,.75*(1.-smoothstep(.7,1.7,k))*smoothstep(4.5,7.,wide)*(1.-smoothstep(.55,.75,abs(x)))); }
   // Lines far behind what is looked at fade into the night air, like the mountain under them.
-  float k=smoothstep(reach*1.05,reach*2.3,deep); c=mix(c,mix(vec3(.16,.22,.34),c,.45),k); a*=1.-.3*k;
+  float k=smoothstep(reach*1.05,reach*2.3,deep); c=mix(c,mix(mist,c,.45),k); a*=1.-.3*k;
   o=vec4(c,a);
 }`];
 // Round spots along a line, combined by taking the brightest: bends do not add up to bright knots.
@@ -308,7 +330,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     let all = (tall_ / 6) ** 2;
     for (let i = 0; i < 12; i++) { let n = 0; for (const { p, near } of seen) n += p.count * share(all, near); if (n <= limit) break; all *= Math.max(0.5, limit / n); }
     const { u } = P.trees;
-    gl.useProgram(P.trees.p); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm);
+    gl.useProgram(P.trees.p); gl.uniform1i(u.look, LK); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm);
     for (const { p, near } of seen.sort((a, b) => a.near - b.near)) {
       const tiers = tall_ / near > 24 ? 3 : 1;
       gl.uniform3f(u.corner, ...p.corner); gl.uniform3f(u.span, ...p.span); gl.uniform1f(u.total, p.count); gl.uniform1f(u.tiers, tiers);
@@ -467,13 +489,13 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     if (sky) { falling ??= createWeather(gl, program); falling.open(w, h); }
     gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     // Trees first: what they cover, the costlier ground does not have to draw.
-    if (patches.length) wood(storm);
-    gl.useProgram(P.terrain.p); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); gl.uniform1i(P.terrain.u.ground, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ground_); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(P.terrain.u.low, low); gl.uniform4f(P.terrain.u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0);
+    if (patches.length && LK !== 2) wood(storm);
+    gl.useProgram(P.terrain.p); gl.uniform1i(P.terrain.u.look, LK); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); gl.uniform1i(P.terrain.u.ground, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ground_); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(P.terrain.u.low, low); gl.uniform4f(P.terrain.u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0);
     gl.uniform3f(P.terrain.u.moon, ...moonlight()); gl.uniform4f(P.terrain.u.depth, ...(style.snow?.depth ?? [200, 200, 0, 1])); gl.uniform1f(P.terrain.u.fresh, +!!style.snow?.fresh); gl.uniform4f(P.terrain.u.storm, ...storm);
     gl.bindVertexArray(surface); gl.drawElements(gl.TRIANGLES, triangles, gl.UNSIGNED_INT, 0);
-    gl.useProgram(P.stars.p); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.uniform4f(P.stars.u.storm, ...storm); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(P.stars.p); gl.uniform1i(P.stars.u.look, LK); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.uniform4f(P.stars.u.storm, ...storm); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); };
+    const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); gl.uniform3f(P.line.u.mist, ...(LK === 1 ? [0.62, 0.72, 0.88] : LK === 2 ? [0.80, 0.78, 0.74] : [0.16, 0.22, 0.34])); };
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
     // What is not asked about steps back: everything but the route, or the other parts of the resort.
     const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : !inside(id) ? 0.3 : style.loud && !style.loud.has(id) ? style.hush : 1);
@@ -483,6 +505,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     for (const [id, r] of runs) if (!isOpen(id)) stroke(r, dark(id) || !style.grades ? PALE : colourOf(id), 0.62 * soft(id), 1.1, { dots: 7 });
     // As on a printed map: first a dark edge under everything that is open, then the colours, so crossings stay clean. The best on top.
     const open = [...runs].filter(([id]) => isOpen(id)).sort(([a], [b]) => (look_(a) === 'good') - (look_(b) === 'good')), size = (id) => (style.grades || look_(id) === 'good' ? 2.1 : 1.6);
+    if (LK === 3) { gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX); for (const [id, r] of open) { const best = look_(id) === 'good' || style.grades; glow(r, dark(id) ? PALE : colourOf(id), (best ? 0.5 : 0.2) * soft(id), (phone() ? 0.6 : 1) * (best ? 58 : 30)); } for (const [id, l] of lifts) if (style.lifts.get(id)) glow(l, LIFT, 0.22 * soft(id), phone() ? 14 : 22); gl.blendEquation(gl.FUNC_ADD); line(); }
     for (const [id, r] of open) dark(id) ? stroke(r, EDGE, soft(id), size(id), { metres: HALF, extra: 1.3 }) : stroke(r, NIGHT, 0.8 * soft(id), size(id), { metres: HALF, extra: 1.6 });
     for (const [id, r] of open) stroke(r, colourOf(id), soft(id), size(id), { metres: HALF, arrows: 70, behind: 0.22 * soft(id) });
     for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 2.1, { metres: HALF, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }

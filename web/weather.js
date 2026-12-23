@@ -5,9 +5,9 @@
  * For the shaders of the mountain, the trees and the sky. storm: how bad it is from 0 to 1, the height below which it rains, the height of the clouds, and the distance the camera looks from; metres.
  * sky(y): the colour of the sky at a height of view. air(colour, place, distance): what is left of a colour through the air. wet(height): 1 where it rains.
  */
-export const AIR = `uniform vec4 storm;
+export const AIR = `uniform vec4 storm; uniform int look;
 const vec3 GREY=vec3(.128,.152,.196);
-vec3 sky(float y){ return mix(mix(vec3(.060,.092,.158),vec3(.014,.022,.045),smoothstep(-.02,.42,y)),mix(GREY,vec3(.062,.076,.106),smoothstep(.0,.5,y)),storm.x); }
+vec3 sky(float y){ if(look==1) return mix(vec3(.74,.84,.96),vec3(.33,.55,.86),smoothstep(-.02,.42,y)); if(look==2) return vec3(.945,.93,.885); if(look==3) return mix(vec3(.030,.045,.085),vec3(.006,.010,.022),smoothstep(-.02,.42,y)); return mix(mix(vec3(.060,.092,.158),vec3(.014,.022,.045),smoothstep(-.02,.42,y)),mix(GREY,vec3(.062,.076,.106),smoothstep(.0,.5,y)),storm.x); }
 float wet(float y){ return storm.x*smoothstep(storm.y+90.,storm.y-90.,y); }
 vec3 air(vec3 c,vec3 w,float d){
   if(storm.x<=0.) return c;
