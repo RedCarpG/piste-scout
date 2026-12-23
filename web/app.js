@@ -56,7 +56,7 @@ const lang = () => (S.lang === 'zh' ? 'zh-CN' : 'en-GB');
 const on = (date, options) => new Date(`${date}T12:00:00Z`).toLocaleDateString(lang(), { timeZone: 'UTC', ...options });
 const clock = (iso) => new Date(iso).toLocaleString(lang(), { timeZone: 'Europe/Paris', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const HOMES = { LiftRadar: 'https://liftradar.eu', 'open-piste': 'https://open-piste.raed.workers.dev', 'Open-Meteo': 'https://open-meteo.com', 'Météo-France via LiftRadar': 'https://meteofrance.com' };
-const age = (o) => [HOMES[o.source] ? link(o.source, HOMES[o.source]) : o.source, o.ok ? `, ${o.reportedAt ? `${clock(o.reportedAt)} ${T.reported}` : `${clock(o.readAt)} ${T.read}`}${o.stale ? ` (${T.stale})` : ''}` : `, ${T.missing}`];
+const age = (o) => [...o.source.split(' + ').flatMap((name, i) => [i ? ' + ' : '', HOMES[name] ? link(name, HOMES[name]) : name]), o.ok ? `, ${o.reportedAt ? `${clock(o.reportedAt)} ${T.reported}` : `${clock(o.readAt)} ${T.read}`}${o.stale ? ` (${T.stale})` : ''}` : `, ${T.missing}`];
 
 /** A row of choices of which one is on. */
 const choices = (id, options, now, onchange) => $(id).replaceChildren(...options.map(([value, ...text]) => { const b = button('', () => { if (value !== now) onchange(value); }, ...text); b.setAttribute('aria-pressed', value === now); return b; }));

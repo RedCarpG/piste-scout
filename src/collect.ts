@@ -1,5 +1,5 @@
 import type { GetJson } from './http.ts';
-import type { Resort, Snapshot, Sourced } from './types.ts';
+import type { Detail, OpenState, Resort, Snapshot, Sourced } from './types.ts';
 import * as liftradar from './sources/liftradar.ts';
 import * as openmeteo from './sources/openmeteo.ts';
 import * as openpiste from './sources/openpiste.ts';
@@ -23,12 +23,32 @@ async function read<T>(get: GetJson, source: string, url: string, parse: Parse<T
   }
 }
 
+const when = (s: { reportedAt: string | null; readAt: string }) => Date.parse(s.reportedAt ?? s.readAt);
+/** Both sources copy the names from the same bulletins, so only case, accents and spaces can differ. */
+const key = (name: string) => name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** What the newer list says is open, put into the older one, which also knows the grooming. Names that occur twice keep their state. */
+function newer<T extends { name: string; state: OpenState }>(old: T[], now: T[]): T[] {
+  const before = Map.groupBy(old, (x) => key(x.name)), after = Map.groupBy(now, (x) => key(x.name));
+  return [
+    ...old.map((x) => {
+      const k = key(x.name), found = after.get(k);
+      return found?.length === 1 && before.get(k)!.length === 1 && found[0]!.state !== 'unknown' ? { ...x, state: found[0]!.state } : x;
+    }),
+    ...now.filter((x) => !before.has(key(x.name))),
+  ];
+}
+const update = (old: Detail, now: Detail): Detail => ({ lifts: newer(old.lifts, now.lifts), pistes: newer(old.pistes, now.pistes) });
+
 export async function collect(r: Resort, get: GetJson, last?: Snapshot): Promise<Snapshot> {
   const lr = liftradar.resortUrl(r.liftradar);
   const detail = async (): Promise<Snapshot['detail']> => {
-    const first = await read(get, 'open-piste', openpiste.url(r.openpiste), openpiste.parse);
+    const [first, second] = await Promise.all([
+      read(get, 'open-piste', openpiste.url(r.openpiste), openpiste.parse),
+      read(get, 'LiftRadar', liftradar.detailsUrl(r.liftradar), liftradar.parseDetails),
+    ]);
+    if (first.ok && second.ok) return when(second) > when(first) ? { ...second, source: 'LiftRadar + open-piste', data: update(first.data, second.data) } : first;
     if (first.ok) return first;
-    const second = await read(get, 'LiftRadar', liftradar.detailsUrl(r.liftradar), liftradar.parseDetails);
     if (second.ok) return second;
     const error = first.error === second.error ? first.error : `${first.error}; ${second.error}`;
     return fallback(last?.detail, error) ?? { ok: false, source: 'open-piste and LiftRadar', url: first.url, error };
