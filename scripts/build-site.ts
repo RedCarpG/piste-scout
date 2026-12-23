@@ -1,6 +1,7 @@
 // Builds the public website into _site/: the page, the terrain, the code of src/ as plain JavaScript, and today's piste lists.
 // Usage: node scripts/build-site.ts. Runs on GitHub, see .github/workflows/site.yml. Needs no installed packages.
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import { RESORTS } from '../src/resorts.ts';
 import { parse, url } from '../src/sources/openpiste.ts';
@@ -26,6 +27,16 @@ for (let name = todo.pop(); name; name = todo.pop()) {
   await writeFile(file, js);
 }
 await writeFile(new URL('api.js', out), "import { site } from './lib/site.js';\nconst store = (() => { try { return localStorage; } catch { return { getItem: () => null, setItem() {} }; } })();\nexport const api = site(store, './', (...a) => fetch(...a));\n");
+
+// Browsers keep files for ten minutes, so a reload could mix a new page with old styles. A new version gets new addresses.
+const code = (await readdir(out, { recursive: true })).filter((f) => /\.(js|css|html)$/.test(f)).sort(), hash = createHash('sha256');
+for (const f of code) hash.update(await readFile(new URL(f, out)));
+const version = hash.digest('hex').slice(0, 10);
+for (const f of code) {
+  const file = new URL(f, out), old = await readFile(file, 'utf8');
+  const text = f.endsWith('.js') ? old.replace(/(\bfrom\s+'\.[^']+\.js)(')/g, `$1?v=${version}$2`) : f === 'index.html' ? old.replace(/((?:href|src)="[\w-]+\.(?:js|css))(")/g, `$1?v=${version}$2`) : old;
+  if (text !== old) await writeFile(file, text);
+}
 
 await mkdir(new URL('status/', out), { recursive: true });
 await Promise.all(RESORTS.map(async (r) => {
