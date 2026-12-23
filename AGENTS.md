@@ -21,7 +21,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | Part | Files |
 |---|---|
 | Read the sources | `src/sources/`, `src/collect.ts`, `src/http.ts` |
-| Match, judge, plan | `src/match.ts`, `src/fit.ts`, `src/crowd.ts`, `src/route.ts`, `src/notices.ts` |
+| Match, judge, plan | `src/match.ts`, `src/fit.ts`, `src/crowd.ts`, `src/route.ts`, `src/notices.ts`, `src/sky.ts` |
 | One screen of data | `src/report.ts` |
 | Page | `web/`; `web/api.js` talks to the local server, `src/site.ts` replaces it on the public website |
 | For other programs | `src/index.ts` |
