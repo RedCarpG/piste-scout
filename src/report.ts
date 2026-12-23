@@ -68,7 +68,7 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     pistes: s.detail.ok ? pisteRows(r, s, terrain, rider, lang) : mapRows(terrain, rider, lang),
     lifts: s.detail.ok ? matchLifts(s.detail.data.lifts, terrain.lifts, r).map((m) => ({ ...m.status, line: m.terrain?.id ?? null })) : [],
     /** Where people arrive, with the lift to take first. */
-    entrances: r.entrances.map((e, i) => { const l = entranceLifts(r, terrain, i)[0]!; return { name: e.name, at: l.line[0]!, bottomM: l.bottomM }; }),
+    entrances: r.entrances.map((e, i) => { const all = entranceLifts(r, terrain, i), l = all[0]!; return { name: e.name, kind: e.kind, at: l.line[0]!, bottomM: l.bottomM, lifts: all.map((x) => x.id) }; }),
     notices: notices(s, crowds).map((n) => noticeText(n, lang)),
     crowd: crowds.map((c): CrowdRow => ({ date: c.date, level: c.level, reasons: c.reasons.map((x) => crowdText(x, lang)) })),
   };

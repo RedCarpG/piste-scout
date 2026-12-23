@@ -96,7 +96,7 @@ export function createMountain(canvas, tags, onPick) {
   };
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let surface, lines, triangles = 0;
+  let surface, lines, triangles = 0, signs = [], pointed = null;
   const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), line: program(LINE), glow: program(GLOW) }; };
   start();
 
@@ -174,7 +174,7 @@ export function createMountain(canvas, tags, onPick) {
     const gates = style.names.filter((n) => n.at).map((n) => spot(n.at)), first = whole(gates);
     if (phone() || tall()) return first;
     const e = look(first), hidden = (p) => { const [x, y] = project(p, e); return x < 460 && y > canvas.clientHeight - 380; };
-    return (style.route ? [routePoints()[0], routePoints().at(-1)] : gates).some(hidden) ? whole(gates, Math.min(0.42, 470 / canvas.clientWidth)) : first;
+    return (style.route ? [routePoints()[0], routePoints().at(-1)] : gates).some(hidden) ? whole(gates, Math.min(0.42, 500 / canvas.clientWidth)) : first;
   };
   const whole = (gates, left) => {
     if (style.route) return frameOf(routePoints(), view.from, view.above, 3000, left);
@@ -235,23 +235,32 @@ export function createMountain(canvas, tags, onPick) {
     names();
     return t < 1;
   }
+  /** Words and signs over the picture. Signs stay small; their words come when pointed at, chosen or close by. */
   function names() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], out = [];
-    for (const { text, ids = [], kind, grade, at, part, number } of style.names) {
-      const on = ids.some((id) => chosen.ids.includes(id)), path = at ? [spot(at)] : part ? partOf(lineOf(part.id), part.from, part.to) : ids.map(lineOf).filter(Boolean).flatMap((r) => r.path), middle = part || kind === 'lift', gate = kind === 'gate';
+    const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], out = [], near = camera.far < 3600;
+    signs = [];
+    for (const item of style.names) {
+      const { text, ids = [], kind, grade, at, part, number, letter, icon } = item;
+      const on = ids.some((id) => chosen.ids.includes(id)), path = at ? [spot(at)] : part ? partOf(lineOf(part.id), part.from, part.to) : ids.map(lineOf).filter(Boolean).flatMap((r) => r.path);
       if (!path.length || (kind === 'avoid' && small && !on)) continue;
-      const p = middle ? project(path[path.length >> 1]) : path.map((q) => project(q)).reduce((a, b) => (b[0] > a[0] ? b : a)), y = p[1], long = [...text].reduce((a, c) => a + (c > '\u2e80' ? 14 : 7.6), 0) * (on ? 1.25 : 1) + (gate ? 26 : number ? 30 : 20);
-      let x = p[0] + (on ? 16 : 9);
-      if (gate && x + long > w - (small || y < 130 ? 6 : 300)) x = p[0] - long - 9;
-      const covered = small ? y < 70 : y < 110 || (w - x - long < 300 && y > 130) || (x < 450 && y > h - 360) || (x < 200 && y < 330);
-      if (p[2] < 0 || x < 6 || x + long > w || y > h - 24 || covered || taken.some(([a, b, c]) => x < c && x + long > a && Math.abs(y - b) < 21)) continue;
+      const sign = letter || icon || number, open = !sign || on || item.id === pointed || (number ? !icon && !small : near && !letter);
+      const p = part || icon ? project(path[path.length >> 1]) : path.map((q) => project(q)).reduce((a, b) => (b[0] > a[0] ? b : a));
+      const wide = sign ? (number && icon ? 44 : 24) : 16, long = wide + (open ? [...text].reduce((a, c) => a + (c > '\u2e80' ? 14 : 7.6), 0) * (on ? 1.25 : 1) + 6 : 0);
+      // A sign stands on its place, an entrance above it; words alone go beside the end of their line.
+      const x = sign ? p[0] - 12 : p[0] + (on ? 16 : 9), y = letter ? p[1] - 18 : p[1];
+      const covered = small ? y < 70 : y < 110 || (w - x - long < 300 && y > 130) || (x < (letter ? 425 : 450) && y > h - 360) || (x < 440 && y < 290);
+      if (p[2] < 0 || x < 6 || x + long > w || y > h - 24 || covered || taken.some(([a, b, c]) => x < c && x + long > a && Math.abs(y - b) < 23)) continue;
       taken.push([x, y, x + long]);
-      const s = document.createElement('span');
-      const dot = document.createElement('i'); dot.className = number ? 'number' : kind === 'lift' ? 'cable' : gate ? '' : `grade ${grade ?? ''}`; if (number) dot.textContent = number;
-      s.append(dot, text); s.className = on ? `on ${kind}` : kind; s.style.transform = `translate(${x}px,${y - 12}px)`; out.push(s);
+      if (sign) signs.push({ id: item.id, x, y, to: x + long });
+      const s = document.createElement('span'), mark = (c, words = '') => { const e = document.createElement('i'); e.className = c; e.textContent = words; s.append(e); };
+      if (letter) mark('pin', letter); else if (number) mark(`number ${kind}`, number);
+      if (icon) mark(`ride ${icon}`); else if (!sign) mark(`grade ${grade ?? ''}`);
+      if (open) s.append(text);
+      s.className = on ? `on ${kind}` : kind; s.style.transform = `translate(${x}px,${y - 12}px)`; out.push(s);
     }
     tags.replaceChildren(...out);
   }
+  const signAt = (x, y) => signs.find((s) => x >= s.x - 4 && x <= s.to + 4 && Math.abs(y - s.y) <= 16)?.id ?? null;
 
   const kick = () => { if (!frame && relief && !gl.isContextLost()) frame = requestAnimationFrame(tick); };
   function tick(now) {
@@ -274,7 +283,11 @@ export function createMountain(canvas, tags, onPick) {
   canvas.addEventListener('pointerdown', (e) => { if (!camera) return; fingers.set(e.pointerId, [e.offsetX, e.offsetY]); canvas.setPointerCapture(e.pointerId); if (fingers.size === 1) moved = 0; gap = 0; flight = null; });
   canvas.addEventListener('pointermove', (e) => {
     const p = fingers.get(e.pointerId);
-    if (!p) return;
+    if (!p) {
+      const id = e.pointerType === 'mouse' ? signAt(e.offsetX, e.offsetY) : null;
+      if (id !== pointed) { pointed = id; canvas.style.cursor = id ? 'pointer' : ''; kick(); }
+      return;
+    }
     const dx = e.offsetX - p[0], dy = e.offsetY - p[1];
     fingers.set(e.pointerId, [e.offsetX, e.offsetY]); moved += Math.abs(dx) + Math.abs(dy);
     if (fingers.size === 2) { const [a, b] = [...fingers.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap && g) camera.far = reach((camera.far * gap) / g); gap = g; }
@@ -303,6 +316,8 @@ export function createMountain(canvas, tags, onPick) {
   }, { passive: false });
   canvas.addEventListener('pointerup', (e) => {
     if (!fingers.delete(e.pointerId) || moved > 6 || !eye) return;
+    const sign = signAt(e.offsetX, e.offsetY);
+    if (sign) { onPick(sign); return; }
     let best = null, near = 16;
     for (const [id, r] of runs) for (const p of r.path) { const s = project(p), d = Math.hypot(s[0] - e.offsetX, s[1] - e.offsetY) + ({ good: 0, plain: 2 }[style.runs.get(id)?.look] ?? 6); if (d < near && inSight(p)) { near = d; best = id; } }
     for (const [id, l] of lifts) for (const p of l.path) { const s = project(p), d = Math.hypot(s[0] - e.offsetX, s[1] - e.offsetY) + (style.lifts.get(id) ? 1 : 6); if (d < near && inSight(p)) { near = d; best = id; } }
@@ -319,7 +334,7 @@ export function createMountain(canvas, tags, onPick) {
       relief = r; terrain = t; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
       build(); camera = home(); kick();
     },
-    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ text, ids | at | part, kind, grade, number }], most important first; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back. */
+    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon }], most important first; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back. */
     show(next) { style = next; kick(); },
     choose(ids, warn, move) {
       chosen = { ids, warn, at: performance.now() };
@@ -327,6 +342,8 @@ export function createMountain(canvas, tags, onPick) {
       if (move && points.length) fly(frameOf(points, camera.from, camera.above, 3300));
       kick();
     },
+    /** Goes to one place. */
+    visit(at) { if (relief) fly(frameOf([spot(at)], camera.from, camera.above, 3300)); },
     home: () => { if (relief) fly(home()); },
     zoom: (k) => { if (relief) fly({ far: reach(camera.far * k) }); },
     get camera() { return { ...camera }; },

@@ -34,8 +34,8 @@ node src/cli.ts serve        # dashboard at http://127.0.0.1:8765
 ```
 
 The dashboard shows the real mountain, at its true height. Colour answers one question: which piste should I ride?
-Gold ones suit you, red marks what to avoid, the rest is pale, closed pistes are dashed. Lifts are purple and entrances
-have a white label. Switch to "By grade" for the
+Gold ones suit you, red marks what to avoid, the rest is pale, closed pistes are dashed. Lifts are purple, with a sign
+for the kind; lettered pins are the entrances. Point at a sign for its name. Switch to "By grade" for the
 colours on the signs. Drag to turn, scroll to zoom, and click a piste for its profile. It needs a browser with WebGL 2, loads nothing from other websites and only listens on your own computer.
 
 Add `--json` for machine-readable output. To set defaults, create `~/.piste-scout/config.json`:
