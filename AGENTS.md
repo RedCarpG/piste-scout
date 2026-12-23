@@ -1,0 +1,41 @@
+# Working on Piste Scout
+
+What it does and how to use it: [README](README.md). Where the data comes from and its licences: [DATA.md](DATA.md).
+
+## The one question
+
+Which resort, when, and which pistes suit my board or skis? Snow, weather, crowds and lifts are reasons for that answer, not pages of their own.
+
+## Rules
+
+- **Say when and from where.** Every value keeps its source and time (`Sourced` in `src/types.ts`). What is missing is `null` or `unknown`, never 0 and never a guess.
+- **Not a safety tool.** The avalanche level is only repeated from the Météo-France bulletin (read through LiftRadar), never from open-piste, whose number can differ.
+- **Which list of pistes counts:** the one read last decides what is open; open-piste adds the grooming (`src/collect.ts`).
+- **Names are matched exactly** or by a hand-checked alias in `src/resorts.ts`. No fuzzy matching: a wrong pair shows a closed piste as open.
+- **Limits are provisional** (`src/fit.ts`, `src/geo.ts`, points in `src/crowd.ts`). Change them against real days on the snow, and say so in the README.
+- **Ask the sources gently:** once an hour each. No advertising or subscriptions: Open-Meteo is free for non-commercial use only. Webcams are linked, never copied.
+- **This repository is public.** No trips, places of residence or other personal settings; those live in `~/.piste-scout/`.
+
+## Where things are
+
+| Part | Files |
+|---|---|
+| Read the sources | `src/sources/`, `src/collect.ts`, `src/http.ts` |
+| Match, judge, plan | `src/match.ts`, `src/fit.ts`, `src/crowd.ts`, `src/route.ts`, `src/notices.ts` |
+| One screen of data | `src/report.ts` |
+| Page | `web/`; `web/api.js` talks to the local server, `src/site.ts` replaces it on the public website |
+| For other programs | `src/index.ts` |
+
+`src/` runs both in Node and, with the types stripped, in the browser. Whatever `src/site.ts` imports must not use Node modules, and only syntax that can be stripped is allowed (no enums). There are no runtime dependencies; keep it that way.
+
+The look is decided: real terrain at night, suitable pistes in gold, what to avoid in red, the rest pale. Text on the page exists in English and Chinese (`web/text.js`, `src/text.ts`); both READMEs change together.
+
+Trips and alerts are not built here. They belong to a separate plug-in that uses `src/index.ts`.
+
+## Before pushing
+
+1. `npm run check`.
+2. Page changed: look at it on a wide screen and at 390 px, in both languages.
+3. A push to `main` publishes the website within a minute or so (`.github/workflows/site.yml`).
+
+Some cloud environments cannot reach the sources or the website. Tests use the samples in `test/fixtures/`, so they pass offline; say plainly when something was not checked against live data.

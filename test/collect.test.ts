@@ -66,6 +66,26 @@ test('uses LiftRadar for pistes when open-piste has none', async () => {
   assert.deepEqual(s.detail.data.pistes[0], { name: 'BERGERS', difficulty: 'green', state: 'open', grooming: 'unknown' });
 });
 
+test('the newer of two lists decides what is open, and the grooming is kept', async () => {
+  // Valberg on 23 Dec 2026: open-piste last read it at 5:01 UTC, LiftRadar at 12:41 UTC with three more pistes open.
+  const piste = (name: string, status: string) => ({ name, status, difficulty: 'blue', activity_type: 'downhill', grooming: 'groomed' });
+  const saved = { pistes_updated_at: '2026-12-23T05:01:09.630Z', lifts: [{ name: 'TSD Eguilles', status: 'out_of_period' }], pistes: [piste('Combe Sainte Marie', 'out_of_period'), piste('Gentianes', 'open'), piste('Twin', 'open'), piste('Twin', 'closed')] };
+  const list = (fetched_at: string) => ({ updated_at: null, fetched_at, lifts: [{ name: 'TSD EGUILLES', status: 'open' }], slopes: [{ name: 'Combe Sainte Marie', status: 'open' }, { name: 'Gentianes', status: 'closed' }, { name: 'Twin', status: 'closed' }, { name: 'Genêts', status: 'open', colour: 'red' }] });
+  const ask = async (at: string) => { const { detail } = await collect(by('valberg'), web([['details', list(at)], ['open-piste', saved]])); assert.ok(detail.ok); return detail; };
+
+  const s = await ask('2026-12-23T13:41:45+01:00');
+  assert.equal(s.source, 'LiftRadar + open-piste');
+  assert.equal(s.reportedAt, '2026-12-23T13:41:45+01:00');
+  assert.equal(s.data.lifts[0]!.state, 'open');
+  assert.deepEqual(s.data.pistes.map((p) => [p.name, p.state, p.grooming]), [
+    ['Combe Sainte Marie', 'open', 'groomed'], ['Gentianes', 'closed', 'groomed'], ['Twin', 'open', 'groomed'], ['Twin', 'closed', 'groomed'], ['Genêts', 'open', 'unknown'],
+  ]);
+
+  const old = await ask('2026-12-23T05:41:45+01:00');
+  assert.equal(old.source, 'open-piste');
+  assert.equal(old.data.pistes[0]!.state, 'closed');
+});
+
 test('one failing source leaves the others alone', async () => {
   const s = await collect(by('isola-2000'), web([['open-piste', await fixture('openpiste-isola-2000')]]));
   assert.ok(!s.summary.ok && !s.weather.ok && s.detail.ok);

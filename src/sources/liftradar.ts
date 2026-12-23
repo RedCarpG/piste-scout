@@ -46,7 +46,8 @@ export function parseDetails(body: unknown): { data: Detail; reportedAt: string 
   const d = obj(body);
   if (!Array.isArray(d.lifts) && !Array.isArray(d.slopes)) throw new Error('no list of lifts and pistes');
   return {
-    reportedAt: str(d.updated_at),
+    // Many resorts give no time of their own; then it is when LiftRadar read the bulletin.
+    reportedAt: str(d.updated_at) ?? str(d.fetched_at),
     data: {
       lifts: arr(d.lifts).map(obj).map((l) => ({ name: str(l.name) ?? '?', type: str(l.type), state: state(l.status) })),
       pistes: arr(d.slopes).map(obj).map((p) => ({
