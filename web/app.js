@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { createMountain } from './mountain.js';
+import { createSnowfall } from './snowfall.js';
 import { TEXT } from './text.js';
 
 const $ = (id) => document.getElementById(id);
@@ -170,7 +171,7 @@ async function plan(move = true) {
 function enter() {
   keep(); chrome(); legend();
   if (S.mode === 'route') { checkStops(); list(); plan(); return; }
-  asked++; way = null; pick(longest(of('good')) || longest(of('ok')) || choice()[0] || null, false); mountain?.home();
+  asked++; way = null; pick(first(), false); mountain?.home();
 }
 const stepName = (s) => (s.name ? (s.kind === 'run' ? nice({ name: s.name, runs: [s.id] }) : `${kindOf(s)} ${plate(s.name)}`) : s.kind === 'run' ? T.noName : kindOf(s));
 /** Heights along the whole way: lifts go up, pistes come down. */
@@ -214,11 +215,13 @@ function routeList() {
 function list() {
   if (S.mode === 'route') { routeList(); return; }
   const few = { good: 6, avoid: 4, ok: 0, unknown: 0 };
+  const numbers = numbered();
+  if (numbers.length) few.good = numbers.length;
   $('list').replaceChildren(...['good', 'avoid', 'ok', 'unknown'].flatMap((v) => {
-    const all = of(v), some = opened.has(v) ? all : all.slice(0, few[v]);
+    const all = v === 'good' ? [...numbers, ...of(v).filter((p) => !numbers.includes(p))] : of(v), some = opened.has(v) ? all : all.slice(0, few[v]);
     if (!all.length) return [];
     const rows = some.map((p) => {
-      const b = button(p === picked ? 'on' : '', () => pick(p), el('span', '', grade(p.difficulty), nice(p)), el('em', '', figure(p)?.text ?? ''));
+      const b = button(p === picked ? 'on' : '', () => pick(p), el('span', '', numbers.includes(p) ? el('i', 'number', String(numbers.indexOf(p) + 1)) : null, grade(p.difficulty), nice(p)), el('em', '', figure(p)?.text ?? ''));
       b.setAttribute('aria-pressed', p === picked);
       b.title = [T[p.difficulty] ?? T.noGrade, ...p.reasons].join(T.stop);
       return el('li', '', b);
@@ -279,7 +282,39 @@ function notices() {
     el('span', '', T.safety), link(T.code, 'https://github.com/RedCarpG/piste-scout'));
 }
 
+/** The forecast for the hour that is running, or null. Amounts are sums over the hour before the time they carry, so that is the next full hour. */
+const hourNow = () => { const now = Date.now(); return data.weather.origin.ok && !data.weather.origin.stale ? data.weather.data.find((h) => { const t = new Date(h.time).getTime(); return now < t && t <= now + 36e5; }) ?? null : null; };
+/** Centimetres falling at the top this hour, by the forecast; 0 when none or when it is too warm. */
+const falling = () => { const h = hourNow(); return h && (h.tempC ?? 0) <= 1 ? h.snowfallCm ?? 0 : 0; };
+/** What the mountain shows of today's snow. One depth stands for the whole mountain when only one is reported. */
+function snowNow() {
+  const d = data.summary.origin.ok && data.summary.data?.state !== 'no_report' ? data.summary.data : null, base = d?.snowBaseCm ?? d?.snowSummitCm ?? null, top = d?.snowSummitCm ?? base;
+  const age = d?.lastSnowfall ? (Date.now() - new Date(d.lastSnowfall).getTime()) / 864e5 : Infinity;
+  return { depth: base === null ? null : [base, top, data.resort.baseM, data.resort.summitM], fresh: age < 2 || falling() >= 0.1 };
+}
+const small = matchMedia('(max-width: 760px)');
+small.addEventListener('change', () => { if (data) { list(); mountain?.show(drawing()); } });
+/** On a phone the map has room for numbers, not for names: these pistes carry the same number there and in the list. The longest ones, by name. */
+const numbered = () => (small.matches && S.mode === 'pistes' ? of('good').toSorted((a, b) => reachOf(b) - reachOf(a)).slice(0, 9).sort((a, b) => a.name.localeCompare(b.name)) : []);
+/** What is chosen at first: on a phone nothing, so the numbers and the list come first. */
+const first = () => (small.matches ? null : longest(of('good')) || longest(of('ok')) || choice()[0] || null);
+const reachOf = (p) => runsOf(p).reduce((a, r) => a + r.lengthM, 0);
+/** The lifts that go up to where something picked starts, then those that start where it ends. */
+function linked(ids) {
+  const near = (a, b) => Math.hypot((a[0] - b[0]) * 111320 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110574) < 200, all = [...terrain.pistes, ...terrain.lifts].filter((l) => ids.includes(l.id));
+  const others = terrain.lifts.filter((l) => l.name && !ids.includes(l.id) && running(liftRow(l.id).state)), up = others.filter((l) => all.some((r) => near(l.line.at(-1), r.line[0])));
+  return [...up, ...others.filter((l) => !up.includes(l) && all.some((r) => near(l.line[0], r.line.at(-1))))].map((l) => l.id);
+}
 function drawing() {
+  const d = { ...lines(), snow: snowNow() };
+  if (!small.matches || d.route) return d;
+  const ids = picked?.runs ?? [], ties = ids.length ? linked(ids) : [], good = of('good').flatMap((p) => p.runs), numbers = numbered(), count = new Map(numbers.map((p, i) => [p.runs[0], String(i + 1)]));
+  const mine = d.names.filter((n) => n.ids?.some((id) => ids.includes(id))), gates = d.names.filter((n) => n.letter), rest = d.names.filter((n) => !n.letter && !mine.includes(n));
+  return { ...d, loud: ids.length ? new Set([...ids, ...ties]) : good.length ? new Set(good) : null, hush: ids.length ? 0.35 : 0.5,
+    names: [...mine, ...ties.slice(0, 3).map((id) => rest.find((n) => n.id === id)).filter(Boolean).map((n) => ({ ...n, always: true })), ...gates,
+      ...rest.filter((n) => count.has(n.id)).map((n) => ({ ...n, number: count.get(n.id) })), ...rest.filter((n) => !count.has(n.id) && !ties.slice(0, 3).includes(n.id)).map((n) => ({ ...n, minor: true }))] };
+}
+function lines() {
   const state = new Map(data.lifts.filter((l) => l.line).map((l) => [l.line, running(l.state)])), pistes = choice(), runs = new Map();
   for (const r of terrain.pistes) { const p = pistes.find((x) => x.runs.includes(r.id)); runs.set(r.id, { look: p ? (p.verdict === 'good' ? 'good' : 'plain') : 'closed', mark: p?.verdict !== 'avoid' ? null : p.issue === 'flat' ? (r.flatM >= 100 ? 'flat' : null) : p.issue === 'steep' && S.level === 'beginner' ? 'steep' : null, grade: r.difficulty }); }
   const focus = part() < 0 ? null : new Set(Object.keys(data.parts).filter((id) => data.parts[id] === part()));
@@ -309,6 +344,7 @@ function pick(p, move = true) {
   mountain?.choose(p?.runs ?? [], p?.verdict === 'avoid', move);
 }
 
+const snowfall = createSnowfall($('flakes'));
 let shown = null;
 async function load() {
   keep(); chrome();
@@ -321,9 +357,11 @@ async function load() {
     data = d; terrain = t;
     if (!same) day = 0;
     if (!sameRider) opened = new Set();
-    picked = (sameRider && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || longest(of('good')) || longest(of('ok')) || choice()[0] || null;
+    picked = (sameRider && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || first();
     const o = d.summary.origin;
+    snowfall(falling());
     $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
+    if (falling() >= 0.1) $('when').append(el('span', '', T.snowing));
     way = null; if (S.mode === 'route') { picked = null; checkStops(); }
     stats(); crowd(); notices(); legend(); run(); list();
     if (mountain && shown !== t.resort) { await mountain.load(t, d.resort.view, drawing()); shown = t.resort; if (mine !== turn) return; }

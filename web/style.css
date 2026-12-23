@@ -14,14 +14,17 @@ a { color: var(--dim); }
 
 #scene { position: relative; height: calc(100svh - var(--stats)); min-height: 640px; overflow: hidden; }
 #mountain { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#flakes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #mountain:active { cursor: grabbing; }
 /* Darkens the picture behind the words only. */
 #scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #070b14ed, #070b14d4 min(24%, 340px), #070b1400 min(42%, 620px)), linear-gradient(270deg, #070b14ed, #070b14d4 min(18%, 260px), #070b1400 min(32%, 470px)), linear-gradient(0deg, #070b1499, #070b1400 30%); }
 #scene > header, #run, #list, #camera { position: absolute; z-index: 2; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
-#scene > header { left: var(--edge); top: 28px; }
+#scene > header { left: var(--edge); top: 28px; pointer-events: none; }
+#resort { pointer-events: auto; }
 #resort { font: 300 46px/1.15 Jost, system-ui, sans-serif; appearance: none; field-sizing: content; max-width: 100%; padding-right: 34px; background: linear-gradient(45deg, transparent 50%, var(--dim) 50%) right 11px top 26px / 8px 8px no-repeat, linear-gradient(-45deg, transparent 50%, var(--dim) 50%) right 3px top 26px / 8px 8px no-repeat; }
 #resort option { font-size: 17px; background: #111827; }
 #when, #message { color: var(--dim); }
+#when span::before { content: ' · '; }
 #message { color: var(--gold); }
 #bar { position: absolute; z-index: 3; right: var(--edge); top: 32px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 14px; max-width: calc(100% - 2 * var(--edge) - 270px); align-items: center; }
 /* Switches look like switches: a box around the choices, the one that is on filled in. */
@@ -200,11 +203,13 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 @media (max-width: 760px) {
   :root { --edge: 18px; --picture: min(118vw, 60svh); }
   #scene { height: auto; min-height: 0; overflow: visible; padding-top: var(--picture); }
-  #mountain, #tags { height: var(--picture); inset: 0 0 auto; }
-  #scene::after { display: none; }
+  #mountain, #flakes, #tags { height: var(--picture); inset: 0 0 auto; }
+  #scene::after { inset: 0 0 auto; height: 110px; background: linear-gradient(#070b14d9, #070b1400); }
   #scene > header { top: 12px; right: 18px; }
   #resort { font-size: 32px; padding-right: 28px; background-position: right 11px top 17px, right 3px top 17px; }
   #when, #message { font-size: 14px; }
+  #when span { display: block; }
+  #when span::before { content: none; }
   #camera { top: calc(var(--picture) - 50px); right: 10px; bottom: auto; }
   #hint { display: none; }
   #tags span { height: 20px; padding: 0 6px; font-size: 11.5px; background: #0a111f99; box-shadow: none; }
@@ -229,7 +234,8 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   :lang(en) #rider button { flex: 1; text-align: center; }
   :lang(en) #rider > div + div { margin: 3px 0 0; padding: 3px 0 0; border: 0; border-top: 1px solid #4a5b78; }
   #part { flex-wrap: wrap; max-width: 100%; }
-  #key { margin-top: 14px; }
+  #key { order: 3; margin-top: 26px; }
+  #list .number { margin-right: 10px; }
   #run { margin-top: 18px; }
   .big b { font-size: 76px; }
   .facts { gap: 24px; }

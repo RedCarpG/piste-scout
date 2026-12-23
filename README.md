@@ -36,7 +36,7 @@ node src/cli.ts serve        # dashboard at http://127.0.0.1:8765
 The dashboard shows the real mountain, at its true height. Colour answers one question: which piste should I ride?
 Gold ones suit you, red marks what to avoid, the rest is pale, closed pistes are dotted. Lifts are purple, with a sign
 for the kind; lettered pins are the entrances. Open pistes carry their names; closed ones show theirs when you zoom in or point at them. Switch to "By grade" for the
-colours on the signs. Drag to move, drag with the right button to turn, scroll to zoom (on a phone: one finger moves, two zoom, turn and tilt), and click a line, a name or a sign for its details. Click an empty place to go back to the whole resort. Serre Chevalier is long, so it is shown in four parts, one per entrance, or whole. It needs a browser with WebGL 2, loads nothing from other websites and only listens on your own computer.
+colours on the signs. Drag to move, drag with the right button to turn, scroll to zoom (on a phone: one finger moves, two zoom, turn and tilt), and click a line, a name or a sign for its details. Click an empty place to go back to the whole resort. A phone has no room for names: there the longest pistes that suit you carry numbers, the same as in the list below, and choosing one shows its name and the lifts next to it. Serre Chevalier is long, so it is shown in four parts, one per entrance, or whole. It needs a browser with WebGL 2, loads nothing from other websites and only listens on your own computer.
 
 Add `--json` for machine-readable output. To set defaults, create `~/.piste-scout/config.json`:
 
@@ -50,6 +50,7 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 - **Crowds are a rough guess.** No public source gives queue lengths. The estimate adds points for school holidays, weekday, weather and running lifts (`src/crowd.ts`). The points are provisional. Foreign holidays are not included. After a day out, `crowd <resort> --log busy` notes how it really was, so the points can be corrected.
 - **Not a safety tool.** The avalanche level is repeated from the official bulletin. Always follow the resort's signs and staff.
 - **Provisional limits.** "Nearly flat" means below 5% for 100 m or more. Beginners get at most 25% on the steepest 50 m. These limits are estimates and have not been checked on the snow. They live in `src/fit.ts` and `src/geo.ts`.
+- **The snow on the mountain is a drawing of the report.** The depth at the base and at the top is interpolated in between; bare ground shows where it is thin, first where it is steep. How thin (6 to 30 cm) is provisional. Without a reported depth the mountain is all white. Flakes fall when the forecast for the top says so.
 - **Summer terrain.** Slopes are measured on bare ground, without snow.
 - **"Good" is about the piste itself.** The way there may lead over a harder one; see "Route".
 - **Some pistes are not matched** to the map. They are listed as `unknown` instead of guessed.
