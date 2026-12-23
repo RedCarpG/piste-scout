@@ -54,6 +54,14 @@ export function crowdDays(r: Resort, s: Snapshot, calendar: Calendar, days = 7, 
   return Array.from({ length: days }, (_, i) => crowd(r, addDays(today, i), { calendar, hours, lifts: i === 0 ? lifts : undefined }));
 }
 
+/** Line on the map -> the entrance whose part of the resort it is in. Null when the resort is shown whole. */
+export function partsOf(r: Resort, terrain: TerrainFile): Record<string, number> | null {
+  if (!r.parts) return null;
+  const { bearing, cuts, entrances } = r.parts, a = (bearing * Math.PI) / 180, kx = 111_320 * Math.cos((r.lat * Math.PI) / 180);
+  const along = ([lon, lat]: readonly [number, number]) => (lon - r.lon) * kx * Math.sin(a) + (lat - r.lat) * 110_574 * Math.cos(a);
+  return Object.fromEntries([...terrain.pistes, ...terrain.lifts].map((l) => { const m = (along(l.line[0]!) + along(l.line.at(-1)!)) / 2; return [l.id, entrances[cuts.filter((c) => m > c).length]!]; }));
+}
+
 /** Everything one screen needs about a resort. */
 export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: Calendar, rider: Rider, lang: Lang) {
   const crowds = crowdDays(r, s, calendar);
@@ -69,6 +77,7 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     lifts: s.detail.ok ? matchLifts(s.detail.data.lifts, terrain.lifts, r).map((m) => ({ ...m.status, line: m.terrain?.id ?? null })) : [],
     /** Where people arrive, with the lift to take first. */
     entrances: r.entrances.map((e, i) => { const all = entranceLifts(r, terrain, i), l = all[0]!; return { name: e.name, kind: e.kind, at: l.line[0]!, bottomM: l.bottomM, lifts: all.map((x) => x.id) }; }),
+    parts: partsOf(r, terrain),
     notices: notices(s, crowds).map((n) => noticeText(n, lang)),
     crowd: crowds.map((c): CrowdRow => ({ date: c.date, level: c.level, reasons: c.reasons.map((x) => crowdText(x, lang)) })),
   };

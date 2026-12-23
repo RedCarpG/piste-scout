@@ -21,6 +21,7 @@ export const RESORTS: Resort[] = [
     entrances: [{ name: 'Auron', kind: 'village', lifts: ['Las Donnas', 'Nabines', 'Blainon', 'Prés'] }, { name: 'Saint-Étienne-de-Tinée', kind: 'town', lifts: ['Pinatelle'] }] },
   { id: 'serre-chevalier', name: 'Serre Chevalier', lat: 44.9349, lon: 6.4915, baseM: 1400, summitM: 2800,
     website: 'https://www.serre-chevalier.com', liftradar: 'serre-chevalier', openpiste: 'serre-chevalier', areas: ['Serre-Chevalier'], zone: 'B', dayTrips: false, view: { from: 60, above: 28 },
+    parts: { bearing: 140, cuts: [550, 4300, 7950], entrances: [2, 1, 0, 3] },
     entrances: [{ name: 'Chantemerle', kind: 'village', lifts: ['TCD10 Ratier', 'TSD6 Blétonet'] }, { name: 'Villeneuve', kind: 'village', lifts: ['TCD4 Aravet', 'Casse du Bœuf', 'TCD10 Pontillas'] }, { name: 'Le Monêtier', kind: 'village', lifts: ['Bachas', 'Aya'] }, { name: 'Briançon', kind: 'town', lifts: ['Prorel 1'] }],
     aliases: {
       'clot gaillard': ['Clos Gaillard'], condamine: ['Condamines'], 'noire cibouit': ['Cibouït'], 'rouge cibouit': ['Cibouït'],

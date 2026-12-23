@@ -26,6 +26,9 @@ const GAP_M = 40, JOIN_M = 50, STATION_M = 150, BOARD_S = 180;
 const CLIMB_M = 12;
 const RIDE = { beginner: 3, intermediate: 6, advanced: 9 };
 const speed = (type: string | null) => (/gondola|cable|funicular/.test(type ?? '') ? 5.5 : /chair/.test(type ?? '') ? 2.8 : /carpet/.test(type ?? '') ? 0.7 : 2.8);
+/** Pulled up standing, which is hard work on a snowboard: worth this many seconds of another way. */
+const DRAG_S = 600;
+const isDrag = (type: string | null) => /platter|drag|t-bar|j-bar|rope/.test(type ?? '');
 const twoWay = (l: TerrainLift) => /gondola|cable|funicular/.test(l.type ?? '') && !l.oneWay;
 const isOpen = (s: OpenState | undefined) => s === 'open' || s === 'scheduled';
 
@@ -74,7 +77,7 @@ function graph(r: Resort, s: Snapshot, terrain: TerrainFile, rider: Rider, ignor
   for (const lift of terrain.lifts) {
     const at = (i: number) => ({ x: lift.line.at(i)![0] * kx, y: lift.line.at(i)![1] * ky });
     const length = lift.lengthM, time = lift.seconds ?? length / speed(lift.type);
-    const extra = (unknown(lift.id) ? 240 : 0) + (closed(lift.id) ? 5000 : 0);
+    const extra = (rider.discipline === 'snowboard' && isDrag(lift.type) ? DRAG_S : 0) + (unknown(lift.id) ? 240 : 0) + (closed(lift.id) ? 5000 : 0);
     const make = (end: 'low' | 'high', role: 'board' | 'leave') => add({ ...at(end === 'low' ? 0 : -1), h: end === 'low' ? lift.bottomM : lift.topM, at: end === 'low' ? 0 : length, lift, role, end });
     const low = make('low', 'board'), high = make('high', 'leave');
     first.set(lift.id, low); last.set(lift.id, high);

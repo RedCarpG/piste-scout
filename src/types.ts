@@ -25,6 +25,8 @@ export interface Resort {
   dayTrips: boolean;
   /** Where people arrive by car or bus, checked against the car parks and village names of the official French map, and the lifts there. */
   entrances: { name: string; kind: 'village' | 'town' | 'carpark'; lifts: string[] }[];
+  /** A resort too long for one picture, cut across its valley into one part per entrance. `cuts`: metres from the resort's position along `bearing`; `entrances`: the entrance of each part, in that order. */
+  parts?: { bearing: number; cuts: number[]; entrances: number[] };
   /** Where the 3D view first looks from: compass bearing of the camera and its angle above the horizon. */
   view: { from: number; above: number };
   /** Status name (normalised) -> map names, for pairs checked by hand. */

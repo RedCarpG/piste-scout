@@ -17,25 +17,28 @@ a { color: var(--dim); }
 #mountain:active { cursor: grabbing; }
 /* Darkens the picture behind the words only. */
 #scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #070b14d9, #070b1400 38%), linear-gradient(270deg, #070b14d9, #070b1400 30%), linear-gradient(0deg, #070b1499, #070b1400 30%); }
-#scene > header, #run, #list, #rider, #camera { position: absolute; z-index: 2; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
+#scene > header, #run, #list, #camera { position: absolute; z-index: 2; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
 #scene > header { left: var(--edge); top: 28px; }
 #resort { font: 300 46px/1.15 Jost, system-ui, sans-serif; appearance: none; field-sizing: content; max-width: 100%; padding-right: 34px; background: linear-gradient(45deg, transparent 50%, var(--dim) 50%) right 11px top 26px / 8px 8px no-repeat, linear-gradient(-45deg, transparent 50%, var(--dim) 50%) right 3px top 26px / 8px 8px no-repeat; }
 #resort option { font-size: 17px; background: #111827; }
 #when, #message { color: var(--dim); }
 #message { color: var(--gold); }
-#rider { right: var(--edge); top: 34px; display: grid; grid-template-columns: auto auto; justify-items: end; gap: 0 24px; }
-.tabs { display: flex; gap: 20px; }
-.tabs button, #lang { min-height: 36px; color: var(--dim); border-bottom: 2px solid transparent; }
-.tabs button[aria-pressed=true] { color: var(--ink); border-color: var(--gold); }
-#level { grid-column: 1; }
-#lang { grid-area: 1 / 2; }
-#camera { right: var(--edge); top: 112px; display: flex; gap: 4px; }
+#bar { position: absolute; z-index: 3; right: var(--edge); top: 32px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 14px; max-width: calc(100% - 2 * var(--edge) - 330px); }
+/* Switches look like switches: a box around the choices, the one that is on filled in. */
+.tabs { display: flex; width: max-content; max-width: 100%; padding: 3px; border-radius: 10px; background: #1b2639e6; box-shadow: inset 0 0 0 1px #4a5b78; }
+.tabs button { min-height: 34px; padding: 0 14px; border-radius: 7px; color: #c3cede; white-space: nowrap; }
+.tabs button:hover { color: #fff; background: #ffffff14; }
+.tabs button[aria-pressed=true] { color: #10141d; background: var(--ink); font-weight: 500; }
+#lang { min-height: 40px; padding: 0 6px; color: var(--dim); }
+#camera { right: var(--edge); top: 92px; display: flex; gap: 4px; }
 #camera button { min-width: 36px; min-height: 36px; text-align: center; color: var(--dim); }
 #camera button:hover { color: var(--ink); }
 #hint { color: var(--dim); font-size: 14px; line-height: 36px; margin-right: 12px; }
 
-#key { position: absolute; z-index: 2; left: var(--edge); top: 142px; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
+#key { position: absolute; z-index: 2; left: var(--edge); top: 128px; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
 #key { width: 420px; }
+#part { max-width: none; margin-bottom: 12px; }
+#part button { padding: 0 11px; font-size: 14px; }
 #legend, #gates { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; color: var(--dim); font-size: 14px; }
 #legend li { display: flex; align-items: center; gap: 8px; line-height: 1.75; }
 #gates button { display: flex; align-items: center; gap: 9px; min-height: 32px; color: var(--ink); }
@@ -76,8 +79,7 @@ a { color: var(--dim); }
 .facts dt { color: var(--dim); font-size: 14px; }
 .facts dd { font-size: 20px; line-height: 1.3; }
 
-#mode { position: absolute; z-index: 2; right: var(--edge); top: 158px; width: 270px; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
-#list { right: var(--edge); top: 208px; width: 270px; max-height: calc(100% - 228px); overflow: auto; scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; }
+#list { right: var(--edge); top: 146px; width: 270px; max-height: calc(100% - 166px); overflow: auto; scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; }
 #list h2 { font: inherit; font-size: 14px; color: var(--dim); margin: 14px 0 2px; }
 #list h2:first-child { margin-top: 0; }
 #list li button { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; width: 100%; min-height: 38px; padding: 7px 0; border-bottom: 1px solid #ffffff14; }
@@ -152,17 +154,21 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 #sources a { color: inherit; }
 
 @media (max-height: 820px) and (min-width: 761px) {
-  #key { top: 122px; }
+  #key { top: 116px; }
   .big b { font-size: 60px; }
   .profile { height: 50px; }
+}
+@media (max-width: 1240px) and (min-width: 761px) {
+  #camera { top: 134px; }
+  #list { top: 184px; max-height: calc(100% - 204px); }
 }
 @media (max-width: 1150px) {
   main { grid-template-columns: 1fr; gap: 44px; }
   #stats { grid-template-columns: repeat(3, auto); padding-block: 18px; }
 }
 @media (min-width: 761px) and (max-width: 1099px) and (orientation: portrait) {
-  #mode { top: 50%; }
-  #list { top: calc(50% + 50px); max-height: calc(50% - 70px); }
+  #camera { top: auto; bottom: calc(50% + 8px); }
+  #list { top: 50%; max-height: calc(50% - 20px); }
   #more { display: none; }
 }
 @media (max-width: 760px) {
@@ -178,9 +184,13 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #scene { display: flex; flex-direction: column; }
   [data-mode=route] #run { order: 2; }
   [data-mode=route] #list { order: 1; }
-  #rider, #run, #list, #key, #mode { position: static; width: auto; margin: 0 var(--edge); }
-  #rider { justify-items: start; justify-content: space-between; }
-  #key, #mode { margin-top: 10px; }
+  #bar, #run, #list, #key { position: static; width: auto; margin: 0 var(--edge); }
+  #bar { max-width: none; margin-top: 12px; justify-content: flex-start; gap: 10px; }
+  #lang { position: absolute; top: 14px; right: 18px; }
+  #scene > header { right: 60px; }
+  .tabs button { min-height: 38px; }
+  #part { flex-wrap: wrap; max-width: 100%; }
+  #key { margin-top: 14px; }
   #run { margin-top: 18px; }
   .big b { font-size: 76px; }
   .facts { gap: 24px; }

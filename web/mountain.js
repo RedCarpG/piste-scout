@@ -178,8 +178,8 @@ export function createMountain(canvas, tags, onPick) {
   };
   const whole = (gates, left) => {
     if (style.route) return frameOf(routePoints(), view.from, view.above, 3000, left);
-    const shown = [...runs].filter(([id]) => (style.runs.get(id)?.look ?? 'closed') !== 'closed').map(([, r]) => r);
-    return frameOf([...(shown.length ? shown : [...runs.values()]).flatMap((r) => r.path.filter((_, i) => i % 6 === 0)), ...gates], view.from, view.above, 6000, left);
+    const all = [...runs].filter(([id]) => !style.focus || style.focus.has(id)), open = all.filter(([id]) => (style.runs.get(id)?.look ?? 'closed') !== 'closed'), shown = (open.length ? open : all).map(([, r]) => r);
+    return frameOf([...shown.flatMap((r) => r.path.filter((_, i) => i % 6 === 0)), ...gates], view.from, view.above, style.focus ? 3600 : 6000, left);
   };
   const partOf = (o, a, b) => { const n = o.path.length - 1, [i, j] = [a, b].sort((x, y) => x - y).map((v) => clamp(Math.round((v / o.length) * n), 0, n)); return o.path.slice(i, j + 1); };
   const routePoints = () => style.route.flatMap((p) => partOf(lineOf(p.id), p.from, p.to));
@@ -209,26 +209,27 @@ export function createMountain(canvas, tags, onPick) {
 
     const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); };
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
-    const dim = style.route ? 0.4 : 1;
-    for (const [id, l] of lifts) style.lifts.get(id) ? stroke(l, LIFT, 0.95 * dim, 1.7, { behind: 0.15 * dim }) : stroke(l, LIFT, 0.5 * dim, 1.2, { dash: 50 });
+    // What is not asked about steps back: everything but the route, or the other parts of the resort.
+    const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : inside(id) ? 1 : 0.3);
+    for (const [id, l] of lifts) { const dim = soft(id); style.lifts.get(id) ? stroke(l, LIFT, 0.95 * dim, 1.7, { behind: 0.15 * dim }) : stroke(l, LIFT, 0.5 * dim, 1.2, { dash: 50 }); }
     const look_ = (id) => style.runs.get(id)?.look ?? 'closed', good = [...runs].filter(([id]) => look_(id) === 'good');
     const tint = (id) => { const g = style.runs.get(id)?.grade; return !style.grades ? null : look_(id) === 'closed' && g === 'black' ? [0.9, 0.94, 1] : GRADES[g] ?? null; };
-    for (const [id, r] of runs) if (look_(id) === 'closed') stroke(r, tint(id) ?? PALE, 0.75 * dim, 1.4, { dash: 50 });
+    for (const [id, r] of runs) if (look_(id) === 'closed') stroke(r, tint(id) ?? PALE, 0.75 * soft(id), 1.4, { dash: 50 });
     if (style.grades) for (const [id, r] of runs) if (look_(id) !== 'closed') {
-      const c = tint(id);
+      const c = tint(id), dim = soft(id);
       if (style.runs.get(id)?.grade === 'black') stroke(r, [0.9, 0.94, 1], dim, 3.8, { behind: 0.2 * dim });
       stroke(r, c ?? PALE, dim, c ? 2.2 : 1.5, { behind: 0.25 * dim });
     }
-    for (const [id, r] of runs) if (look_(id) === 'plain' && !style.grades) stroke(r, PALE, 0.8 * dim, 1.5, { behind: 0.12 * dim });
-    for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && style.runs.get(id)) || {}; if (mark === 'flat' && r.flatAt) stroke(r, WARN, 1, 2.6, { cut: r.flatAt, behind: 0.3 }); if (mark === 'steep') stroke(r, WARN, 0.9, 2.2, { cut: r.steepAt, behind: 0.2 }); }
+    for (const [id, r] of runs) if (look_(id) === 'plain' && !style.grades) stroke(r, PALE, 0.8 * soft(id), 1.5, { behind: 0.12 * soft(id) });
+    for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark === 'flat' && r.flatAt) stroke(r, WARN, 1, 2.6, { cut: r.flatAt, behind: 0.3 }); if (mark === 'steep') stroke(r, WARN, 0.9, 2.2, { cut: r.steepAt, behind: 0.2 }); }
     const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = style.runs.get(chosen.ids[0])?.grade, colour = style.grades ? (first === 'black' ? [0.9, 0.94, 1] : GRADES[first] ?? PALE) : chosen.warn ? WARN : GOLD, picked = chosen.ids.map(lineOf).filter(Boolean), on = lifts.has(chosen.ids[0]) ? LIFT : colour;
     gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX);
-    for (const [id, l] of lifts) if (style.lifts.get(id)) for (const at of [l.first, l.first + l.count - 2]) glow({ first: at, count: 1 }, LIFT, 0.9 * dim, 13);
+    for (const [id, l] of lifts) if (style.lifts.get(id)) for (const at of [l.first, l.first + l.count - 2]) glow({ first: at, count: 1 }, LIFT, 0.9 * soft(id), 13);
     if (style.route) for (const p of style.route) glow(lineOf(p.id), lifts.has(p.id) ? LIFT : GOLD, 0.6, 26, Math.max(p.from, p.to) + 1, Math.min(p.from, p.to) - 1);
-    if (!style.grades && !style.route) for (const [id, r] of good) if (!chosen.ids.includes(id)) glow(r, GOLD, 0.42, 22);
+    if (!style.grades && !style.route) for (const [id, r] of good) if (!chosen.ids.includes(id) && inside(id)) glow(r, GOLD, 0.42, 22);
     for (const r of picked) { glow(r, on, 0.55, 90, r.length * drawn); glow(r, on, 0.85, 30, r.length * drawn); }
     gl.blendEquation(gl.FUNC_ADD); line();
-    if (!style.grades) for (const [, r] of good) stroke(r, GOLD, 0.95 * dim, 2.2, { behind: 0.3 * dim });
+    if (!style.grades) for (const [id, r] of good) stroke(r, GOLD, 0.95 * soft(id), 2.2, { behind: 0.3 * soft(id) });
     if (style.route) for (const p of style.route) stroke(lineOf(p.id), lifts.has(p.id) ? [0.9, 0.84, 1] : [1, 0.9, 0.7], 1, 3, { cut: [Math.min(p.from, p.to) - 1, Math.max(p.from, p.to) + 1], behind: 0.5 });
     for (const r of picked) stroke(r, [1, 0.95, 0.86], 1, 2.6, { cut: [-1, r.length * drawn + 0.1], behind: 0.45 });
     gl.depthMask(true);
@@ -334,7 +335,7 @@ export function createMountain(canvas, tags, onPick) {
       relief = r; terrain = t; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
       build(); camera = home(); kick();
     },
-    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon }], most important first; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back. */
+    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon }], most important first; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all. */
     show(next) { style = next; kick(); },
     choose(ids, warn, move) {
       chosen = { ids, warn, at: performance.now() };

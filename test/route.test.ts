@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { partsOf } from '../src/report.ts';
 import { RESORTS } from '../src/resorts.ts';
 import { entranceLifts, planRoute } from '../src/route.ts';
 import type { Rider } from '../src/fit.ts';
@@ -66,4 +67,16 @@ for (const r of RESORTS) test(`${r.id}: every entrance has its lifts, and with e
     assert.ok(x.ok, `${r.entrances[i]!.name} to ${r.entrances[j]!.name}`);
     for (const [k, s] of x.steps.entries()) if (k) assert.ok(s.fromM <= x.steps[k - 1]!.toM + 13, `${s.name} starts above the end of the step before`);
   }
+});
+test('a snowboard takes a chair rather than a drag lift, skis need not', () => {
+  const t = hill([run('Down', 200, 1000, 0)], [lift('Up', 0, 1000, 'platter'), lift('Chair', 0, 1000)]), r = { ...resort, entrances: [{ name: 'Village', kind: 'village', lifts: ['Up', 'Chair'] }] } as Resort;
+  t.lifts[1]!.seconds = 600;
+  const first = (rider: Rider, terrain = t) => { const x = planRoute(r, report(null), terrain, rider, ['entrance:0', 'run:Down']); assert.ok(x.ok); return x.steps[0]!.name; };
+  assert.deepEqual([first(boarder), first(skier), first(boarder, { ...t, lifts: [t.lifts[0]!] })], ['Chair', 'Up', 'Up']);
+});
+test('the parts of a long resort hold the lifts of their own entrance', async () => {
+  const r = RESORTS.find((x) => x.id === 'serre-chevalier')!, t = await loadTerrain(r.id), parts = partsOf(r, t)!;
+  assert.equal(partsOf(RESORTS[0]!, t), null);
+  assert.equal(Object.keys(parts).length, t.pistes.length + t.lifts.length);
+  r.entrances.forEach((_, i) => { for (const l of entranceLifts(r, t, i)) assert.equal(parts[l.id], i, l.name); });
 });

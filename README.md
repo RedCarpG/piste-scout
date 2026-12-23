@@ -36,7 +36,7 @@ node src/cli.ts serve        # dashboard at http://127.0.0.1:8765
 The dashboard shows the real mountain, at its true height. Colour answers one question: which piste should I ride?
 Gold ones suit you, red marks what to avoid, the rest is pale, closed pistes are dashed. Lifts are purple, with a sign
 for the kind; lettered pins are the entrances. Point at a sign for its name. Switch to "By grade" for the
-colours on the signs. Drag to turn, scroll to zoom, and click a piste for its profile. It needs a browser with WebGL 2, loads nothing from other websites and only listens on your own computer.
+colours on the signs. Drag to turn, scroll to zoom, and click a piste for its profile. Serre Chevalier is long, so it is shown in four parts, one per entrance, or whole. It needs a browser with WebGL 2, loads nothing from other websites and only listens on your own computer.
 
 Add `--json` for machine-readable output. To set defaults, create `~/.piste-scout/config.json`:
 
@@ -51,14 +51,14 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 - **Not a safety tool.** The avalanche level is repeated from the official bulletin. Always follow the resort's signs and staff.
 - **Provisional limits.** "Nearly flat" means below 5% for 100 m or more. Beginners get at most 25% on the steepest 50 m. These limits are estimates and have not been checked on the snow. They live in `src/fit.ts` and `src/geo.ts`.
 - **Summer terrain.** Slopes are measured on bare ground, without snow.
-- **It does not plan routes.** A piste marked "good" may still only be reachable by a harder one.
+- **"Good" is about the piste itself.** The way there may lead over a harder one; see "Route".
 - **Some pistes are not matched** to the map. They are listed as `unknown` instead of guessed.
 - **Auron** currently publishes no report that the sources can read. The dashboard shows how its pistes suit you, but not which are open.
 
 ### Routes
 
 Choose "Route", then where to start and where to go: an entrance, the top of a lift or a piste, with stops in between if
-you like. The way uses only what is open today, goes up by lift and down by piste, and avoids long flats on a snowboard
+you like. The way uses only what is open today, goes up by lift and down by piste, and avoids long flats and drag lifts on a snowboard
 and slopes that are too steep for your level where it can. If there is no way, it says what would have to open. Times are
 rough and leave out queues. Links that no report mentions are marked. The code is `planRoute` in `src/route.ts`.
 
