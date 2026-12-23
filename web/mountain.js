@@ -1,5 +1,7 @@
 // The mountain at night: real terrain, contour lines, and pistes drawn by how well they suit the rider.
-// Plain WebGL 2. A frame is only drawn when something changed.
+// Plain WebGL 2. The mountain is only drawn when something changed.
+
+import { AIR, createWeather, strength } from './weather.js';
 
 const N = 1000, EARTH = 6378137, RAD = Math.PI / 180;
 const GOLD = [1, 0.8, 0.5], WARN = [1, 0.52, 0.44], PALE = [0.62, 0.74, 0.93], LIFT = [0.8, 0.68, 1];
@@ -63,12 +65,11 @@ async function readDetail(url) {
   return { x, z, cell, w, h, pairs };
 }
 
-const SKY = 'vec3 sky(float y){return mix(vec3(.060,.092,.158),vec3(.014,.022,.045),smoothstep(-.02,.42,y));}';
 // Light and contour lines are worked out for every pixel from the heights themselves, so they stay sharp close up.
 const TERRAIN = [`
 layout(location=0) in vec3 p; uniform mat4 m; out vec3 w;
 void main(){ w=p; gl_Position=m*vec4(p,1); }`, `
-in vec3 w; uniform vec3 eye,moon; uniform float side,cell,low; uniform highp sampler2D heights,ground; uniform vec4 inset,depth; uniform float fresh; out vec4 o; ${SKY}
+in vec3 w; uniform vec3 eye,moon; uniform float side,cell,low; uniform highp sampler2D heights,ground; uniform vec4 inset,depth; uniform float fresh; out vec4 o; ${AIR}
 // heights: the whole mountain, and how deep each point lies in the shadow of a ridge. ground: the finer grid around the pistes, and the trees on it.
 vec2 at(ivec2 q){ return texelFetch(heights,clamp(q,ivec2(0),ivec2(${N - 1})),0).rg; }
 int L=0; // which of the smaller copies of the finer grid fits the size of a pixel here
@@ -123,12 +124,13 @@ void main(){
   c+=vec3(.055,.080,.121)*pow(1.-max(0.,dot(n,-v)),4.);
   c=mix(c,vec3(.56,.68,.88),max(iso(l.x,20.,0.)*.075,iso(l.x,100.,.2)*.22)*(1.-.4*steep));
   c=mix(c*(1.+.22*fine),tree*(1.+.3*close),wood*.88);
+  c*=1.-.36*wet(w.y);
   // The brightest snow stays blue instead of running into white.
   if(c.b>.7) c*=(.7+.24*(1.-exp((.7-c.b)/.24)))/c.b;
   // A little mist where it is low and far away.
   c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);
-  o=vec4(mix(c,sky(v.y),far),1.);
+  o=vec4(mix(air(c,w,d),sky(v.y),far),1.);
 }`];
 /** Trees per side of one patch, in points of the finer grid. A patch is drawn or left out as a whole. */
 const PATCH = 96;
@@ -136,7 +138,7 @@ const PATCH = 96;
 // `keep`: with distance the later trees of a patch shrink away; the ground below has the colour of the wood.
 const TREES = [`
 layout(location=0) in vec4 at; layout(location=1) in vec2 tree;
-uniform mat4 m; uniform vec3 eye,moon,right,corner,span; uniform float tiers,total,most,gone,side,low,fresh; out vec3 c; ${SKY}
+uniform mat4 m; uniform vec3 eye,moon,right,corner,span; uniform float tiers,total,most,gone,side,low,fresh; out vec3 c; ${AIR}
 void main(){
   vec3 p=corner+at.xyz*span; float h=tree.x*63.75,d=distance(p,eye),rank=float(gl_InstanceID)/total,keep=min(1.,most/(d*d));
   h*=clamp((keep-rank)*6./max(keep,.01),0.,1.)*smoothstep(gone,gone*.8,d);
@@ -148,16 +150,16 @@ void main(){
   c=mix(vec3(.022,.040,.066),vec3(.250,.335,.440),lit)*mix(.55,1.25,up)*mix(.85,1.15,tree.y);
   c+=mix(vec3(.10,.125,.165)*smoothstep(.55,1.,up),vec3(.17,.20,.25)*smoothstep(.1,.9,up),fresh)*(1.-.6*at.w);
   vec3 a=w-eye; c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
-  c=mix(c,sky(a.y/d),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8));
+  c=air(c*(1.-.3*wet(w.y)),w,d); c=mix(c,sky(a.y/d),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8));
   gl_Position=m*vec4(w,1);
 }`, `
 in vec3 c; out vec4 o; void main(){ o=vec4(c,1); }`];
 const STARS = [`
 uniform vec3 right,up,ahead; uniform vec4 lens; out vec3 d;
 void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.; gl_Position=vec4(p,.99999,1); d=ahead+right*(p.x+lens.z)/lens.x+up*(p.y+lens.w)/lens.y; }`, `
-in vec3 d; out vec4 o; ${SKY}
+in vec3 d; out vec4 o; ${AIR}
 float r(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
-void main(){ vec3 v=normalize(d),g=v*170.,c=floor(g); float s=0.; if(r(c)>.9965) s=smoothstep(.16,.0,length(fract(g)-.5))*r(c+7.); o=vec4(sky(v.y)+vec3(.75,.82,1.)*s*smoothstep(.03,.25,v.y),1); }`];
+void main(){ vec3 v=normalize(d),g=v*170.,c=floor(g); float s=0.; if(r(c)>.9965) s=smoothstep(.16,.0,length(fract(g)-.5))*r(c+7.); o=vec4(sky(v.y)+vec3(.75,.82,1.)*s*smoothstep(.03,.25,v.y)*(1.-storm.x),1); }`];
 // Never thinner than `thin` pixels, and as wide as a real piste (`metres`) once that is more. `extra` pixels go around it, for an edge.
 const LINE = [`
 layout(location=0) in vec3 p; layout(location=1) in vec3 a; layout(location=2) in vec3 b; layout(location=3) in vec3 e;
@@ -209,10 +211,12 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     return { p, u };
   };
   let detail = null, low = 0, slow = false, late = 0, last = 0, resting = 0;
+  // What falls, and the last camera it was drawn with. `few`: the share of it this computer can keep up with.
+  let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
   let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [];
-  const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), trees: program(TREES), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; };
+  const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), trees: program(TREES), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; };
   start();
 
   function upload(target, data) { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); }
@@ -288,7 +292,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   }
   /** At most this many trees in one picture. */
   const most = () => (phone() ? 25_000 : 80_000) / (slow ? 3 : 1);
-  function wood() {
+  function wood(storm) {
     const { x, y, z, lens: [fx, fy, ox, oy] } = eye, seen = [];
     // Trees thin out with the square of the distance, as the ground they stand on gets smaller. All of them where a tall one is 6 pixels high, none below 3.
     const pixel = 2 / (fy * canvas.clientHeight * Math.min(2, devicePixelRatio || 1)), tall_ = 15 / pixel, gone = tall_ / 3;
@@ -302,7 +306,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     let all = (tall_ / 6) ** 2;
     for (let i = 0; i < 12; i++) { let n = 0; for (const { p, near } of seen) n += p.count * share(all, near); if (n <= limit) break; all *= Math.max(0.5, limit / n); }
     const { u } = P.trees;
-    gl.useProgram(P.trees.p); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh);
+    gl.useProgram(P.trees.p); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm);
     for (const { p, near } of seen.sort((a, b) => a.near - b.near)) {
       const tiers = tall_ / near > 24 ? 3 : 1;
       gl.uniform3f(u.corner, ...p.corner); gl.uniform3f(u.span, ...p.span); gl.uniform1f(u.total, p.count); gl.uniform1f(u.tiers, tiers);
@@ -397,7 +401,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const near = c.far * 0.03, end = 60_000, ox = phone() ? 0 : -0.02, oy = phone() ? 0.02 : tall() ? -0.38 : -0.04;
     const V = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, at), -dot(y, at), -dot(z, at), 1]);
     const lens = new Float32Array([f / wide, 0, 0, 0, 0, f, 0, 0, ox, oy, (end + near) / (near - end), -1, 0, 0, (2 * end * near) / (near - end), 0]);
-    return { m: multiply(lens, V), at, x, y, z, lens: [f / wide, f, ox, oy] };
+    return { m: multiply(lens, V), at, x, y, z, lens: [f / wide, f, ox, oy], ends: [near, end] };
   }
   const project = (p, e = eye) => {
     const { m } = e, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
@@ -457,13 +461,15 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const w = Math.round(canvas.clientWidth * scale()), h = Math.round(canvas.clientHeight * scale());
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     eye = look({ ...camera, above: clear() });
+    const storm = [strength(sky), sky ? (sky.rainMm ? sky.lineM ?? 1e5 : -1e5) : 0, sky?.cloudM ?? 0, camera.far];
+    if (sky) { falling ??= createWeather(gl, program); falling.open(w, h); }
     gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     // Trees first: what they cover, the costlier ground does not have to draw.
-    if (patches.length) wood();
+    if (patches.length) wood(storm);
     gl.useProgram(P.terrain.p); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); gl.uniform1i(P.terrain.u.ground, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ground_); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(P.terrain.u.low, low); gl.uniform4f(P.terrain.u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0);
-    gl.uniform3f(P.terrain.u.moon, ...moonlight()); gl.uniform4f(P.terrain.u.depth, ...(style.snow?.depth ?? [200, 200, 0, 1])); gl.uniform1f(P.terrain.u.fresh, +!!style.snow?.fresh);
+    gl.uniform3f(P.terrain.u.moon, ...moonlight()); gl.uniform4f(P.terrain.u.depth, ...(style.snow?.depth ?? [200, 200, 0, 1])); gl.uniform1f(P.terrain.u.fresh, +!!style.snow?.fresh); gl.uniform4f(P.terrain.u.storm, ...storm);
     gl.bindVertexArray(surface); gl.drawElements(gl.TRIANGLES, triangles, gl.UNSIGNED_INT, 0);
-    gl.useProgram(P.stars.p); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(P.stars.p); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.uniform4f(P.stars.u.storm, ...storm); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); };
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
@@ -501,6 +507,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
       for (const at of [l.first, l.first + l.count - 2]) gl.drawArrays(gl.POINTS, at, 1);
     }
     gl.depthMask(true);
+    if (sky) falling.close();
     names();
     return t < 1;
   }
@@ -580,10 +587,21 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   /** For a finger, what lies right under it comes first, then lines and signs further around it. */
   const under = (x, y, within) => signAt(x, y) ?? lineAt(x, y, within) ?? signAt(x, y, within);
 
-  const kick = () => { if (!frame && relief && !gl.isContextLost()) frame = requestAnimationFrame(tick); };
+  const next = () => { if (!frame && relief && !gl.isContextLost()) frame = requestAnimationFrame(tick); };
+  const kick = () => { dirty = true; next(); };
   function tick(now) {
     frame = 0;
     if (!canvas.clientWidth) return;
+    if (dirty) { dirty = false; paint(now); }
+    if (!sky || !falling) return;
+    falling.draw(now, sky, eye, camera.far, (phone() ? 18_000 : 42_000) * few);
+    if (still.matches || !visible) return;
+    // Fewer of them where the pictures come too slowly.
+    const gap = now - aired; aired = now; pace = gap < 250 ? pace * 0.95 + gap * 0.05 : 0;
+    if (pace > 26 && few > 0.2) { few /= 2; pace = 0; }
+    next();
+  }
+  function paint(now) {
     const took = now - last; last = now;
     late = took < 250 ? late * 0.8 + took * 0.2 : late && 1;
     if (late > 36) slow = true;
@@ -703,9 +721,10 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     onPick(id);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { buffers = []; surface = lines = undefined; surface = lines = undefined; heights = ground_ = null; patches = []; if (relief) { build(); kick(); } });
+  canvas.addEventListener('webglcontextrestored', () => { buffers = []; start(); surface = lines = undefined; heights = ground_ = null; patches = []; if (relief) { build(); kick(); } });
   const resized = new ResizeObserver(() => { measure(); kick(); });
   for (const e of [canvas, ...panels]) resized.observe(e);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
 
   return {
     /** Shows another resort. `next` as in show(). */
@@ -729,8 +748,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     home: () => { if (relief) fly(home()); },
     zoom: (k) => { if (!relief) return; const far = reach(camera.far * k), y = relief.ground(camera.x, camera.z); fly({ far, y: k < 1 ? y + ((camera.y - y) * far) / camera.far : camera.y }, 420); },
     turn: (degrees) => { if (relief) fly({ from: (flight?.to.from ?? camera.from) + degrees }, 420); },
-    /** How far down the picture a height is, in pixels, at the place the camera looks at. */
-    level: (m) => (eye ? project([camera.x, m, camera.z])[1] : 0),
+    /** What falls, as in src/sky.ts, with `cloudM`, the height of the clouds; null for nothing. */
+    weather(what) { sky = what; kick(); },
     get camera() { return { ...camera }; },
     project: (id) => { const r = lineOf(id); return project(r.path[r.path.length >> 1]); },
   };

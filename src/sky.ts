@@ -9,6 +9,8 @@ export interface Sky {
   snowCm: number; rainMm: number;
   /** Snow falls above this height and rain below it. Null when the whole resort gets the same. */
   lineM: number | null;
+  /** Gusts at the top, km/h, or null when unknown. */
+  gustKmh: number | null;
 }
 
 /**
@@ -23,9 +25,10 @@ export function sky(weather: Sourced<Hour[]>, baseM: number, summitM: number, no
   if (!h || (snow < 0.1 && rain < 0.1)) return null;
   // Open-Meteo counts 7 cm of snow for 10 mm of water.
   const water = rain + snow / 0.7, cm = water * 0.7;
-  if (h.freezingLevelM === null) return snow >= 0.1 ? { snowCm: snow, rainMm: 0, lineM: null } : { snowCm: 0, rainMm: rain, lineM: null };
+  const gustKmh = h.gustKmh;
+  if (h.freezingLevelM === null) return snow >= 0.1 ? { snowCm: snow, rainMm: 0, lineM: null, gustKmh } : { snowCm: 0, rainMm: rain, lineM: null, gustKmh };
   const line = Math.round((h.freezingLevelM - MELT_M) / 100) * 100;
-  if (line <= baseM) return { snowCm: cm, rainMm: 0, lineM: null };
-  if (line >= summitM) return { snowCm: 0, rainMm: water, lineM: null };
-  return { snowCm: cm, rainMm: water, lineM: line };
+  if (line <= baseM) return { snowCm: cm, rainMm: 0, lineM: null, gustKmh };
+  if (line >= summitM) return { snowCm: 0, rainMm: water, lineM: null, gustKmh };
+  return { snowCm: cm, rainMm: water, lineM: line, gustKmh };
 }

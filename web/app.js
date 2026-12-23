@@ -1,6 +1,5 @@
 import { api } from './api.js';
 import { createMountain } from './mountain.js';
-import { createWeather } from './weather.js';
 import { TEXT } from './text.js';
 
 const $ = (id) => document.getElementById(id);
@@ -340,7 +339,6 @@ function pick(p, move = true) {
   mountain?.choose(p?.runs ?? [], p?.verdict === 'avoid', move);
 }
 
-const weather = createWeather($('flakes'), (m) => mountain?.level(m) ?? 0);
 let shown = null;
 async function load() {
   keep(); chrome();
@@ -355,7 +353,7 @@ async function load() {
     if (!sameRider) opened = new Set();
     picked = (sameRider && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || first();
     const o = d.summary.origin;
-    weather(d.sky);
+    mountain?.weather(d.sky && { ...d.sky, cloudM: d.resort.summitM });
     $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
     if (d.sky) $('when').append(el('span', '', d.sky.lineM ? T.sleet(d.sky.lineM) : d.sky.snowCm ? T.snowing : T.raining));
     way = null; if (S.mode === 'route') { picked = null; checkStops(); }
