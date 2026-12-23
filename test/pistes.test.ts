@@ -9,7 +9,7 @@ import type { PisteStatus, TerrainPiste } from '../src/types.ts';
 
 const status = (name: string, o: Partial<PisteStatus> = {}): PisteStatus => ({ name, difficulty: 'green', state: 'open', grooming: 'groomed', ...o });
 const run = (name: string, o: Partial<TerrainPiste> = {}): TerrainPiste =>
-  ({ id: name, name, difficulty: 'green', lengthM: 500, dropM: 60, avgPct: 12, maxPct: 20, flatM: 0, aspect: 'N', line: [], ...o });
+  ({ id: name, name, difficulty: 'green', lengthM: 500, dropM: 60, avgPct: 12, maxPct: 20, flatM: 0, aspect: 'N', flatAt: null, steepAt: [0, 50], line: [], ...o });
 
 test('Lambert-93 agrees with PROJ', () => {
   const [x, y] = toLambert93(7.1454, 44.1869);
@@ -24,7 +24,8 @@ test('finds the flat in the middle of a slope, from either end', () => {
   assert.ok(m.flatM <= 200 && m.flatM >= 170, `flat ${m.flatM}`);
   assert.equal(m.maxPct, 40);
   assert.equal(m.aspect, 'E');
-  assert.deepEqual(measure(xy.toReversed(), z.toReversed()), m);
+  assert.ok(m.flatAt![0] >= 200 && m.flatAt![1] <= 400 && m.steepAt[0] >= 390);
+  assert.deepEqual(measure(xy.toReversed(), z.toReversed()), { ...m, reversed: true });
 });
 
 test('no figures without terrain', () => {
@@ -57,12 +58,12 @@ test('the same long flat rules out a snowboard but not skis', () => {
   assert.equal(fit({ discipline: 'snowboard', level: 'advanced' }, status('Access'), t).verdict, 'avoid');
   const ski = fit({ discipline: 'ski', level: 'beginner' }, status('Access'), t);
   assert.equal(ski.verdict, 'good');
-  assert.ok(ski.reasons.some((r) => r.includes('poling')));
+  assert.ok(ski.reasons.some((r) => r.code === 'poling'));
 });
 
 test('a green colour does not hide a steep part from a beginner', () => {
   const f = fit({ discipline: 'ski', level: 'beginner' }, status('Boulevard'), [run('Boulevarde', { maxPct: 31 })]);
-  assert.deepEqual(f, { verdict: 'avoid', reasons: ['steepest part 31%'] });
+  assert.deepEqual(f, { verdict: 'avoid', reasons: [{ code: 'steepest', pct: 31 }] });
 });
 
 test('no advice without terrain', () => {

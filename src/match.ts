@@ -1,4 +1,4 @@
-import type { PisteStatus, Resort, TerrainPiste } from './types.ts';
+import type { Lift, PisteStatus, Resort, TerrainLift, TerrainPiste } from './types.ts';
 
 const NOISE = /\b(tsd|tsf|tk|ts|tc|tcd|tph|telesiege|teleski|telecabine|piste|la|le|les|l|de|du|des|d)\b/g;
 export function normalise(name: string): string {
@@ -24,5 +24,26 @@ export function matchPistes(status: PisteStatus[], terrain: TerrainPiste[], r: P
       if (same.length) found = same;
     }
     return { status: s, terrain: found };
+  });
+}
+
+/** Lift names carry their type as a word or a code: "Télésiège", "TSD6", "TKE1Alpage". */
+function liftName(name: string): string {
+  return normalise(name.replace(/œ/gi, 'oe'))
+    .replace(/^(tk[def]?|ts[df]?|tcd?|tph)(\d+ ?|\b)/, '').replace(/\b(tapis|telecorde|telepherique)\b/g, '').replace(/\s+/g, ' ').trim();
+}
+function liftKind(type: string | null): string {
+  const t = type ?? '';
+  return /chair/.test(t) ? 'chair' : /carpet/.test(t) ? 'carpet' : /gondola|cable/.test(t) ? 'cabin' : /drag|platter|surface|bar|rope/.test(t) ? 'drag' : '';
+}
+
+/** The same for lifts. Lifts often share a name, so the type decides; if that is not enough the lift is left out. */
+export function matchLifts(lifts: Lift[], terrain: TerrainLift[], r: Pick<Resort, 'liftAliases'>): { status: Lift; terrain: TerrainLift | null }[] {
+  const byName = Map.groupBy(terrain.filter((t) => t.name), (t) => liftName(t.name));
+  return lifts.map((status) => {
+    const key = liftName(status.name), alias = r.liftAliases?.[key];
+    let found = alias ? alias.flatMap((name) => byName.get(liftName(name)) ?? []) : byName.get(key) ?? [];
+    if (found.length > 1) found = found.filter((t) => liftKind(t.type) === liftKind(status.type));
+    return { status, terrain: found.length === 1 ? found[0]! : null };
   });
 }

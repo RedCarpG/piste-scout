@@ -6,24 +6,31 @@
 
 Piste Scout 把雪场公布的信息（缆车、雪道、雪深、雪崩公报）和真实地形对在一起，算出每条雪道最陡的一段和最长的平路：单板能知道哪里要下来走，新手能知道哪条绿道藏着陡坡。
 
-**目前是早期版本**，只有命令行，支持法国南阿尔卑斯的四家雪场：Isola 2000、Valberg、Auron、Serre Chevalier。计划中：网页看板、预警、3D 地形和雪道预览。
+**目前是早期版本**，有命令行和本机雪道地图，支持法国南阿尔卑斯的四家雪场：Isola 2000、Valberg、Auron、Serre Chevalier。计划中：预警、正式的看板界面、3D 地形和雪道预览。
 
 ## 使用
 
-需要 Node 22.18 或更高版本，不用编译，没有运行时依赖。
+需要 Node 22.18 或更高版本，不用编译。只有地图需要先 `npm install`。
 
 ```
 git clone https://github.com/RedCarpG/piste-scout
 cd piste-scout
 node src/cli.ts status
 node src/cli.ts pistes isola-2000 --discipline snowboard --level advanced
+node src/cli.ts crowd isola-2000 --lang zh
+
+npm install
+node src/cli.ts serve        # 雪道地图：http://127.0.0.1:8765
 ```
+
+地图可按难度或适合程度上色，标出长平路；选中一条雪道会显示最陡的一段。不加载其他网站的底图，只在本机能访问。
 
 加 `--json` 输出 JSON。默认设置写在 `~/.piste-scout/config.json`，格式见英文说明。
 
 ## 使用前要知道
 
 - **不是实时数据。** 来源一天只读几次，刚停的缆车仍会显示开放。每行都写了数据时间。
+- **人流只是粗略估计。** 没有公开的排队数据，只按学校假期、周几、天气和缆车开放数加减分（`src/crowd.ts`），分值是暂定的，不含外国假期。滑完用 `crowd <雪场> --log busy` 记下实际情况，以后用来校准。
 - **不能用来判断安全。** 雪崩等级只转述官方公报，以雪场的标志和工作人员为准。
 - **判断标准是暂定的。** 坡度低于 5% 且连续 100 米以上算平路；新手的上限是最陡 50 米不超过 25%。都是估计值，没在雪上验证过。
 - **坡度按夏天的地面算**，不含积雪。

@@ -3,6 +3,8 @@ export type Difficulty = 'green' | 'blue' | 'red' | 'black';
 export type OpenState = 'open' | 'scheduled' | 'on_hold' | 'closed' | 'unknown';
 export type Grooming = 'groomed' | 'partial' | 'none' | 'unknown';
 
+export type Zone = 'A' | 'B' | 'C';
+
 export interface Resort {
   id: string;
   name: string;
@@ -15,8 +17,13 @@ export interface Resort {
   openpiste: string;
   /** Ski area names in OpenSkiData. */
   areas: string[];
+  /** School holiday zone the resort is in. */
+  zone: Zone;
+  /** Mostly visited from a nearby town for the day, rather than for a week. */
+  dayTrips: boolean;
   /** Status name (normalised) -> map names, for pairs checked by hand. */
   aliases?: Record<string, string[]>;
+  liftAliases?: Record<string, string[]>;
 }
 
 export interface Lift { name: string; type: string | null; state: OpenState }
@@ -79,6 +86,20 @@ export interface TerrainPiste {
   flatM: number;
   /** Downhill direction of the whole run. */
   aspect: string;
-  line: [lon: number, lat: number][];
+  /** Where the longest flat and the steepest 50 m are, in metres from the top. */
+  flatAt: [from: number, to: number] | null;
+  steepAt: [from: number, to: number];
+  /** Always from the top down. */
+  line: LonLat[];
 }
-export interface TerrainFile { resort: string; builtAt: string; sources: string[]; pistes: TerrainPiste[] }
+export type LonLat = [lon: number, lat: number];
+export interface TerrainLift { id: string; name: string; type: string | null; line: LonLat[] }
+export interface TerrainFile {
+  resort: string;
+  builtAt: string;
+  sources: string[];
+  /** Corners of the background image: west, south, east, north. */
+  bounds: [number, number, number, number];
+  pistes: TerrainPiste[];
+  lifts: TerrainLift[];
+}

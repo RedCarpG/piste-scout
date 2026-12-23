@@ -1,0 +1,61 @@
+{
+ "source": "Ministère de l’Éducation nationale, data.education.gouv.fr (Licence Ouverte 2.0)",
+ "from": "2026-12-01",
+ "to": "2027-05-01",
+ "holidays": [
+  {
+   "zone": "A",
+   "name": "Vacances de Noël",
+   "from": "2026-12-19",
+   "back": "2027-01-04"
+  },
+  {
+   "zone": "B",
+   "name": "Vacances de Noël",
+   "from": "2026-12-19",
+   "back": "2027-01-04"
+  },
+  {
+   "zone": "C",
+   "name": "Vacances de Noël",
+   "from": "2026-12-19",
+   "back": "2027-01-04"
+  },
+  {
+   "zone": "C",
+   "name": "Vacances d'Hiver",
+   "from": "2027-02-06",
+   "back": "2027-02-22"
+  },
+  {
+   "zone": "A",
+   "name": "Vacances d'Hiver",
+   "from": "2027-02-13",
+   "back": "2027-03-01"
+  },
+  {
+   "zone": "B",
+   "name": "Vacances d'Hiver",
+   "from": "2027-02-20",
+   "back": "2027-03-08"
+  },
+  {
+   "zone": "C",
+   "name": "Vacances de Printemps",
+   "from": "2027-04-03",
+   "back": "2027-04-19"
+  },
+  {
+   "zone": "A",
+   "name": "Vacances de Printemps",
+   "from": "2027-04-10",
+   "back": "2027-04-26"
+  },
+  {
+   "zone": "B",
+   "name": "Vacances de Printemps",
+   "from": "2027-04-17",
+   "back": "2027-05-03"
+  }
+ ]
+}

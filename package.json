@@ -5,8 +5,12 @@
   "license": "MIT",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=22.18" },
-  "bin": { "piste-scout": "./src/cli.ts" },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "piste-scout": "./src/cli.ts"
+  },
   "exports": "./src/index.ts",
   "scripts": {
     "start": "node src/cli.ts",
@@ -15,5 +19,12 @@
     "check": "npm run typecheck && npm test",
     "terrain": "node scripts/build-terrain.ts"
   },
-  "devDependencies": { "@types/node": "^22.10.0", "typescript": "^5.8.0" }
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "sharp": "^0.35.6",
+    "typescript": "^5.8.0"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.23.1"
+  }
 }

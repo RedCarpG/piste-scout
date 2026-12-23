@@ -4,7 +4,8 @@ export type Discipline = 'snowboard' | 'ski';
 export type Level = 'beginner' | 'intermediate' | 'advanced';
 export interface Rider { discipline: Discipline; level: Level }
 export type Verdict = 'good' | 'ok' | 'avoid' | 'unknown';
-export interface Fit { verdict: Verdict; reasons: string[] }
+export type Reason = { code: 'steepest' | 'gentle'; pct: number } | { code: 'flat' | 'poling'; m: number } | { code: 'groomed' | 'ungroomed' | 'unmatched' };
+export interface Fit { verdict: Verdict; reasons: Reason[] }
 
 /** Provisional limits, not taken from any standard. Adjust them against runs you know. */
 export const LIMITS = {
@@ -19,21 +20,22 @@ export const LIMITS = {
 const top = (xs: number[]) => xs.reduce((a, b) => Math.max(a, b), 0);
 
 export function fit(rider: Rider, status: PisteStatus, terrain: TerrainPiste[]): Fit {
-  if (!terrain.length) return { verdict: 'unknown', reasons: ['not matched to the map, slope unknown'] };
+  if (!terrain.length) return { verdict: 'unknown', reasons: [{ code: 'unmatched' }] };
   const maxPct = top(terrain.map((t) => t.maxPct)), flatM = top(terrain.map((t) => t.flatM));
-  const bad: string[] = [], good: string[] = [], notes: string[] = [];
-  if (maxPct > LIMITS.maxPct[rider.level]) bad.push(`steepest part ${maxPct}%`);
+  const bad: Reason[] = [], good: Reason[] = [], notes: Reason[] = [];
+  const steepest: Reason = { code: 'steepest', pct: maxPct };
+  if (maxPct > LIMITS.maxPct[rider.level]) bad.push(steepest);
   if (flatM >= LIMITS.flatM) {
-    if (rider.discipline === 'snowboard') bad.push(`${flatM} m nearly flat`);
-    else notes.push(`${flatM} m nearly flat, needs poling`);
+    if (rider.discipline === 'snowboard') bad.push({ code: 'flat', m: flatM });
+    else notes.push({ code: 'poling', m: flatM });
   }
   if (rider.level === 'beginner') {
-    if (status.grooming === 'none') bad.push('not groomed');
-    else if (status.grooming === 'groomed') good.push('groomed');
-    if (!bad.length) good.push(`never steeper than ${maxPct}%`);
+    if (status.grooming === 'none') bad.push({ code: 'ungroomed' });
+    else if (status.grooming === 'groomed') good.push({ code: 'groomed' });
+    if (!bad.length) good.push({ code: 'gentle', pct: maxPct });
   }
-  if (rider.level === 'advanced' && maxPct >= LIMITS.steepPct) good.push(`steepest part ${maxPct}%`);
-  if (rider.level === 'intermediate' && !bad.length) good.push(`steepest part ${maxPct}%`);
+  if (rider.level === 'advanced' && maxPct >= LIMITS.steepPct) good.push(steepest);
+  if (rider.level === 'intermediate' && !bad.length) good.push(steepest);
   if (bad.length) return { verdict: 'avoid', reasons: [...bad, ...notes] };
-  return good.length ? { verdict: 'good', reasons: [...good, ...notes] } : { verdict: 'ok', reasons: [`steepest part ${maxPct}%`, ...notes] };
+  return good.length ? { verdict: 'good', reasons: [...good, ...notes] } : { verdict: 'ok', reasons: [steepest, ...notes] };
 }

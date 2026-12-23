@@ -3,16 +3,25 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { append, cachedGetter, collect, fit, latest, loadTerrain, matchPistes, RESORTS } from './index.ts';
-import type { Discipline, Level, Resort, Rider, Snapshot, Sourced } from './index.ts';
+import { addDays, crowd, loadCalendar, parisDay } from './crowd.ts';
+import type { CrowdLevel } from './crowd.ts';
+import { LEVELS as CROWD_LEVELS, logCrowd } from './crowdlog.ts';
+import { append, cachedGetter, collect, crowdDays, crowdLevelText, crowdText, latest, loadTerrain, pisteRows, RESORTS } from './index.ts';
+import type { Discipline, Lang, Level, Resort, Rider, Snapshot, Sourced } from './index.ts';
+import { isRunning } from './report.ts';
 
 const HELP = `piste-scout status [resort ...]        snow, lifts, avalanche bulletin
 piste-scout pistes <resort>            pistes open today, with advice for you
+piste-scout crowd <resort>             how busy the next 7 days may be
+piste-scout crowd <resort> --log quiet|medium|busy|peak [--date YYYY-MM-DD]
+                                       note how it really was, to correct the estimate later
+piste-scout serve [--port 8765]        piste map in your browser
 
   --discipline snowboard|ski   --level beginner|intermediate|advanced
+  --lang en|zh
   --all    also list closed pistes      --json   machine-readable output
 
-Defaults come from ~/.piste-scout/config.json: {"resorts": [...], "discipline": "...", "level": "..."}
+Defaults come from ~/.piste-scout/config.json: {"resorts": [...], "discipline": "...", "level": "...", "lang": "..."}
 Resorts: ${RESORTS.map((r) => r.id).join(', ')}`;
 
 const DISCIPLINES: Discipline[] = ['snowboard', 'ski'], LEVELS: Level[] = ['beginner', 'intermediate', 'advanced'];
@@ -72,23 +81,15 @@ function printStatus(r: Resort, s: Snapshot): void {
   } else console.log(`  Weather    unavailable (${origin(s.weather)})`);
 }
 
-async function pistes(r: Resort, s: Snapshot, rider: Rider, all: boolean) {
-  if (!s.detail.ok) return [];
-  const { pistes: terrain } = await loadTerrain(r.id);
-  const order = { good: 0, ok: 1, avoid: 2, unknown: 3 };
-  return matchPistes(s.detail.data.pistes, terrain, r)
-    .filter((m) => all || m.status.state === 'open' || m.status.state === 'scheduled')
-    .map((m) => ({ ...m.status, ...fit(rider, m.status, m.terrain), runs: m.terrain.map((t) => t.id) }))
-    .sort((a, b) => order[a.verdict] - order[b.verdict] || a.name.localeCompare(b.name));
-}
-
 async function main(): Promise<void> {
   const { values: v, positionals } = parseArgs({
     allowPositionals: true,
-    options: { discipline: { type: 'string' }, level: { type: 'string' }, all: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
+    options: { discipline: { type: 'string' }, level: { type: 'string' }, all: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+      lang: { type: 'string' }, log: { type: 'string' }, date: { type: 'string' }, port: { type: 'string' } },
   });
   const [command, ...args] = positionals, c = await config();
   if (v.help || !command) { console.log(HELP); return; }
+  const lang = choice<Lang>('lang', v.lang ?? c.lang ?? 'en', ['en', 'zh']);
   if (command === 'status') {
     const ids = args.length ? args : Array.isArray(c.resorts) ? c.resorts.map(String) : RESORTS.map((r) => r.id);
     const rs = ids.map(resort), ss = await Promise.all(rs.map(snapshot));
@@ -99,12 +100,39 @@ async function main(): Promise<void> {
     if (args.length !== 1) throw new UsageError('Name one resort, for example: piste-scout pistes isola-2000');
     const r = resort(args[0]!);
     const rider: Rider = { discipline: choice('discipline', v.discipline ?? c.discipline, DISCIPLINES), level: choice('level', v.level ?? c.level, LEVELS) };
-    const s = await snapshot(r), rows = await pistes(r, s, rider, v.all ?? false);
+    const s = await snapshot(r), rows = pisteRows(r, s, await loadTerrain(r.id), rider, lang).filter((p) => v.all || isRunning(p.state));
     if (v.json) { console.log(JSON.stringify({ resort: r.id, rider, detail: { ...s.detail, data: undefined }, pistes: rows }, null, 2)); return; }
     if (!s.detail.ok) { console.log(`${r.name}: no list of pistes today, see ${r.website} (${origin(s.detail)})`); return; }
     console.log(`${r.name}, ${rider.level} ${rider.discipline} (${origin(s.detail)})`);
     if (!rows.length) console.log('  No pistes open.');
     for (const p of rows) console.log(`  ${p.verdict.padEnd(8)}${(p.difficulty ?? '?').padEnd(6)}${p.state.padEnd(10)}${p.name}: ${p.reasons.join('; ')}`);
+  } else if (command === 'crowd') {
+    if (args.length !== 1) throw new UsageError('Name one resort, for example: piste-scout crowd isola-2000');
+    const r = resort(args[0]!), calendar = await loadCalendar(), s = await snapshot(r);
+    if (v.log !== undefined) {
+      const actual = choice<CrowdLevel>('log', v.log, CROWD_LEVELS), today = parisDay(), date = v.date ?? today;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || addDays(date, 0) !== date || date > today) throw new UsageError('--date must be a past day or today, as YYYY-MM-DD');
+      const estimate = date === today ? crowdDays(r, s, calendar, 1)[0]! : crowd(r, date, { calendar });
+      await logCrowd(home, { at: new Date().toISOString(), resort: r.id, date, actual, estimate });
+      console.log(`Noted ${r.name}, ${date}: ${actual} (estimated ${estimate.level})`);
+      return;
+    }
+    const days = crowdDays(r, s, calendar);
+    if (v.json) { console.log(JSON.stringify(days, null, 2)); return; }
+    console.log(`${r.name}, ${lang === 'zh' ? '粗略估计，不是实测人数' : 'a rough guess, not a head count'}`);
+    for (const d of days) {
+      const day = new Date(`${d.date}T12:00:00Z`).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+      console.log(`  ${day.padEnd(14)}${crowdLevelText(d.level, lang).padEnd(8)}${d.reasons.map((x) => crowdText(x, lang)).join(lang === 'zh' ? '；' : '; ')}`);
+    }
+  } else if (command === 'serve') {
+    const port = Number(v.port ?? 8765);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new UsageError('--port must be a number from 1 to 65535');
+    // Only the map needs an installed package, so the other commands work without one.
+    const { serve } = await import('./serve.ts').catch((e: NodeJS.ErrnoException) => {
+      throw e.code === 'ERR_MODULE_NOT_FOUND' ? new UsageError('The map needs one package. Run npm install first.') : e;
+    });
+    await serve({ port, home, snapshot, defaults: { resort: Array.isArray(c.resorts) ? c.resorts[0] : undefined, discipline: c.discipline, level: c.level, lang: c.lang } });
+    console.log(`Piste map: http://127.0.0.1:${port}  (Ctrl+C to stop)`);
   } else throw new UsageError(`Unknown command "${command}"\n\n${HELP}`);
 }
 
