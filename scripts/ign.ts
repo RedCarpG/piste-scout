@@ -1,8 +1,12 @@
-/** Bare-ground heights from the official French terrain model, row by row from the north-west. Values below -100 are outside coverage. */
-export async function grid(crs: string, bbox: number[], width: number, height: number): Promise<Float32Array> {
+const GROUND = 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93';
+/** How far trees and buildings stand above the ground. */
+export const CANOPY = 'IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93';
+
+/** Heights from the official French models, bare ground unless another layer is asked for, row by row from the north-west. Values below -100 are outside coverage. */
+export async function grid(crs: string, bbox: number[], width: number, height: number, layer = GROUND): Promise<Float32Array> {
   const q = new URLSearchParams({
     SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', STYLES: 'normal', CRS: crs, FORMAT: 'image/x-bil;bits=32',
-    LAYERS: 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93', WIDTH: String(width), HEIGHT: String(height), BBOX: bbox.join(','),
+    LAYERS: layer, WIDTH: String(width), HEIGHT: String(height), BBOX: bbox.join(','),
   });
   for (let tries = 1; ; tries++) {
     try {
