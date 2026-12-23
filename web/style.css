@@ -1,6 +1,7 @@
 /* Jost by the Jost Project Authors, SIL Open Font License 1.1, see jost-LICENSE.txt */
 @font-face { font-family: Jost; src: url(jost.woff2) format('woff2'); font-weight: 100 900; }
-:root { --bg: #070b14; --ink: #eef2f8; --dim: #97a5ba; --line: #1d2738; --gold: #ffcf87; --warn: #ff8f7d; --edge: 40px; --stats: 128px; color-scheme: dark; }
+/* The art of the page in one place, see docs/DESIGN.md. glass: what panels over the picture are made of; hair: their thin edges; halo: what keeps words readable on the mountain without a box. */
+:root { --bg: #070b14; --ink: #eef2f8; --dim: #97a5ba; --line: #1d2738; --gold: #ffcf87; --warn: #ff8f7d; --lift: #ccadff; --cam: #a9e2ff; --glass: #0d1626b8; --plate: #0b1322e0; --hair: #9fb7e024; --halo: 0 0 2px #060a12, 0 0 5px #060a12, 0 0 12px #060a12e0, 0 1px 1px #060a12; --edge: 40px; --stats: 128px; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
 body { margin: 0; color: var(--ink); font: 400 15px/1.6 Jost, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%; }
@@ -30,23 +31,23 @@ a { color: var(--dim); }
 #when .demo a.on { color: inherit; text-decoration: none; font-weight: 500; }
 #message { color: var(--gold); }
 #bar { position: absolute; z-index: 3; right: var(--edge); top: 32px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 14px; max-width: calc(100% - 2 * var(--edge) - 270px); align-items: center; }
-/* Switches look like switches: a box around the choices, the one that is on filled in. */
-.tabs { display: flex; width: max-content; max-width: 100%; padding: 3px; border-radius: 10px; background: #1b2639e6; box-shadow: inset 0 0 0 1px #4a5b78; }
-.tabs button { min-height: 34px; padding: 0 14px; border-radius: 7px; color: #c3cede; white-space: nowrap; }
+/* Switches look like switches: night glass around the choices, the one that is on lit. */
+.tabs { display: flex; width: max-content; max-width: 100%; padding: 3px; border-radius: 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px #03060c66; }
+.tabs button { min-height: 34px; padding: 0 14px; border-radius: 7px; color: #a9b8cf; white-space: nowrap; }
 .tabs button:hover { color: #fff; background: #ffffff14; }
-.tabs button[aria-pressed=true] { color: #10141d; background: var(--ink); font-weight: 500; }
+.tabs button[aria-pressed=true] { color: #f3f6fb; background: #a9c3f02e; box-shadow: inset 0 0 0 1px #b9d0f552; font-weight: 500; }
 #lang { min-height: 40px; padding: 0 6px; color: var(--dim); text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
 /* What describes the rider sits in one box, the ways to draw the map next to its key. */
 #rider { align-items: center; flex-wrap: wrap; }
 #rider > div { display: flex; }
-#rider > div + div { margin-left: 4px; padding-left: 4px; border-left: 1px solid #4a5b78; }
+#rider > div + div { margin-left: 4px; padding-left: 4px; border-left: 1px solid var(--hair); }
 #me { padding: 0 10px 0 12px; color: var(--dim); font-size: 14px; }
 #mode { position: absolute; z-index: 3; right: var(--edge); top: 92px; width: 270px; }
 #mode button { flex: 1; text-align: center; }
 #colours { display: flex; align-items: center; gap: 12px; color: var(--dim); font-size: 14px; }
 #colour button { min-height: 28px; padding: 0 11px; font-size: 14px; }
 #camera { right: var(--edge); bottom: 14px; display: flex; align-items: center; gap: 14px; }
-#camera > div { display: flex; padding: 3px; border-radius: 10px; background: #1b2639e6; box-shadow: inset 0 0 0 1px #4a5b78; }
+#camera > div { display: flex; padding: 3px; border-radius: 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px #03060c66; }
 #camera button { min-width: 38px; min-height: 34px; padding: 0 12px; border-radius: 7px; text-align: center; color: #c3cede; }
 #camera button:hover { color: #fff; background: #ffffff14; }
 #camera button:not(#all) { padding: 0; background: center / 18px no-repeat var(--sign); }
@@ -65,8 +66,8 @@ a { color: var(--dim); }
 #legend, #gates { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; color: var(--dim); font-size: 14px; }
 #legend li { display: flex; align-items: center; gap: 8px; line-height: 1.75; }
 #gates button { display: flex; align-items: center; gap: 9px; min-height: 32px; color: var(--ink); }
-.pin { position: relative; isolation: isolate; display: inline-block; width: 20px; height: 20px; color: #10141d; font: 600 13px/20px Jost, system-ui, sans-serif; text-align: center; text-shadow: none; }
-.pin::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50% 50% 50% 0; rotate: -45deg; background: #eef2f8; }
+.pin { position: relative; isolation: isolate; display: inline-block; width: 20px; height: 20px; color: var(--ink); font: 600 13px/20px Jost, system-ui, sans-serif; text-align: center; text-shadow: none; }
+.pin::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50% 50% 50% 0; rotate: -45deg; background: #0b1322; box-shadow: inset 0 0 0 1.5px var(--ink); }
 #legend i { width: 20px; height: 3px; border-radius: 2px; background: #9ebdee; }
 #legend .ride, .ride { display: inline-block; width: 18px; height: 18px; border-radius: 0; background: #d3b8ff; mask: var(--sign) center / contain no-repeat; }
 .ride.cabin { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M1 4.4 17 1.6M9 3v4' stroke='%23000' stroke-width='1.7'/%3E%3Cpath fill-rule='evenodd' d='M5 6.5h8a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8.500a2 2 0 0 1 2-2zM5 8.500V12h3.200V8.500zm4.800 0V12H13V8.500z'/%3E%3C/svg%3E"); }
@@ -115,8 +116,8 @@ a { color: var(--dim); }
 #list .steps button { grid-template-columns: 22px 1fr auto; gap: 10px; }
 #list small { display: block; color: var(--dim); font-size: 14px; line-height: 1.4; }
 #list small.bad { color: var(--warn); }
-.number { display: inline-block; min-width: 20px; height: 20px; border-radius: 10px; background: var(--gold); color: #10141d; font: 500 13px/20px Jost, system-ui, sans-serif; text-align: center; text-shadow: none; }
-.number.lift, #tags .lift .number { background: #ccadff; }
+.number { display: inline-block; min-width: 20px; height: 20px; border-radius: 10px; background: var(--plate); color: var(--gold); box-shadow: inset 0 0 0 1.5px currentColor; font: 600 13px/20px Jost, system-ui, sans-serif; text-align: center; text-shadow: none; }
+.number.lift, #tags .lift .number { color: var(--lift); }
 .stops li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; border-bottom: 1px solid #ffffff24; }
 .stops span { color: var(--dim); font-size: 14px; }
 .stops select { width: 100%; min-width: 0; min-height: 40px; text-overflow: ellipsis; }
@@ -124,20 +125,20 @@ a { color: var(--dim); }
 .stops button { min-width: 32px; min-height: 36px; text-align: center; color: var(--dim); font-size: 18px; }
 .go { display: flex; gap: 20px; margin: 6px 0; }
 .go button { min-height: 36px; font-size: 14px; pointer-events: auto; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #ffffff60; }
-.profile .cable { stroke: #ccadff; stroke-width: 2.5; }
+.profile .cable { stroke: var(--lift); stroke-width: 2.5; }
 
 #tags { position: absolute; z-index: 1; inset: 0; pointer-events: none; overflow: hidden; }
-#tags span { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 12px; white-space: nowrap; font-size: 13px; font-weight: 500; color: #dfe7f3; background: #0a111fd9; box-shadow: 0 0 0 1px #ffffff1f; }
-#tags .grade { width: 8px; height: 8px; margin-right: 6px; }
-#tags .good { color: #ffdca6; }
-#tags .shut { color: #a9b7cc; background: #0a111fb0; }
-#tags .bare { padding: 0 3px; background: none; box-shadow: none; }
-#tags .avoid { color: #ffb6aa; }
-#tags .lift { color: #dccaff; }
+/* Names are written on the mountain as on a printed map: no box, a dark halo. Only what is chosen gets a plate. */
+#tags span { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 12px; white-space: nowrap; font-size: 13px; font-weight: 500; letter-spacing: .015em; color: #e3ebf7; text-shadow: var(--halo); }
+#tags .grade { width: 7px; height: 7px; margin-right: 6px; box-shadow: 0 0 0 1.5px #060a12c0; }
+#tags span.good { color: #ffdca6; }
+#tags span.shut { color: #93a3ba; }
+#tags .bare { padding: 0 3px; }
+#tags span.avoid { color: #ffb6aa; }
+#tags span.lift { color: #dccaff; }
 #tags .number { margin-right: 6px; }
 #tags .bare .number:last-child { margin-right: 0; }
-#tags .pin, #tags .number { flex: none; color: #10141d; }
-#tags .pin::before { box-shadow: 0 0 0 1.5px #070b14; }
+#tags .pin, #tags .number { flex: none; }
 #tags .gate { gap: 7px; color: #fff; }
 #tags .gate.bare { padding: 0; }
 #tags .ride { flex: none; margin: 0; filter: drop-shadow(0 0 3px #070b14) drop-shadow(0 0 2px #070b14); }
@@ -146,14 +147,11 @@ a { color: var(--dim); }
 .rides button { display: flex; align-items: center; gap: 9px; min-height: 34px; pointer-events: auto; }
 .rides small { color: var(--dim); font-size: 14px; }
 #tags .open .ride { margin-right: 6px; }
-#tags .over { color: #fff; box-shadow: 0 0 0 1px #ffffff8c; }
-#tags .on { height: 30px; border-radius: 15px; font-size: 16px; color: #10141d; background: #f5f7fc; box-shadow: 0 2px 14px #00000080; }
-#tags .on .grade { border-color: #10141d40; }
-#tags .on .ride { background: #7d55c7; filter: none; }
+#tags span.over { color: #fff; text-decoration: underline 1px; text-underline-offset: 4px; }
+#tags span.on { height: 30px; border-radius: 15px; font-size: 16px; color: #fff; background: var(--plate); box-shadow: inset 0 0 0 1px #ffffff66, 0 4px 18px #03060c99; text-shadow: none; }
 #tags .camera:not(.on) { color: #cfeeff; }
-#tags .ride.camera, #run .ride.camera { background: #a9e2ff; }
-#tags .on .ride.camera { background: #17648c; }
-#cams[aria-pressed=true] { background-color: #ffffff1f !important; box-shadow: inset 0 -2px #a9e2ff; }
+#tags .ride.camera, #run .ride.camera { background: var(--cam); }
+#cams[aria-pressed=true] { background-color: #ffffff1f !important; box-shadow: inset 0 -2px var(--cam); }
 
 #stats { min-height: var(--stats); display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; align-items: center; gap: 16px 24px; padding: 12px var(--edge); border-block: 1px solid var(--line); }
 #stats > div { display: grid; grid-template-columns: 26px 1fr; column-gap: 11px; align-items: start; }
@@ -173,7 +171,7 @@ a { color: var(--dim); }
 .grade-of.poor { --tone: #ffa65c; }
 .grade-of.bad { --tone: #ff7d75; }
 .bars { display: flex; gap: 3px; }
-.bars i { width: 12px; height: 5px; border-radius: 2px; background: #33425c; }
+.bars i { width: 12px; height: 5px; border-radius: 2px; background: #9fb7e026; }
 .bars .lit { background: var(--tone); }
 #stats b { font: 300 34px/1.15 Jost, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
 #stats small { font-size: 15px; color: var(--dim); margin-left: 6px; }
@@ -252,9 +250,9 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #when .demo a { padding: 8px 18px 8px 0; }
   #camera { top: calc(var(--picture) - 50px); right: 10px; bottom: auto; }
   #hint { display: none; }
-  #tags span { height: 20px; padding: 0 6px; font-size: 11.5px; background: #0a111f99; box-shadow: none; }
-  #tags .on { height: 24px; padding: 0 8px; font-size: 13px; background: #f5f7fce0; }
-  #tags .bare, #tags .gate.bare { padding: 0; background: none; }
+  #tags span { height: 20px; padding: 0 6px; font-size: 11.5px; }
+  #tags span.on { height: 24px; padding: 0 8px; font-size: 13px; }
+  #tags .bare, #tags .gate.bare { padding: 0; }
   #list li button { min-height: 48px; }
   #gates button, .rides button, .go button { min-height: 44px; }
   #more { display: none; }
@@ -272,7 +270,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #rider button { padding: 0 12px; }
   :lang(en) #rider { flex-direction: column; align-items: stretch; width: 100%; }
   :lang(en) #rider button { flex: 1; text-align: center; }
-  :lang(en) #rider > div + div { margin: 3px 0 0; padding: 3px 0 0; border: 0; border-top: 1px solid #4a5b78; }
+  :lang(en) #rider > div + div { margin: 3px 0 0; padding: 3px 0 0; border: 0; border-top: 1px solid var(--hair); }
   #part { flex-wrap: wrap; max-width: 100%; }
   #key { order: 3; margin-top: 26px; }
   #list .number { margin-right: 10px; }
@@ -288,47 +286,3 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   td, th { padding-right: 10px; }
   td:nth-child(3), th:nth-child(3) { display: none; }
 }
-/* TRIAL ONLY: two directions, chosen by ?look=a or ?look=b */
-/* Shared: panels of night glass instead of boxed switches with a white fill */
-[data-look] .tabs, [data-look] #camera > div { background: #0d1626b8; box-shadow: inset 0 0 0 1px #9fb7e024, 0 6px 24px #03060c66; }
-[data-look] .tabs button { color: #a9b8cf; }
-[data-look] .tabs button[aria-pressed=true] { color: #f3f6fb; background: #a9c3f02e; box-shadow: inset 0 0 0 1px #b9d0f552; font-weight: 500; }
-[data-look] #rider > div + div { border-color: #9fb7e024; }
-[data-look] #list li button { border-color: #9fb7e01f; }
-[data-look] .bars i:not(.lit) { background: #9fb7e026; }
-
-/* A: lettering. Names are written on the mountain like on a printed map: no boxes. */
-[data-look=a] #tags span { background: none; box-shadow: none; padding: 0 8px; color: #e3ebf7; letter-spacing: .015em; text-shadow: 0 0 2px #060a12, 0 0 5px #060a12, 0 0 12px #060a12e0, 0 1px 1px #060a12; }
-[data-look=a] #tags .grade { width: 7px; height: 7px; box-shadow: 0 0 0 1.5px #060a12c0; }
-[data-look=a] #tags .good { color: #ffdca6; }
-[data-look=a] #tags .shut { color: #93a3ba; background: none; }
-[data-look=a] #tags .over { color: #fff; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-[data-look=a] #tags .on { height: 30px; color: #fff; background: #0b1322d9; box-shadow: inset 0 0 0 1px #ffffff66, 0 4px 18px #03060c99; text-shadow: none; }
-[data-look=a] #tags .on .grade { border-color: transparent; }
-[data-look=a] #tags .on .ride { background: #d3b8ff; }
-[data-look=a] #tags .on .ride.camera { background: #a9e2ff; }
-[data-look=a] .number { background: #0b1322e0; color: var(--gold); box-shadow: inset 0 0 0 1.5px var(--gold); font-weight: 600; }
-[data-look=a] #tags .number { color: var(--gold); }
-[data-look=a] .number.lift, [data-look=a] #tags .lift .number { background: #0b1322e0; color: #d3b8ff; box-shadow: inset 0 0 0 1.5px #ccadff; }
-[data-look=a] .pin { color: #eef2f8; }
-[data-look=a] #tags .pin { color: #eef2f8; }
-[data-look=a] .pin::before { background: #0b1322; box-shadow: inset 0 0 0 1.5px #eef2f8 !important; }
-@media (max-width: 760px) { [data-look=a] #tags .on { height: 24px; } }
-
-/* B: lights. What can be chosen glows like a lamp on the mountain at night; names sit in thin night glass. */
-[data-look=b] #tags span { color: #d5e0f2; background: linear-gradient(#16223acc, #0c1424cc); box-shadow: inset 0 0 0 1px #a9c3f026, 0 2px 10px #03060c80; }
-[data-look=b] #tags .grade { width: 7px; height: 7px; box-shadow: 0 0 7px 1px color-mix(in srgb, currentColor 0%, var(--lamp, #9ebdee) 70%); }
-[data-look=b] #tags .grade.green { --lamp: #54d478; } [data-look=b] #tags .grade.blue { --lamp: #5499ff; } [data-look=b] #tags .grade.red { --lamp: #ff5454; } [data-look=b] #tags .grade.black { --lamp: #e6f0ff; }
-[data-look=b] #tags span.good { color: #ffe2b3; box-shadow: inset 0 0 0 1px #ffcf8738, 0 2px 12px #03060c80; }
-[data-look=b] #tags span.shut { color: #8e9db3; background: #0c142499; }
-[data-look=b] #tags .bare, [data-look=b] #tags .gate.bare { background: none; box-shadow: none; }
-[data-look=b] #tags .on { color: #fff; background: linear-gradient(#22324fe6, #121d33e6); box-shadow: inset 0 0 0 1px #ffffff73, 0 0 22px #a9c3f04d, 0 4px 18px #03060c99; }
-[data-look=b] #tags .on .grade { border-color: transparent; }
-[data-look=b] #tags .on .ride { background: #d3b8ff; }
-[data-look=b] #tags .on .ride.camera { background: #a9e2ff; }
-[data-look=b] .number { box-shadow: 0 0 0 1.5px #0a111fd9, 0 1px 6px #03060c99; }
-[data-look=b] .number.lift, [data-look=b] #tags .lift .number { box-shadow: 0 0 0 1.5px #0a111fd9, 0 1px 6px #03060c99; }
-[data-look=b] .pin::before { background: #e6edf8; box-shadow: 0 0 0 1.5px #0a111fd9, 0 1px 6px #03060c99 !important; }
-[data-look=b] #tags .ride { filter: drop-shadow(0 0 4px #ccadffb0) drop-shadow(0 0 2px #070b14); }
-[data-look=b] #tags .ride.camera { filter: drop-shadow(0 0 4px #a9e2ffb0) drop-shadow(0 0 2px #070b14); }
-@media (max-width: 760px) { [data-look=b] #tags span:not(.bare) { background: #0f1a2ecc; } }
