@@ -15,6 +15,8 @@ export interface Resort {
   website: string;
   /** Pages to look at when no source has a daily report. */
   bulletins?: { name: string; url: string }[];
+  /** Live pictures the resort shows on its own website, checked by hand. Linked, never copied or framed. */
+  cameras: Camera[];
   liftradar: string;
   openpiste: string;
   /** Ski area names in OpenSkiData. */
@@ -33,6 +35,9 @@ export interface Resort {
   aliases?: Record<string, string[]>;
   liftAliases?: Record<string, string[]>;
 }
+
+/** `lift`: people at a lift station can be seen. `slopes`: snow and pistes. `village`: streets and car parks. */
+export interface Camera { name: string; shows: 'lift' | 'slopes' | 'village'; url: string }
 
 export interface Lift { name: string; type: string | null; state: OpenState }
 export interface PisteStatus {

@@ -48,6 +48,7 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 
 - **Not live.** The sources read the resorts a few times a day. A lift that just stopped still shows as open. Every line says when its data was reported or read.
 - **Crowds are a rough guess.** No public source gives queue lengths. The estimate adds points for school holidays, weekday, weather and running lifts (`src/crowd.ts`). The points are provisional. Foreign holidays are not included. After a day out, `crowd <resort> --log busy` notes how it really was, so the points can be corrected.
+- **Cameras are links.** They open the resort's own live pictures. No resort here clearly allows showing them on other pages, so none are copied or embedded, and the crowd estimate does not use them.
 - **Not a safety tool.** The avalanche level is repeated from the official bulletin. Always follow the resort's signs and staff.
 - **Provisional limits.** "Nearly flat" means below 5% for 100 m or more. Beginners get at most 25% on the steepest 50 m. These limits are estimates and have not been checked on the snow. They live in `src/fit.ts` and `src/geo.ts`.
 - **Summer terrain.** Slopes are measured on bare ground, without snow.
