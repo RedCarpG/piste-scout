@@ -4,12 +4,11 @@
 import { AIR, createWeather, strength } from './weather.js';
 
 const N = 1000, EARTH = 6378137, RAD = Math.PI / 180;
-const LOOK = new URLSearchParams(location.search).get('look') ?? '', LK = { day: 1, topo: 2, lights: 3 }[LOOK] ?? 0, LIGHT = LK === 1 || LK === 2;
-const GOLD = LK === 1 ? [1, 0.56, 0] : LK === 2 ? [0.93, 0.47, 0] : [1, 0.8, 0.5], WARN = LIGHT ? [0.84, 0.12, 0.14] : [1, 0.52, 0.44], PALE = LK === 1 ? [0.30, 0.50, 0.84] : LK === 2 ? [0.40, 0.50, 0.64] : [0.62, 0.74, 0.93], LIFT = LIGHT ? [0.13, 0.12, 0.16] : [0.8, 0.68, 1];
+const GOLD = [1, 0.8, 0.5], WARN = [1, 0.52, 0.44], PALE = [0.62, 0.74, 0.93], LIFT = [0.8, 0.68, 1];
 /** The colours on the signs. A black line would vanish at night, so black pistes are drawn dark with a pale edge. */
 const GRADES = { green: [0.33, 0.83, 0.47], blue: [0.33, 0.6, 1], red: [1, 0.33, 0.33], black: [0.03, 0.04, 0.07] };
 /** The white edge around what is chosen, and the dark one under every line. */
-const EDGE = [0.96, 0.97, 1], NIGHT = LK === 1 ? [0.16, 0.26, 0.48] : LK === 2 ? [0.36, 0.28, 0.20] : [0.02, 0.032, 0.06];
+const EDGE = [0.96, 0.97, 1], NIGHT = [0.02, 0.032, 0.06];
 /** Half the width of a piste on the ground, in metres. */
 const HALF = 5;
 /** How far the end of a piste may move to meet another, in metres. */
@@ -130,26 +129,6 @@ void main(){
   if(c.b>.7) c*=(.7+.24*(1.-exp((.7-c.b)/.24)))/c.b;
   // A little mist where it is low and far away.
   c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
-  if(look==1){
-    // A painted ski map by day: warm sun, blue shadow, grey rock, dark green wood.
-    float sun=smoothstep(.04,.72,lit);
-    vec3 snow=mix(vec3(.47,.60,.86),vec3(1.,.985,.95),sun)*(1.+.14*bend);
-    vec3 rock=mix(vec3(.27,.29,.36),vec3(.63,.59,.55),sun)*(.8+.4*noise(w.xz*.05));
-    c=mix(snow,rock,max(steep*.8,bare*.9));
-    c=mix(c,mix(vec3(.07,.16,.19),vec3(.26,.40,.28),sun),wood*.92);
-    c=mix(c,vec3(.30,.42,.66),max(iso(l.x,20.,0.)*.05,iso(l.x,100.,.2)*.13));
-    c=mix(c,vec3(.74,.83,.95),.55*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
-  } else if(look==2){
-    // A printed map: paper, soft grey relief, brown contours, pale green wood.
-    float sh=smoothstep(-.25,.9,dot(n,moon))*(1.-.25*dark);
-    c=vec3(.955,.94,.895)*mix(.70,1.05,sh);
-    c=mix(c,vec3(.74,.73,.75)*mix(.62,1.02,sh),steep*.55);
-    c=mix(c,vec3(.78,.87,.70)*mix(.80,1.03,sh),wood*.85);
-    c=mix(c,vec3(.58,.37,.20),max(iso(l.x,20.,0.)*.34,iso(l.x,100.,.2)*.72));
-  } else if(look==3){
-    // A darker night, so that what is lit carries the picture.
-    float g=dot(c,vec3(.3,.55,.15)); c=mix(vec3(g),c,.8)*.58;
-  }
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);
   o=vec4(mix(air(c,w,d),sky(v.y),far),1.);
 }`];
@@ -170,8 +149,7 @@ void main(){
   float up=(w.y-p.y)/max(h,1.),lit=max(0.,dot(n,moon))*(1.-.7*at.w);
   c=mix(vec3(.022,.040,.066),vec3(.250,.335,.440),lit)*mix(.55,1.25,up)*mix(.85,1.15,tree.y);
   c+=mix(vec3(.10,.125,.165)*smoothstep(.55,1.,up),vec3(.17,.20,.25)*smoothstep(.1,.9,up),fresh)*(1.-.6*at.w);
-  if(look==1) c=mix(vec3(.05,.13,.16),vec3(.25,.40,.27),lit)*mix(.6,1.25,up)*mix(.85,1.15,tree.y)+vec3(.5,.5,.5)*smoothstep(.75,1.,up)*fresh; if(look==3) c*=.6;
-  vec3 a=w-eye; if(look!=1) c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
+  vec3 a=w-eye; c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   c=air(c*(1.-.3*wet(w.y)),w,d); c=mix(c,sky(a.y/d),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8));
   gl_Position=m*vec4(w,1);
 }`, `
@@ -181,18 +159,18 @@ uniform vec3 right,up,ahead; uniform vec4 lens; out vec3 d;
 void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.; gl_Position=vec4(p,.99999,1); d=ahead+right*(p.x+lens.z)/lens.x+up*(p.y+lens.w)/lens.y; }`, `
 in vec3 d; out vec4 o; ${AIR}
 float r(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
-void main(){ vec3 v=normalize(d),g=v*170.,c=floor(g); float s=0.; if(r(c)>.9965) s=smoothstep(.16,.0,length(fract(g)-.5))*r(c+7.); o=vec4(sky(v.y)+(look==1||look==2?vec3(0):vec3(.75,.82,1.))*s*smoothstep(.03,.25,v.y)*(1.-storm.x),1); }`];
+void main(){ vec3 v=normalize(d),g=v*170.,c=floor(g); float s=0.; if(r(c)>.9965) s=smoothstep(.16,.0,length(fract(g)-.5))*r(c+7.); o=vec4(sky(v.y)+vec3(.75,.82,1.)*s*smoothstep(.03,.25,v.y)*(1.-storm.x),1); }`];
 // Never thinner than `thin` pixels, and as wide as a real piste (`metres`) once that is more. `extra` pixels go around it, for an edge.
 const LINE = [`
 layout(location=0) in vec3 p; layout(location=1) in vec3 a; layout(location=2) in vec3 b; layout(location=3) in vec3 e;
-uniform mat4 m; uniform vec2 px; uniform float thin,metres,extra; out float x,t,end,deep; flat out float wide;
+uniform mat4 m; uniform vec2 px; uniform float thin,metres,extra; out float x,t,end; flat out float wide;
 void main(){
   vec4 c=m*vec4(p,1),A=m*vec4(a,1),B=m*vec4(b,1); vec2 q=(B.xy/B.w-A.xy/A.w)*px; q=length(q)>1e-4?normalize(q):vec2(1,0);
-  wide=max(thin,metres/max(c.w,1.))+extra; deep=c.w;
+  wide=max(thin,metres/max(c.w,1.))+extra;
   // Half a line's width further at both ends, for the round end.
   c.xy+=(vec2(-q.y,q.x)*e.x+q*e.z)*wide/px*c.w; c.z-=.0012*c.w; gl_Position=c; x=e.x; t=e.y; end=abs(e.z);
 }`, `
-in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows,reach; uniform vec3 mist; out vec4 o;
+in float x,t,end; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows; out vec4 o;
 void main(){
   float m=max(fwidth(t),1e-3),off=length(vec2(x,max(end,max(cut.x-t,t-cut.y)/(wide*m))));
   if(off>1.) discard;
@@ -200,8 +178,6 @@ void main(){
   // Dots and arrows keep about the same size on the screen: their spacing doubles as the view moves away.
   if(dots>0.){ float s=exp2(ceil(log2(m*dots))); a*=1.-smoothstep(-.6,.6,abs(fract(t/s)-.5)*s/m-s/m*.24); }
   if(arrows>0.){ float s=exp2(ceil(log2(m*arrows))),k=abs(fract((t+abs(x)*wide*m*.7)/s)-.5)*s/m; c=mix(c,c*.18,.75*(1.-smoothstep(.7,1.7,k))*smoothstep(4.5,7.,wide)*(1.-smoothstep(.55,.75,abs(x)))); }
-  // Lines far behind what is looked at fade into the night air, like the mountain under them.
-  float k=smoothstep(reach*1.05,reach*2.3,deep); c=mix(c,mix(mist,c,.45),k); a*=1.-.3*k;
   o=vec4(c,a);
 }`];
 // Round spots along a line, combined by taking the brightest: bends do not add up to bright knots.
@@ -239,7 +215,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [];
+  let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
   const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), trees: program(TREES), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; };
   start();
 
@@ -330,7 +306,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     let all = (tall_ / 6) ** 2;
     for (let i = 0; i < 12; i++) { let n = 0; for (const { p, near } of seen) n += p.count * share(all, near); if (n <= limit) break; all *= Math.max(0.5, limit / n); }
     const { u } = P.trees;
-    gl.useProgram(P.trees.p); gl.uniform1i(u.look, LK); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm);
+    gl.useProgram(P.trees.p); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm);
     for (const { p, near } of seen.sort((a, b) => a.near - b.near)) {
       const tiers = tall_ / near > 24 ? 3 : 1;
       gl.uniform3f(u.corner, ...p.corner); gl.uniform3f(u.span, ...p.span); gl.uniform1f(u.total, p.count); gl.uniform1f(u.tiers, tiers);
@@ -489,13 +465,13 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     if (sky) { falling ??= createWeather(gl, program); falling.open(w, h); }
     gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     // Trees first: what they cover, the costlier ground does not have to draw.
-    if (patches.length && LK !== 2) wood(storm);
-    gl.useProgram(P.terrain.p); gl.uniform1i(P.terrain.u.look, LK); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); gl.uniform1i(P.terrain.u.ground, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ground_); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(P.terrain.u.low, low); gl.uniform4f(P.terrain.u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0);
+    if (patches.length) wood(storm);
+    gl.useProgram(P.terrain.p); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); gl.uniform1i(P.terrain.u.ground, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ground_); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(P.terrain.u.low, low); gl.uniform4f(P.terrain.u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0);
     gl.uniform3f(P.terrain.u.moon, ...moonlight()); gl.uniform4f(P.terrain.u.depth, ...(style.snow?.depth ?? [200, 200, 0, 1])); gl.uniform1f(P.terrain.u.fresh, +!!style.snow?.fresh); gl.uniform4f(P.terrain.u.storm, ...storm);
     gl.bindVertexArray(surface); gl.drawElements(gl.TRIANGLES, triangles, gl.UNSIGNED_INT, 0);
-    gl.useProgram(P.stars.p); gl.uniform1i(P.stars.u.look, LK); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.uniform4f(P.stars.u.storm, ...storm); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(P.stars.p); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.uniform4f(P.stars.u.storm, ...storm); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); gl.uniform3f(P.line.u.mist, ...(LK === 1 ? [0.62, 0.72, 0.88] : LK === 2 ? [0.80, 0.78, 0.74] : [0.16, 0.22, 0.34])); };
+    const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); };
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
     // What is not asked about steps back: everything but the route, or the other parts of the resort.
     const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : !inside(id) ? 0.3 : style.loud && !style.loud.has(id) ? style.hush : 1);
@@ -505,7 +481,6 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     for (const [id, r] of runs) if (!isOpen(id)) stroke(r, dark(id) || !style.grades ? PALE : colourOf(id), 0.62 * soft(id), 1.1, { dots: 7 });
     // As on a printed map: first a dark edge under everything that is open, then the colours, so crossings stay clean. The best on top.
     const open = [...runs].filter(([id]) => isOpen(id)).sort(([a], [b]) => (look_(a) === 'good') - (look_(b) === 'good')), size = (id) => (style.grades || look_(id) === 'good' ? 2.1 : 1.6);
-    if (LK === 3) { gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX); for (const [id, r] of open) { const best = look_(id) === 'good' || style.grades; glow(r, dark(id) ? PALE : colourOf(id), (best ? 0.5 : 0.2) * soft(id), (phone() ? 0.6 : 1) * (best ? 58 : 30)); } for (const [id, l] of lifts) if (style.lifts.get(id)) glow(l, LIFT, 0.22 * soft(id), phone() ? 14 : 22); gl.blendEquation(gl.FUNC_ADD); line(); }
     for (const [id, r] of open) dark(id) ? stroke(r, EDGE, soft(id), size(id), { metres: HALF, extra: 1.3 }) : stroke(r, NIGHT, 0.8 * soft(id), size(id), { metres: HALF, extra: 1.6 });
     for (const [id, r] of open) stroke(r, colourOf(id), soft(id), size(id), { metres: HALF, arrows: 70, behind: 0.22 * soft(id) });
     for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 2.1, { metres: HALF, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }
@@ -552,53 +527,84 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   const ASIDE = [[0, 0], [0, -22], [22, 0], [-22, 0], [0, 22], [20, -20], [-20, -20], [34, 0], [-34, 0], [0, -38]];
   /** On a phone, from this distance on there is room for every name. */
   const CLOSE = 2400;
-  /** Names on their lines and signs at their places. Closed pistes get theirs close up, or when pointed at. */
-  function names() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], out = [], near = camera.far < 3600, last = held, gap = small ? 10 : 6;
-    signs = []; held = new Map();
-    const isOn = (n) => n.chosen || n.ids?.some((id) => chosen.ids.includes(id)), isAt = (n) => pointed !== null && (n.id === pointed || n.ids?.includes(pointed)), rank = (n) => (isOn(n) ? 0 : isAt(n) ? 1 : 2);
-    const all = style.names.map((n, i) => [rank(n), i, n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    for (const [r, , item] of all) {
-      const { id, text, ids = [], kind, grade, at, part, number, letter, icon, minor } = item, on = r === 0, forced = r < 2;
-      if (minor && !forced && camera.far > (small ? CLOSE : 3000)) continue;
+  /**
+   * Names on their lines and signs at their places. A name keeps its place on the ground: when a panel, a ridge or another name covers it, it fades out there and comes back there.
+   * Only one that cannot be seen anyway gets another place, and only once the picture is at rest. What shows is harder to hide than what is hidden is to show, so nothing flickers at an edge.
+   * Closed pistes get their names close up, or when pointed at.
+   */
+  function names(rest = false) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], count = new Map(), seen = camera_();
+    rest ||= !held.size || seen === stood; stood = seen; signs = [];
+    close = [3600, CLOSE].map((far, i) => camera.far < far * (close[i] ? 1.05 : 1));
+    const isOn = (n) => n.chosen || n.ids?.some((id) => chosen.ids.includes(id)), isAt = (n) => pointed !== null && (n.id === pointed || n.ids?.includes(pointed));
+    const all = style.names.map((n, i) => {
+      const nth = count.get(n.id) ?? 0, key = `${n.id}|${nth}`; count.set(n.id, nth + 1);
+      return { n, i, key, was: held.get(key), on: isOn(n), at: isAt(n) };
+    });
+    const first = ({ n, on }) => (on ? 0 : n.letter || (small && n.number) ? 1 : 2);
+    all.sort((a, b) => first(a) - first(b) || !!b.was?.shown - !!a.was?.shown || a.i - b.i);
+    const keep = new Map([...tags.children].map((e) => [e.dataset.key, e])), now = new Map(), out = [];
+    for (const { n: item, key, was, on, at: over } of all) {
+      const { text, ids = [], kind, at, part, number, letter, icon, minor } = item, forced = on || over;
       // A phone shows the whole mountain in a few centimetres: names there wait until it is closer.
-      if (small && !forced && !letter && !number && !item.always && kind !== 'camera' && camera.far > 5600) continue;
+      const wanted = !(minor && !on && camera.far > (small ? CLOSE : 3000)) && !(small && !on && !letter && !number && !item.always && kind !== 'camera' && camera.far > 5600);
+      if (!wanted && !forced && !was) continue;
       const path = at ? [spot(at)] : part ? partOf(lineOf(part.id), part.from, part.to) : ids.map(lineOf).filter(Boolean).reduce((a, l) => (l.path.length > a.length ? l.path : a), []);
       if (!path.length) continue;
-      const sign = letter || icon || number, open = !sign || forced || (number ? !icon && (!small || camera.far < CLOSE) : (near || item.always) && !letter && kind !== 'camera');
-      const high = small ? (on ? 24 : 20) : on ? 30 : 24, mark = letter ? 20 : (number ? 20 : 0) + (icon ? 18 : 0) + (number && icon ? 5 : 0) || 8;
-      const long = mark + (open ? widthOf(text, on) + (letter ? 7 : 6) : 0) + (open || !letter ? (sign && !open ? 6 : 16) : 0);
-      // It keeps its spot on the line while that is free, so names do not jump about when the picture moves.
-      // A camera steps a little aside when its place is taken.
-      const spots = kind === 'camera' ? [...(last.has(id) ? [last.get(id)] : []), ...ASIDE.keys()] : path.length === 1 ? [0] : [...(last.has(id) ? [last.get(id)] : []), 0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
-      for (const f of spots) {
-        const p3 = kind === 'camera' ? path[0] : path[Math.round(f * (path.length - 1))], p = project(p3); if (kind === 'camera') { p[0] += ASIDE[f][0]; p[1] += ASIDE[f][1]; }
-        // The icon of a camera stays where it is when its name opens, so the pointer does not lose it.
-        const x = letter ? p[0] - 10 : kind === 'camera' ? Math.min(p[0] - (open ? 17 : 12), w - 7 - long) : p[0] - long / 2, y = letter ? p[1] - 18 : kind === 'camera' ? p[1] : sign && !open ? p[1] : p[1] - high / 2 - 7;
-        const [side, over] = small && number && !open ? [0, -1] : [gap, 3], box = [x - side, y - high / 2 - over, x + long + side, y + high / 2 + over], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
-        if (p[2] < 0 || x < 6 || x + long > w - 6 || y < 14 || y > h - 16 || (r !== 1 && blocked.some(hits)) || taken.some(hits) || (!forced && !letter && !inSight(p3))) continue;
-        taken.push(box); held.set(id, f); signs.push({ id, x, y, to: x + long, half: high / 2 });
-        out.push([item, x, y - high / 2, on, open, r === 1]);
-        break;
+      const sign = letter || icon || number, mark = letter ? 20 : (number ? 20 : 0) + (icon ? 18 : 0) + (number && icon ? 5 : 0) || 8, high = small ? (on ? 24 : 20) : on ? 30 : 24;
+      const full = !sign || on || (number ? !icon && (!small || close[1]) : (close[0] || item.always) && !letter && kind !== 'camera'), raised = !sign || (number && !small && !icon);
+      const wide = (open) => mark + (open ? widthOf(text, on) + (letter ? 7 : 6) : 0) + (open || !letter ? (sign && !open ? 6 : 16) : 0);
+      const place = (f) => {
+        const p3 = kind === 'camera' ? path[0] : path[Math.round(f * (path.length - 1))], p = project(p3);
+        if (kind === 'camera') { p[0] += ASIDE[f][0]; p[1] += ASIDE[f][1]; }
+        // The mark of a sign stays where it is when its name opens, so the pointer does not lose it.
+        const left = (open) => (letter ? p[0] - (open ? 18 : 10) : raised ? p[0] - wide(open) / 2 : p[0] - mark / 2 - (open ? 8 : 3));
+        return { f, p3, behind: p[2] < 0, left, x: left(full), y: letter ? p[1] - 18 : raised ? p[1] - high / 2 - 7 : p[1] };
+      };
+      /** What hides it at a place: 'panel', 'name', 'away', or nothing. */
+      const hidden = ({ p3, behind, x, y }, shown) => {
+        const long = wide(full), more = shown ? -4 : 0, edge = shown ? -long : 6;
+        const [side, up] = small && number && !full ? [0, -1] : [small ? 10 : 6, 3], box = [x - side - more, y - high / 2 - up - more, x + long + side + more, y + high / 2 + up + more], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
+        if (behind || x < edge || x + long > w - edge || y < (shown ? -high : 14) || y > h - (shown ? -high : 16) || (!on && !letter && !inSight(p3, shown ? 45 : 12))) return 'away';
+        if (blocked.some(([a, b, c, d]) => hits(shown ? [a + 6, b + 6, c - 6, d - 6] : [a, b, c, d]))) return 'panel';
+        return taken.some(hits) ? 'name' : (taken.push(box), '');
+      };
+      let spot_ = was && place(was.f), why = !spot_ ? 'new' : wanted ? hidden(spot_, was.shown) : 'unwanted';
+      if (forced || (wanted && rest && !was?.shown) ? why === 'new' || (why && why !== 'panel' && why !== 'unwanted' && !was?.shown) : false) {
+        const spots = kind === 'camera' ? [...ASIDE.keys()] : path.length === 1 ? [0] : [0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
+        for (const f of spots) { const s = place(f); if (!hidden(s, false)) { spot_ = s; why = wanted ? '' : 'unwanted'; break; } }
+        // Whatever is pointed at shows its name, if need be over others.
+        if (!spot_ && over) spot_ = spots.map(place).find((s) => !s.behind && s.x > 6 && s.x + wide(true) < w - 6 && s.y > 14 && s.y < h - 16) ?? null;
       }
+      if (!spot_) continue;
+      const shown = !why || (over && !spot_.behind), open = full || over;
+      now.set(key, { f: spot_.f, shown: !why });
+      const x = forced && !raised && !letter ? Math.min(spot_.left(open), w - 7 - wide(open)) : spot_.left(open);
+      if (shown) signs.push({ id: item.id, x, y: spot_.y, to: x + wide(open), half: high / 2 });
+      out.push([item, key, x, spot_.y - high / 2, on, open, over && !on, shown]);
     }
-    // The elements stay the same while the picture moves; only their places change.
-    const keep = new Map([...tags.children].map((e) => [e.dataset.key, e]));
-    tags.replaceChildren(...out.map(([{ id, text, kind, grade, number, letter, icon }, x, y, on, open, over]) => {
-      const key = [id, text, kind, grade, number, letter, icon, on, open, over].join('|');
-      let s = keep.get(key);
-      if (!s) {
-        s = document.createElement('span'); s.dataset.key = key;
+    held = now;
+    // One element for each name, which only changes its look, so that it can fade.
+    const elements = out.map(([{ text, kind, grade, number, letter, icon }, key, x, y, on, open, over, shown]) => {
+      const s = keep.get(key) ?? document.createElement('span'), look = [text, kind, grade, number, letter, icon, open].join('|');
+      if (s.dataset.look !== look) {
+        s.replaceChildren(); s.dataset.key = key; s.dataset.look = look;
         const mark = (c, words = '') => { const e = document.createElement('i'); e.className = c; e.textContent = words; s.append(e); };
         if (letter) mark('pin', letter); else if (number) mark(`number ${kind}`, number);
         if (icon) mark(`ride ${icon}`); else if (!letter && !number) mark(`grade ${grade ?? ''}`);
         if (open) s.append(text);
-        s.className = [kind, on && 'on', over && 'over', open && 'open', !open && 'bare'].filter(Boolean).join(' ');
       }
+      s.className = [kind, on && 'on', over && 'over', open ? 'open' : 'bare', !shown && 'off'].filter(Boolean).join(' ');
       s.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
       return s;
-    }));
+    });
+    // Moving an element in the page would restart its fade, so new ones are only added and old ones removed.
+    const stay = new Set(elements);
+    for (const e of [...tags.children]) if (!stay.has(e)) e.remove();
+    for (const e of elements) if (!e.parentNode) tags.append(e);
+    clearTimeout(resting_); if (!rest) resting_ = setTimeout(() => { if (eye && relief) names(true); }, 260);
   }
+  const camera_ = () => JSON.stringify(camera);
   const signAt = (x, y, more = 4) => {
     const off = (s) => Math.hypot(Math.max(0, s.x - x, x - s.to), Math.max(0, Math.abs(y - s.y) - s.half));
     return signs.map((s) => [off(s), s.id]).filter(([d]) => d <= more).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
@@ -724,9 +730,9 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   canvas.addEventListener('pointerleave', () => { if (!fingers.size) point(null); });
   canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); pinch = null; if (!fingers.size && camera) settle(); });
   /** False behind a ridge. */
-  const inSight = (p) => {
+  const inSight = (p, up = 12) => {
     for (let i = 1; i < 60; i++) {
-      const t = (i / 60) ** 2, x = p[0] + (eye.at[0] - p[0]) * t, y = p[1] + 12 + (eye.at[1] - p[1] - 12) * t, z = p[2] + (eye.at[2] - p[2]) * t;
+      const t = (i / 60) ** 2, x = p[0] + (eye.at[0] - p[0]) * t, y = p[1] + up + (eye.at[1] - p[1] - up) * t, z = p[2] + (eye.at[2] - p[2]) * t;
       if (Math.max(Math.abs(x), Math.abs(z)) > relief.side / 2) return true;
       if (relief.ground(x, z) > y) return false;
     }
