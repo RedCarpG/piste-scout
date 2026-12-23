@@ -119,6 +119,28 @@ void main(){
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);
   o=vec4(mix(c,sky(v.y),far),1.);
 }`];
+/** Trees per side of one patch, in points of the finer grid. A patch is drawn or left out as a whole. */
+const PATCH = 96;
+// One tree: a spire of one or three tiers, each two sides wide, turned towards the camera. Its height is the measured one, at the scale of the mountain.
+// `keep`: with distance the later trees of a patch shrink away; the ground below has the colour of the wood.
+const TREES = [`
+layout(location=0) in vec4 at; layout(location=1) in vec2 tree;
+uniform mat4 m; uniform vec3 eye,moon,right,corner,span; uniform float tiers,total,most,gone,side,low; out vec3 c; ${SKY}
+void main(){
+  vec3 p=corner+at.xyz*span; float h=tree.x*63.75,d=distance(p,eye),rank=float(gl_InstanceID)/total,keep=min(1.,most/(d*d));
+  h*=clamp((keep-rank)*6./max(keep,.01),0.,1.)*smoothstep(gone,gone*.8,d);
+  int v=gl_VertexID%6; float tier=float(gl_VertexID/6),from=tier*.27,to=tier+1.<tiers?from+.5:1.,r=h*(.2-.05*tier)+.25*step(.1,h);
+  bool tip=v==2||v==5; float x=tip||v==1||v==3?0.:v==0?-1.:1.,near=v==1||v==3?1.:0.;
+  vec3 to_=normalize(vec3(eye.x-p.x,0,eye.z-p.z)),n=normalize(right*(v<3?-.8:.8)+to_*.5+vec3(0,.4,0));
+  vec3 w=p+vec3(0,h*(tip?to:from)-1.5,0)+(right*x+to_*near)*r;
+  float up=(w.y-p.y)/max(h,1.),lit=max(0.,dot(n,moon))*(1.-.7*at.w);
+  c=mix(vec3(.022,.040,.066),vec3(.250,.335,.440),lit)*mix(.55,1.25,up)*mix(.85,1.15,tree.y);
+  c+=vec3(.10,.125,.165)*(1.-.6*at.w)*smoothstep(.55,1.,up);
+  vec3 a=w-eye; c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
+  c=mix(c,sky(a.y/d),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8));
+  gl_Position=m*vec4(w,1);
+}`, `
+in vec3 c; out vec4 o; void main(){ o=vec4(c,1); }`];
 const STARS = [`
 uniform vec3 right,up,ahead; uniform vec4 lens; out vec3 d;
 void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.; gl_Position=vec4(p,.99999,1); d=ahead+right*(p.x+lens.z)/lens.x+up*(p.y+lens.w)/lens.y; }`, `
@@ -176,8 +198,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   let detail = null, low = 0, slow = false, late = 0, last = 0, resting = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, places = [], held = new Map(), blocked = [];
-  const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; };
+  let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [];
+  const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), trees: program(TREES), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; };
   start();
 
   function upload(target, data) { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); }
@@ -201,8 +223,82 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     }
     return out;
   }
+  /** Height of the surface as it is drawn, which is coarser than the measured ground. */
+  function drawn(x, z) {
+    const { h, step, side } = relief, n = Math.floor((N - 1) / coarse), u = clamp((x + side / 2) / step / coarse, 0, n - 0.001), v = clamp((z + side / 2) / step / coarse, 0, n - 0.001), i = u | 0, j = v | 0, a = u - i, b = v - j;
+    const at = (q, w) => h[(j + w) * coarse * N + (i + q) * coarse], p = at(1, 0), q = at(0, 1);
+    if (a + b < 1) { const o = at(0, 0); return o + a * (p - o) + b * (q - o); }
+    const o = at(1, 1); return o + (1 - a) * (q - o) + (1 - b) * (p - o);
+  }
+  /** Trees where the canopy was measured, with the measured height, a few patches at a time so that the picture keeps moving. The tops come first in each patch, so they are the ones left from afar. */
+  function plant() {
+    for (const p of patches) { gl.deleteVertexArray(p.vao); gl.deleteBuffer(p.buffer); }
+    patches = [];
+    if (!detail) return;
+    const mine = patches, jobs = [], { x, z, cell, w, h, pairs } = detail, size = PATCH * cell;
+    let seed = 1; const chance = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+    const high = (i, j) => (i < 0 || j < 0 || i >= w || j >= h ? 0 : pairs[2 * (j * w + i) + 1]);
+    for (let b = 0; b < h; b += PATCH) for (let a = 0; a < w; a += PATCH) jobs.push([a, b]);
+    const patch = ([a, b]) => {
+      const found = [];
+      for (let j = b; j < Math.min(h, b + PATCH); j++) for (let i = a; i < Math.min(w, a + PATCH); i++) {
+        const t = pairs[2 * (j * w + i) + 1];
+        if (t < 3) continue;
+        const top = t >= high(i - 1, j) && t > high(i + 1, j) && t >= high(i, j - 1) && t > high(i, j + 1);
+        // A crown is about a third as wide as the tree is high.
+        for (let k = Math.floor(Math.min(3, (cell / (0.4 * t + 1.5)) ** 2) + chance()) || +top; k > 0; k--) {
+          const px = x + (i + chance() - 0.5) * cell, pz = z + (j + chance() - 0.5) * cell;
+          found.push({ px, pz, y: drawn(px, pz), t: t * (0.8 + 0.25 * chance()), tint: chance(), order: chance() * (top ? 0.5 : 1) });
+        }
+      }
+      if (!found.length) return;
+      found.sort((p, q) => p.order - q.order);
+      let y0 = Infinity, y1 = -Infinity; for (const { y } of found) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const corner = [x + (a - 0.5) * cell, y0, z + (b - 0.5) * cell], span = [size, Math.max(1, y1 - y0), size], data = new Uint16Array(found.length * 5), { step, side } = relief;
+      found.forEach(({ px, pz, y, t, tint }, k) => {
+        const o = Math.round((pz + side / 2) / step) * N + Math.round((px + side / 2) / step);
+        data.set([(px - corner[0]) / span[0], (y - y0) / span[1], (pz - corner[2]) / span[2], clamp((dark[o] - t) / 20, 0, 1)].map((v) => Math.round(clamp(v, 0, 1) * 65535)), k * 5);
+        data[k * 5 + 4] = Math.round(Math.min(255, t * 4)) | (Math.round(tint * 255) << 8);
+      });
+      const vao = gl.createVertexArray(), buffer = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, true, 10, 0); gl.vertexAttribDivisor(0, 1);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, true, 10, 8); gl.vertexAttribDivisor(1, 1);
+      patches.push({ vao, buffer, corner, span, count: found.length, middle: corner.map((v, i) => v + span[i] / 2), radius: Math.hypot(...span) / 2 + 30 });
+    };
+    const some = () => {
+      if (patches !== mine || gl.isContextLost()) return;
+      for (const end = performance.now() + 6; jobs.length && performance.now() < end;) patch(jobs.pop());
+      gl.bindVertexArray(null);
+      if (jobs.length) setTimeout(some, 10); else kick();
+    };
+    some();
+  }
+  /** At most this many trees in one picture. */
+  const most = () => (phone() ? 25_000 : 80_000) / (slow ? 3 : 1);
+  function wood() {
+    const { x, y, z, lens: [fx, fy, ox, oy] } = eye, seen = [];
+    // Trees thin out with the square of the distance, as the ground they stand on gets smaller. All of them where a tall one is 6 pixels high, none below 3.
+    const pixel = 2 / (fy * canvas.clientHeight * Math.min(2, devicePixelRatio || 1)), tall_ = 15 / pixel, gone = tall_ / 3;
+    for (const p of patches) {
+      const v = sub(p.middle, eye.at), d = -dot(v, z), r = p.radius, near = Math.max(1, Math.hypot(...v) - r);
+      if (near > gone || d < -r || Math.abs(fx * dot(v, x) - ox * d) > d + r * (fx + 1.1) || Math.abs(fy * dot(v, y) - oy * d) > d + r * (fy + 1.1)) continue;
+      seen.push({ p, near });
+    }
+    if (!seen.length) return;
+    const share = (all, near) => Math.min(1, all / near ** 2), limit = most();
+    let all = (tall_ / 6) ** 2;
+    for (let i = 0; i < 12; i++) { let n = 0; for (const { p, near } of seen) n += p.count * share(all, near); if (n <= limit) break; all *= Math.max(0.5, limit / n); }
+    const { u } = P.trees;
+    gl.useProgram(P.trees.p); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low);
+    for (const { p, near } of seen.sort((a, b) => a.near - b.near)) {
+      const tiers = tall_ / near > 24 ? 3 : 1;
+      gl.uniform3f(u.corner, ...p.corner); gl.uniform3f(u.span, ...p.span); gl.uniform1f(u.total, p.count); gl.uniform1f(u.tiers, tiers);
+      gl.bindVertexArray(p.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6 * tiers, Math.ceil(p.count * share(all, near)));
+    }
+  }
   /** Puts the finer grid on the graphics card, or an empty one while there is none. */
   function refine() {
+    plant();
     gl.deleteTexture(ground_); ground_ = detail ? texture(detail.w, detail.h, detail.pairs) : texture(1, 1, new Float32Array(2));
     if (!detail) return;
     // Smaller copies, each point the mean of four: seen from afar the fine one would flicker.
@@ -218,7 +314,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   function build() {
     for (const b of buffers) gl.deleteBuffer(b);
     gl.deleteVertexArray(surface ?? null); gl.deleteVertexArray(lines ?? null); buffers = [];
-    const { h, step, side, ground, place } = relief, skip = phone() ? 2 : 1, n = Math.floor((N - 1) / skip) + 1, points = new Float32Array(n * n * 3), corners = new Uint32Array((n - 1) ** 2 * 6);
+    const { h, step, side, ground, place } = relief, skip = coarse = phone() ? 2 : 1, n = Math.floor((N - 1) / skip) + 1, points = new Float32Array(n * n * 3), corners = new Uint32Array((n - 1) ** 2 * 6);
     for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const a = i * skip, b = j * skip, k = b * N + a;
       points[o++] = a * step - side / 2; points[o++] = h[k]; points[o++] = b * step - side / 2;
@@ -228,7 +324,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     surface = gl.createVertexArray(); gl.bindVertexArray(surface); upload(gl.ARRAY_BUFFER, points);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     upload(gl.ELEMENT_ARRAY_BUFFER, corners);
-    const both = new Float32Array(N * N * 2), dark = shadows();
+    const both = new Float32Array(N * N * 2); dark = shadows();
     for (let i = 0; i < N * N; i++) { both[2 * i] = h[i]; both[2 * i + 1] = dark[i]; }
     gl.deleteTexture(heights); heights = texture(N, N, both);
     low = Infinity; for (const o of [...terrain.pistes, ...terrain.lifts]) for (const p of [o.line[0], o.line.at(-1)]) low = Math.min(low, ground(...place(p)));
@@ -328,6 +424,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     eye = look({ ...camera, above: clear() });
     gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+    // Trees first: what they cover, the costlier ground does not have to draw.
+    if (patches.length) wood();
     gl.useProgram(P.terrain.p); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); gl.uniform1i(P.terrain.u.ground, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ground_); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(P.terrain.u.low, low); gl.uniform4f(P.terrain.u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0);
     gl.uniform3f(P.terrain.u.moon, ...moonlight());
     gl.bindVertexArray(surface); gl.drawElements(gl.TRIANGLES, triangles, gl.UNSIGNED_INT, 0);
@@ -569,7 +667,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     onPick(id);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { buffers = []; surface = lines = undefined; surface = lines = undefined; heights = ground_ = null; if (relief) { build(); kick(); } });
+  canvas.addEventListener('webglcontextrestored', () => { buffers = []; surface = lines = undefined; surface = lines = undefined; heights = ground_ = null; patches = []; if (relief) { build(); kick(); } });
   const resized = new ResizeObserver(() => { measure(); kick(); });
   for (const e of [canvas, ...panels]) resized.observe(e);
 
