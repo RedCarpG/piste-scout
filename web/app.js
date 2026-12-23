@@ -26,7 +26,7 @@ const S = {
 };
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, day = 0, opened = new Set();
 let mountain = null;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } const p = found(id); if (p) pick(p); }); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } const p = found(id); if (p) pick(p, false); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q))); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -73,7 +73,8 @@ function chrome() {
   tabs('mode', ['pistes', 'route']); document.body.dataset.mode = S.mode;
   tabs('discipline', ['snowboard', 'ski']); tabs('level', ['beginner', 'intermediate', 'advanced']); tabs('colour', ['fit', 'grade']);
   $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文';
-  $('hint').textContent = matchMedia('(hover: hover)').matches ? T.hint : T.hintTouch; $('more').textContent = `${T.more} ↓`; $('all').textContent = T.all; $('in').setAttribute('aria-label', T.zoomIn); $('out').setAttribute('aria-label', T.zoomOut);
+  $('hint').textContent = matchMedia('(hover: hover)').matches ? T.hint : T.hintTouch; $('more').textContent = `${T.more} ↓`; $('all').textContent = T.all; $('me').textContent = T.rider; $('colourName').textContent = T.colour;
+  for (const [id, name] of [['in', T.zoomIn], ['out', T.zoomOut], ['left', T.turnLeft], ['right', T.turnRight]]) { $(id).setAttribute('aria-label', name); $(id).title = name; }
   $('mountain').setAttribute('aria-label', T.mountain(resorts.find((r) => r.id === S.resort).name));
 }
 
@@ -283,8 +284,12 @@ function drawing() {
   }
   // The lifts that carry people up the mountain, longest first.
   const big = terrain.lifts.filter((l) => l.name && liftsOn.get(l.id) && l.id !== picked?.lift?.id && l.type !== 'magic_carpet' && (!focus || focus.has(l.id))).sort((a, b) => b.lengthM - a.lengthM).map((l) => ({ id: l.id, text: plate(l.name), ids: [l.id], kind: 'lift', icon: rideOf(l.type) }));
-  const pistesNamed = [picked, ...of('good').filter((p) => p !== picked), ...of('avoid').filter((p) => p !== picked && p.issue === 'flat')].filter((p) => p?.runs.length).map((p) => ({ id: p.runs[0], text: p.lift ? p.name : nice(p), icon: p.lift ? rideOf(p.lift.type) : null, ids: p.runs, kind: p.verdict, grade: p.difficulty })), first = picked?.runs.length ? pistesNamed.splice(0, 1) : [];
-  const names = [...gates, ...first, ...big.slice(0, 6), ...pistesNamed.slice(0, 5), ...big.slice(6), ...pistesNamed.slice(5)];
+  const named = (p) => ({ id: p.runs[0], text: p.lift ? p.name : nice(p), icon: p.lift ? rideOf(p.lift.type) : null, ids: p.runs, kind: p.verdict, grade: p.difficulty }), rest = (rows) => rows.filter((p) => p !== picked && p.runs.length).map(named);
+  const first = picked?.runs.length ? [named(picked)] : [], open = rest([...of('good'), ...of('avoid'), ...of('ok'), ...of('unknown')]);
+  // Closed pistes and those that no report mentions have names too; the map shows them close up.
+  const shown = new Set([...first, ...open].flatMap((n) => n.ids)), shut = rest(data.pistes.filter((p) => !choice().includes(p) && here(p))), told = new Set([...shown, ...shut.flatMap((n) => n.ids)]);
+  const silent = terrain.pistes.filter((r) => r.name && !told.has(r.id) && (!focus || focus.has(r.id))).map((r) => named(alone(r.id)));
+  const names = [...gates, ...first, ...open.slice(0, 6), ...big.slice(0, 6), ...open.slice(6), ...big.slice(6), ...[...shut, ...silent].map((n) => ({ ...n, kind: 'shut', minor: true }))];
   return { runs, lifts: liftsOn, names, grades: S.colour === 'grade', route: null, focus };
 }
 function recolour() { keep(); chrome(); legend(); mountain?.show(drawing()); }
@@ -331,7 +336,7 @@ async function load() {
 }
 $('resort').onchange = (e) => { S.resort = e.target.value; load(); };
 $('lang').onclick = () => { S.lang = S.lang === 'zh' ? 'en' : 'zh'; load(); };
-$('all').onclick = () => mountain?.home(); $('in').onclick = () => mountain?.zoom(0.7); $('out').onclick = () => mountain?.zoom(1.43);
+$('all').onclick = () => mountain?.home(); $('in').onclick = () => mountain?.zoom(0.7); $('out').onclick = () => mountain?.zoom(1.43); $('left').onclick = () => mountain?.turn(-30); $('right').onclick = () => mountain?.turn(30);
 $('mountain').addEventListener('turned', () => { $('hint').hidden = true; }, { once: true });
 $('more').onclick = () => $('stats').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 if (!mountain) $('camera').hidden = $('key').hidden = true;
