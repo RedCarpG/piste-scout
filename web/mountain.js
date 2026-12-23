@@ -312,9 +312,9 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   const scale = () => (slow && late ? 1 : Math.min(2, devicePixelRatio || 1));
   /** metres: half the width on the ground. dots, arrows: about how many pixels apart. */
   function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0 } = {}) {
-    const { u } = P.line, k = scale();
-    gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * (phone() ? 0.9 : 1)); gl.uniform1f(u.extra, extra * k);
-    gl.uniform1f(u.metres, (metres * eye.lens[1] * canvas.height) / 2);
+    const { u } = P.line, k = scale(), slim = phone() ? 0.55 : 1; // a phone shows the same pistes in a third of the width
+    gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * slim); gl.uniform1f(u.extra, extra * k * (phone() ? 0.6 : 1));
+    gl.uniform1f(u.metres, (metres * slim * eye.lens[1] * canvas.height) / 2);
     // Faint where a ridge hides it, so a piste never seems to end.
     if (behind) { gl.disable(gl.DEPTH_TEST); gl.uniform4f(u.col, ...colour, behind); gl.drawArrays(gl.TRIANGLE_STRIP, o.first, o.count); gl.enable(gl.DEPTH_TEST); }
     gl.uniform4f(u.col, ...colour, alpha); gl.drawArrays(gl.TRIANGLE_STRIP, o.first, o.count);
@@ -351,7 +351,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     if (over) { stroke(over, EDGE, 0.95, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, extra: 1.6, behind: 0.3 }); stroke(over, lifts.has(pointed) ? LIFT : dark(pointed) ? GRADES.black : colourOf(pointed), 1, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, arrows: lifts.has(pointed) ? 0 : 70 }); }
     const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = chosen.ids[0], picked = chosen.ids.map(lineOf).filter(Boolean), lift = lifts.has(first), on = lift ? LIFT : style.grades ? colourOf(first) : chosen.warn ? WARN : GOLD;
     gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX);
-    for (const r of picked) glow(r, dark(first) && !lift ? PALE : on, 0.42, 64, r.length * drawn);
+    for (const r of picked) glow(r, dark(first) && !lift ? PALE : on, 0.42, phone() ? 36 : 64, r.length * drawn);
     gl.blendEquation(gl.FUNC_ADD); line();
     if (style.route) {
       const cut = (p) => [Math.min(p.from, p.to) - 1, Math.max(p.from, p.to) + 1];
@@ -365,7 +365,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     gl.useProgram(P.dot.p); gl.uniformMatrix4fv(P.dot.u.m, false, eye.m); gl.uniform1f(P.dot.u.from, -1); gl.uniform1f(P.dot.u.to, 1e9); gl.uniform3f(P.dot.u.col, ...LIFT);
     for (const [id, l] of lifts) if (style.lifts.get(id)) {
       const big = id === pointed || chosen.ids.includes(id);
-      gl.uniform1f(P.dot.u.size, (big ? 13 : 9) * scale()); gl.uniform1f(P.dot.u.alpha, soft(id));
+      gl.uniform1f(P.dot.u.size, (big ? 13 : 9) * scale() * (phone() ? 0.65 : 1)); gl.uniform1f(P.dot.u.alpha, soft(id));
       for (const at of [l.first, l.first + l.count - 2]) gl.drawArrays(gl.POINTS, at, 1);
     }
     gl.depthMask(true);
