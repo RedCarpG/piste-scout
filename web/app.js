@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { createMountain } from './mountain.js';
+import { createSnowfall } from './snowfall.js';
 import { TEXT } from './text.js';
 
 const $ = (id) => document.getElementById(id);
@@ -279,7 +280,18 @@ function notices() {
     el('span', '', T.safety), link(T.code, 'https://github.com/RedCarpG/piste-scout'));
 }
 
-function drawing() {
+/** The forecast for the hour that is running, or null. */
+const hourNow = () => { const now = Date.now(); return data.weather.origin.ok && !data.weather.origin.stale ? data.weather.data.find((h) => { const t = new Date(h.time).getTime(); return t <= now && now < t + 36e5; }) ?? null : null; };
+/** Centimetres falling at the top this hour, by the forecast; 0 when none or when it is too warm. */
+const falling = () => { const h = hourNow(); return h && (h.tempC ?? 0) <= 1 ? h.snowfallCm ?? 0 : 0; };
+/** What the mountain shows of today's snow. One depth stands for the whole mountain when only one is reported. */
+function snowNow() {
+  const d = data.summary.origin.ok && data.summary.data?.state !== 'no_report' ? data.summary.data : null, base = d?.snowBaseCm ?? d?.snowSummitCm ?? null, top = d?.snowSummitCm ?? base;
+  const age = d?.lastSnowfall ? (Date.now() - new Date(d.lastSnowfall).getTime()) / 864e5 : Infinity;
+  return { depth: base === null ? null : [base, top, data.resort.baseM, data.resort.summitM], fresh: age < 2 || falling() >= 0.1 };
+}
+function drawing() { return { ...lines(), snow: snowNow() }; }
+function lines() {
   const state = new Map(data.lifts.filter((l) => l.line).map((l) => [l.line, running(l.state)])), pistes = choice(), runs = new Map();
   for (const r of terrain.pistes) { const p = pistes.find((x) => x.runs.includes(r.id)); runs.set(r.id, { look: p ? (p.verdict === 'good' ? 'good' : 'plain') : 'closed', mark: p?.verdict !== 'avoid' ? null : p.issue === 'flat' ? (r.flatM >= 100 ? 'flat' : null) : p.issue === 'steep' && S.level === 'beginner' ? 'steep' : null, grade: r.difficulty }); }
   const focus = part() < 0 ? null : new Set(Object.keys(data.parts).filter((id) => data.parts[id] === part()));
@@ -309,6 +321,7 @@ function pick(p, move = true) {
   mountain?.choose(p?.runs ?? [], p?.verdict === 'avoid', move);
 }
 
+const snowfall = createSnowfall($('flakes'));
 let shown = null;
 async function load() {
   keep(); chrome();
@@ -323,7 +336,9 @@ async function load() {
     if (!sameRider) opened = new Set();
     picked = (sameRider && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || longest(of('good')) || longest(of('ok')) || choice()[0] || null;
     const o = d.summary.origin;
-    $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
+    snowfall(falling());
+    $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}${falling() >= 0.1 ? ' · ' : ''}`;
+    if (falling() >= 0.1) $('when').append(el('span', '', T.snowing));
     way = null; if (S.mode === 'route') { picked = null; checkStops(); }
     stats(); crowd(); notices(); legend(); run(); list();
     if (mountain && shown !== t.resort) { await mountain.load(t, d.resort.view, drawing()); shown = t.resort; if (mine !== turn) return; }

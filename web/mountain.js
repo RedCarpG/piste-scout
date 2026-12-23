@@ -9,6 +9,10 @@ const GRADES = { green: [0.33, 0.83, 0.47], blue: [0.33, 0.6, 1], red: [1, 0.33,
 const EDGE = [0.96, 0.97, 1], NIGHT = [0.02, 0.032, 0.06];
 /** Half the width of a piste on the ground, in metres. */
 const HALF = 5;
+/** How far the end of a piste may move to meet another, in metres. */
+const JOIN = 25;
+/** How far from the end of a piste a lift may start or end for the line to reach it, in metres. */
+const WALK = 50;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -64,7 +68,7 @@ const SKY = 'vec3 sky(float y){return mix(vec3(.060,.092,.158),vec3(.014,.022,.0
 const TERRAIN = [`
 layout(location=0) in vec3 p; uniform mat4 m; out vec3 w;
 void main(){ w=p; gl_Position=m*vec4(p,1); }`, `
-in vec3 w; uniform vec3 eye,moon; uniform float side,cell,low; uniform highp sampler2D heights,ground; uniform vec4 inset; out vec4 o; ${SKY}
+in vec3 w; uniform vec3 eye,moon; uniform float side,cell,low; uniform highp sampler2D heights,ground; uniform vec4 inset,depth; uniform float fresh; out vec4 o; ${SKY}
 // heights: the whole mountain, and how deep each point lies in the shadow of a ridge. ground: the finer grid around the pistes, and the trees on it.
 vec2 at(ivec2 q){ return texelFetch(heights,clamp(q,ivec2(0),ivec2(${N - 1})),0).rg; }
 int L=0; // which of the smaller copies of the finer grid fits the size of a pixel here
@@ -102,7 +106,7 @@ void main(){
     wood=smoothstep(1.,4.,c.g)*fine;
     if(wood>0.){
       vec2 k=vec2(1,0); vec2 r=vec2(dot(blend(p+k.xy)-blend(p-k.xy),vec2(1,.6)),dot(blend(p+k.yx)-blend(p-k.yx),vec2(1,.6)))/(2.*unit);
-      vec3 m=normalize(vec3(-r.x,1.,-r.y)); tree=mix(vec3(.026,.046,.074),vec3(.190,.262,.345),pow(max(0.,dot(m,moon)),1.3))*(1.-.45*dark);
+      vec3 m=normalize(vec3(-r.x,1.,-r.y)); tree=mix(vec3(.026,.046,.074),mix(vec3(.190,.262,.345),vec3(.330,.415,.520),fresh),pow(max(0.,dot(m,moon)),1.3))*(1.-.45*dark);
     }
   }
   // Wind marks on the snow, only close up. They are drawn, not measured.
@@ -111,6 +115,10 @@ void main(){
   vec3 n=normalize(vec3(-s.x,1.,-s.y));
   float lit=max(0.,dot(n,moon))*(1.-.55*dark),steep=smoothstep(.80,.60,n.y);
   vec3 c=mix(vec3(.040,.063,.112),vec3(.470,.565,.715),pow(lit,1.7)); c+=vec3(.012,.018,.032)*n.y; c*=mix(1.,.55,steep); c*=1.+.38*bend; c*=1.+.45*smoothstep(7000.,2500.,d);
+  // Snow as deep as reported: depth is cm at the base and at the top, and their heights. In between it is interpolated; where it is thin, and first where it is steep, the ground shows.
+  float cm=max(0.,mix(depth.x,depth.y,min(1.2,(l.x-depth.z)/(depth.w-depth.z))));
+  float patchy=noise(w.xz*.011)*.6+noise(w.xz*.047)*.4,bare=1.-smoothstep(6.,30.,cm*mix(1.,.28,smoothstep(.90,.62,n.y))+(patchy-.5)*34.*smoothstep(130.,40.,cm));
+  c=mix(c*(1.14+.12*fresh),vec3(.072,.070,.078)*(.45+1.5*lit)*(.75+.5*patchy),bare*.9);
   c+=vec3(.055,.080,.121)*pow(1.-max(0.,dot(n,-v)),4.);
   c=mix(c,vec3(.56,.68,.88),max(iso(l.x,20.,0.)*.075,iso(l.x,100.,.2)*.22)*(1.-.4*steep));
   c=mix(c*(1.+.22*fine),tree*(1.+.3*close),wood*.88);
@@ -125,7 +133,7 @@ const PATCH = 96;
 // `keep`: with distance the later trees of a patch shrink away; the ground below has the colour of the wood.
 const TREES = [`
 layout(location=0) in vec4 at; layout(location=1) in vec2 tree;
-uniform mat4 m; uniform vec3 eye,moon,right,corner,span; uniform float tiers,total,most,gone,side,low; out vec3 c; ${SKY}
+uniform mat4 m; uniform vec3 eye,moon,right,corner,span; uniform float tiers,total,most,gone,side,low,fresh; out vec3 c; ${SKY}
 void main(){
   vec3 p=corner+at.xyz*span; float h=tree.x*63.75,d=distance(p,eye),rank=float(gl_InstanceID)/total,keep=min(1.,most/(d*d));
   h*=clamp((keep-rank)*6./max(keep,.01),0.,1.)*smoothstep(gone,gone*.8,d);
@@ -135,7 +143,7 @@ void main(){
   vec3 w=p+vec3(0,h*(tip?to:from)-1.5,0)+(right*x+to_*near)*r;
   float up=(w.y-p.y)/max(h,1.),lit=max(0.,dot(n,moon))*(1.-.7*at.w);
   c=mix(vec3(.022,.040,.066),vec3(.250,.335,.440),lit)*mix(.55,1.25,up)*mix(.85,1.15,tree.y);
-  c+=vec3(.10,.125,.165)*(1.-.6*at.w)*smoothstep(.55,1.,up);
+  c+=mix(vec3(.10,.125,.165)*smoothstep(.55,1.,up),vec3(.17,.20,.25)*smoothstep(.1,.9,up),fresh)*(1.-.6*at.w);
   vec3 a=w-eye; c=mix(c,vec3(.075,.112,.185),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   c=mix(c,sky(a.y/d),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8));
   gl_Position=m*vec4(w,1);
@@ -149,17 +157,19 @@ float r(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453
 void main(){ vec3 v=normalize(d),g=v*170.,c=floor(g); float s=0.; if(r(c)>.9965) s=smoothstep(.16,.0,length(fract(g)-.5))*r(c+7.); o=vec4(sky(v.y)+vec3(.75,.82,1.)*s*smoothstep(.03,.25,v.y),1); }`];
 // Never thinner than `thin` pixels, and as wide as a real piste (`metres`) once that is more. `extra` pixels go around it, for an edge.
 const LINE = [`
-layout(location=0) in vec3 p; layout(location=1) in vec3 a; layout(location=2) in vec3 b; layout(location=3) in vec2 e;
-uniform mat4 m; uniform vec2 px; uniform float thin,metres,extra; out float x,t; flat out float wide;
+layout(location=0) in vec3 p; layout(location=1) in vec3 a; layout(location=2) in vec3 b; layout(location=3) in vec3 e;
+uniform mat4 m; uniform vec2 px; uniform float thin,metres,extra; out float x,t,end; flat out float wide;
 void main(){
   vec4 c=m*vec4(p,1),A=m*vec4(a,1),B=m*vec4(b,1); vec2 q=(B.xy/B.w-A.xy/A.w)*px; q=length(q)>1e-4?normalize(q):vec2(1,0);
   wide=max(thin,metres/max(c.w,1.))+extra;
-  c.xy+=vec2(-q.y,q.x)*e.x*wide/px*c.w; c.z-=.0012*c.w; gl_Position=c; x=e.x; t=e.y;
+  // Half a line's width further at both ends, for the round end.
+  c.xy+=(vec2(-q.y,q.x)*e.x+q*e.z)*wide/px*c.w; c.z-=.0012*c.w; gl_Position=c; x=e.x; t=e.y; end=abs(e.z);
 }`, `
-in float x,t; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows; out vec4 o;
+in float x,t,end; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows; out vec4 o;
 void main(){
-  if(t<cut.x||t>cut.y) discard;
-  float a=col.a*(1.-smoothstep(1.-1.4/wide,1.,abs(x))),m=max(fwidth(t),1e-3); vec3 c=col.rgb;
+  float m=max(fwidth(t),1e-3),off=length(vec2(x,max(end,max(cut.x-t,t-cut.y)/(wide*m))));
+  if(off>1.) discard;
+  float a=col.a*(1.-smoothstep(1.-1.4/wide,1.,off)); vec3 c=col.rgb;
   // Dots and arrows keep about the same size on the screen: their spacing doubles as the view moves away.
   if(dots>0.){ float s=exp2(ceil(log2(m*dots))); a*=1.-smoothstep(-.6,.6,abs(fract(t/s)-.5)*s/m-s/m*.24); }
   if(arrows>0.){ float s=exp2(ceil(log2(m*arrows))),k=abs(fract((t+abs(x)*wide*m*.7)/s)-.5)*s/m; c=mix(c,c*.18,.75*(1.-smoothstep(.7,1.7,k))*smoothstep(4.5,7.,wide)*(1.-smoothstep(.55,.75,abs(x)))); }
@@ -289,7 +299,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     let all = (tall_ / 6) ** 2;
     for (let i = 0; i < 12; i++) { let n = 0; for (const { p, near } of seen) n += p.count * share(all, near); if (n <= limit) break; all *= Math.max(0.5, limit / n); }
     const { u } = P.trees;
-    gl.useProgram(P.trees.p); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low);
+    gl.useProgram(P.trees.p); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh);
     for (const { p, near } of seen.sort((a, b) => a.near - b.near)) {
       const tiers = tall_ / near > 24 ? 3 : 1;
       gl.uniform3f(u.corner, ...p.corner); gl.uniform3f(u.span, ...p.span); gl.uniform1f(u.total, p.count); gl.uniform1f(u.tiers, tiers);
@@ -331,10 +341,11 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     refine();
 
     const data = [];
-    const add = (line, length, lift) => {
+    /** The line on the ground in metres, a point about every 14. */
+    const trace = (line, lift) => {
       const c = line.map(place), at = [0];
       for (let i = 1; i < c.length; i++) at.push(at[i - 1] + Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]));
-      const total = at.at(-1), count = Math.max(2, Math.ceil(total / 14)), flat = [], path = [];
+      const total = at.at(-1), count = Math.max(2, Math.ceil(total / 14)), flat = [];
       for (let q = 0, i = 1; q <= count; q++) {
         const d = (total * q) / count;
         while (i < c.length - 1 && at[i] < d) i++;
@@ -343,17 +354,37 @@ export function createMountain(canvas, tags, onPick, panels = []) {
       }
       // The map draws bends as corners; people ride curves. Both ends stay where they are.
       if (!lift) for (let k = 0; k < 6; k++) { let last = flat[0]; for (let i = 1; i < count; i++) { const now = flat[i]; flat[i] = [0, 1].map((a) => (last[a] + 2 * now[a] + flat[i + 1][a]) / 4); last = now; } }
+      return { flat, total };
+    };
+    const add = ({ flat, total }, length, lift) => {
+      const path = [], count = flat.length - 1;
       for (const [x, z] of flat) path.push([x, ground(x, z) + 5, z]);
       if (lift) { const a = path[0][1], b = path.at(-1)[1]; path.forEach((p, i) => { p[1] = Math.max(p[1] + 6, a + ((b - a) * i) / count); }); }
-      const first = data.length / 11;
-      path.forEach((p, i) => { for (const s of [-1, 1]) data.push(...p, ...path[Math.max(0, i - 1)], ...path[Math.min(count, i + 1)], s, (i / count) * (length ?? total)); });
-      return { first, count: data.length / 11 - first, path, length: length ?? total };
+      const first = data.length / 12, put = (i, end) => { for (const s of [-1, 1]) data.push(...path[i], ...path[Math.max(0, i - 1)], ...path[Math.min(count, i + 1)], s, (i / count) * (length ?? total), end); };
+      put(0, -1); path.forEach((_, i) => put(i, 0)); put(count, 1);
+      return { first, count: data.length / 12 - first, path, length: length ?? total };
     };
-    runs = new Map(terrain.pistes.map((r) => [r.id, { ...add(r.line, r.lengthM), flatAt: r.flatAt, steepAt: r.steepAt }]));
-    lifts = new Map(terrain.lifts.map((l) => [l.id, add(l.line, l.lengthM, true)]));
+    const traces = terrain.pistes.map((r) => trace(r.line)), stations = terrain.lifts.flatMap((l) => [l.line[0], l.line.at(-1)].map(place));
+    for (const { flat } of traces) for (const back of [false, true]) {
+      // Rounding a bend moves a piste away from the ones that start or end on it: those follow, so junctions stay closed.
+      const at = (i) => flat[back ? flat.length - 1 - i : i], [x, z] = at(0);
+      let best = JOIN, to = null;
+      for (const o of traces) if (o.flat !== flat) for (let i = 1; i < o.flat.length; i++) {
+        const [a, b] = o.flat[i - 1], [c, d] = o.flat[i], t = clamp(((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1), 0, 1), q = [a + (c - a) * t, b + (d - b) * t], far = Math.hypot(q[0] - x, q[1] - z);
+        if (far < best) { best = far; to = q; }
+      }
+      if (to) [1, 0.65, 0.35, 0.12].slice(0, flat.length - 1).forEach((k, i) => { const p = at(i); p[0] += (to[0] - x) * k; p[1] += (to[1] - z) * k; });
+      else {
+        // The last steps to a lift are often not on the map.
+        const near = stations.map((s) => [Math.hypot(s[0] - x, s[1] - z), s]).sort((p, q) => p[0] - q[0])[0];
+        if (near && near[0] > 1 && near[0] < WALK) flat[back ? 'push' : 'unshift']([...near[1]]);
+      }
+    }
+    runs = new Map(terrain.pistes.map((r, i) => [r.id, { ...add(traces[i], r.lengthM), flatAt: r.flatAt, steepAt: r.steepAt }]));
+    lifts = new Map(terrain.lifts.map((l) => [l.id, add(trace(l.line, true), l.lengthM, true)]));
     places = [...runs.values(), ...lifts.values()].flatMap((o) => o.path.filter((_, i) => i % 4 === 0 || i === o.path.length - 1));
     lines = gl.createVertexArray(); gl.bindVertexArray(lines); upload(gl.ARRAY_BUFFER, new Float32Array(data));
-    [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 2, 36]].forEach(([at, size, from]) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 44, from); });
+    [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 3, 36]].forEach(([at, size, from]) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 48, from); });
   }
 
   function look(c = camera) {
@@ -408,7 +439,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   const scale = () => (slow && late ? 1 : Math.min(2, devicePixelRatio || 1));
   /** metres: half the width on the ground. dots, arrows: about how many pixels apart. */
   function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0 } = {}) {
-    const { u } = P.line, k = scale(), slim = phone() ? 0.55 : 1; // a phone shows the same pistes in a third of the width
+    const { u } = P.line, k = scale(), slim = phone() && metres ? 0.55 : 1; // pistes, not lifts, are thinner on a phone
     gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * slim); gl.uniform1f(u.extra, extra * k * (phone() ? 0.6 : 1));
     gl.uniform1f(u.metres, (metres * slim * eye.lens[1] * canvas.height) / 2);
     // Faint where a ridge hides it, so a piste never seems to end.
@@ -427,7 +458,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     // Trees first: what they cover, the costlier ground does not have to draw.
     if (patches.length) wood();
     gl.useProgram(P.terrain.p); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); gl.uniform1i(P.terrain.u.ground, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ground_); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(P.terrain.u.low, low); gl.uniform4f(P.terrain.u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0);
-    gl.uniform3f(P.terrain.u.moon, ...moonlight());
+    gl.uniform3f(P.terrain.u.moon, ...moonlight()); gl.uniform4f(P.terrain.u.depth, ...(style.snow?.depth ?? [200, 200, 0, 1])); gl.uniform1f(P.terrain.u.fresh, +!!style.snow?.fresh);
     gl.bindVertexArray(surface); gl.drawElements(gl.TRIANGLES, triangles, gl.UNSIGNED_INT, 0);
     gl.useProgram(P.stars.p); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -444,7 +475,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     for (const [id, r] of open) dark(id) ? stroke(r, EDGE, soft(id), size(id), { metres: HALF, extra: 1.3 }) : stroke(r, NIGHT, 0.8 * soft(id), size(id), { metres: HALF, extra: 1.6 });
     for (const [id, r] of open) stroke(r, colourOf(id), soft(id), size(id), { metres: HALF, arrows: 70, behind: 0.22 * soft(id) });
     for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, 1, 2.1, { metres: HALF, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 }); }
-    for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); stroke(l, NIGHT, 0.7 * dim, 1, { extra: 1.3 }); stroke(l, LIFT, 0.95 * dim, 1, { behind: 0.15 * dim }); }
+    for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id), thin = phone() ? 1.15 : 1; stroke(l, NIGHT, 0.8 * dim, thin, { extra: phone() ? 2 : 1.3 }); stroke(l, LIFT, dim, thin, { behind: 0.3 * dim }); }
     const over = pointed && !chosen.ids.includes(pointed) ? lineOf(pointed) : null;
     if (over) { stroke(over, EDGE, 0.95, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, extra: 1.6, behind: 0.3 }); stroke(over, lifts.has(pointed) ? LIFT : dark(pointed) ? GRADES.black : colourOf(pointed), 1, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, arrows: lifts.has(pointed) ? 0 : 70 }); }
     const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = chosen.ids[0], picked = chosen.ids.map(lineOf).filter(Boolean), lift = lifts.has(first), on = lift ? LIFT : style.grades ? colourOf(first) : chosen.warn ? WARN : GOLD;
@@ -463,7 +494,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     gl.useProgram(P.dot.p); gl.uniformMatrix4fv(P.dot.u.m, false, eye.m); gl.uniform1f(P.dot.u.from, -1); gl.uniform1f(P.dot.u.to, 1e9); gl.uniform3f(P.dot.u.col, ...LIFT);
     for (const [id, l] of lifts) if (style.lifts.get(id)) {
       const big = id === pointed || chosen.ids.includes(id);
-      gl.uniform1f(P.dot.u.size, (big ? 13 : 9) * scale() * (phone() ? 0.65 : 1)); gl.uniform1f(P.dot.u.alpha, soft(id));
+      gl.uniform1f(P.dot.u.size, (big ? 13 : 9) * scale() * (phone() ? 0.75 : 1)); gl.uniform1f(P.dot.u.alpha, soft(id));
       for (const at of [l.first, l.first + l.count - 2]) gl.drawArrays(gl.POINTS, at, 1);
     }
     gl.depthMask(true);
@@ -680,7 +711,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
       // The mountain is there already; the finer part follows when it has arrived.
       readDetail(`terrain/${t.resort}.detail.gz`).then((d) => { if (d && terrain === t) { detail = d; refine(); kick(); } }, (e) => console.warn(e));
     },
-    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all. */
+    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
     show(next) { style = next; kick(); },
     choose(ids, warn, move) {
       chosen = { ids, warn, at: performance.now() };
