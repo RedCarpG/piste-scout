@@ -72,7 +72,7 @@ void main(){
   if(close>0.){ vec2 u=mat2(.8,.6,-.6,.8)*w.xz*vec2(.030,.075); float e=.35; float n0=noise(u)+.5*noise(u*2.7),nx=noise(u+vec2(e,0))+.5*noise((u+vec2(e,0))*2.7),ny=noise(u+vec2(0,e))+.5*noise((u+vec2(0,e))*2.7); s+=vec2(nx-n0,ny-n0)*.20*close; }
   vec3 n=normalize(vec3(-s.x,1.,-s.y));
   float lit=max(0.,dot(n,moon)),steep=smoothstep(.80,.60,n.y);
-  vec3 c=mix(vec3(.026,.043,.082),vec3(.385,.470,.610),pow(lit,1.9)); c+=vec3(.012,.018,.032)*n.y; c*=mix(1.,.55,steep); c*=1.+.38*bend;
+  vec3 c=mix(vec3(.026,.043,.082),vec3(.385,.470,.610),pow(lit,1.9)); c+=vec3(.012,.018,.032)*n.y; c*=mix(1.,.55,steep); c*=1.+.38*bend; c*=1.+.45*smoothstep(7000.,2500.,d);
   c+=vec3(.055,.080,.121)*pow(1.-max(0.,dot(n,-v)),4.);
   c=mix(c,vec3(.56,.68,.88),max(iso(l.x,20.,0.)*.075,iso(l.x,100.,.2)*.22)*(1.-.4*steep));
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);
