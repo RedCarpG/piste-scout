@@ -17,6 +17,7 @@ const S = {
   discipline: one(['snowboard', 'ski'], saved.discipline, defaults.discipline),
   level: one(['beginner', 'intermediate', 'advanced'], saved.level, defaults.level, 'intermediate'),
   colour: one(['fit', 'grade'], saved.colour),
+  cams: typeof saved.cams === 'boolean' ? saved.cams : null, // null: shown where there is room
   mode: one(['pistes', 'route'], saved.mode),
   /** Resort -> the part shown, as the number of its entrance; -1 is the whole resort. */
   part: Object(saved.part),
@@ -26,7 +27,7 @@ const S = {
 };
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, day = 0, opened = new Set();
 let mountain = null;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q))); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('camera:')) { watch(+id.slice(7)); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q))); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -74,7 +75,8 @@ function chrome() {
   tabs('discipline', ['snowboard', 'ski']); tabs('level', ['beginner', 'intermediate', 'advanced']); tabs('colour', ['fit', 'grade']);
   $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文';
   $('hint').textContent = matchMedia('(hover: hover)').matches ? T.hint : T.hintTouch; $('more').textContent = `${T.more} ↓`; $('all').textContent = T.all; $('me').textContent = T.rider; $('colourName').textContent = T.colour;
-  for (const [id, name] of [['in', T.zoomIn], ['out', T.zoomOut], ['left', T.turnLeft], ['right', T.turnRight]]) { $(id).setAttribute('aria-label', name); $(id).title = name; }
+  for (const [id, name] of [['in', T.zoomIn], ['out', T.zoomOut], ['left', T.turnLeft], ['right', T.turnRight], ['cams', T.camsOnMap]]) { $(id).setAttribute('aria-label', name); $(id).title = name; }
+  $('cams').setAttribute('aria-pressed', camsOn());
   $('mountain').setAttribute('aria-label', T.mountain(resorts.find((r) => r.id === S.resort).name));
 }
 
@@ -109,6 +111,17 @@ function arrive(i) {
   picked = { gate: i, name: '', runs: [], verdict: 'gate' };
   run(); list(); mountain?.show(drawing()); mountain?.choose([], false, false); mountain?.visit(data.entrances[i].at);
 }
+const camsOn = () => S.cams ?? !small.matches;
+/** A live camera: its name and a link. The page only links to the picture; a program around this page may show it itself and cancel the event. */
+function watch(i) {
+  const c = data.cameras[i];
+  picked = { camera: i, name: '', runs: [], verdict: 'camera' };
+  run(); list(); mountain?.show(drawing()); mountain?.choose([], false, false);
+  document.dispatchEvent(new CustomEvent('camera', { cancelable: true, detail: { resort: data.resort.id, name: c.name } }));
+}
+function cameraBox(box, c) {
+  box.replaceChildren(el('h2', '', el('i', 'ride camera'), c.name), el('p', 'sub', `${T.cameras} · ${T.shows[c.shows]}`), c.roughly ? el('p', 'sub', T.roughly) : '', el('p', 'go', link(`${T.openCamera} ›`, c.url)), el('p', 'sub', T.camerasNote));
+}
 /** Nothing chosen any more, and the whole resort in the picture. */
 function leave() {
   if (!data) return;
@@ -124,6 +137,7 @@ function gateBox(box, i) {
 function run() {
   const box = $('run');
   if (picked?.gate !== undefined) { gateBox(box, picked.gate); return; }
+  if (picked?.camera !== undefined) { cameraBox(box, data.cameras[picked.camera]); return; }
   if (!picked && S.mode === 'route') { summary(box); return; }
   if (!picked) { box.replaceChildren(data.detail.ok && !choice().length ? el('p', 'sub', T.noPistes) : ''); return; }
   const p = picked, f = figure(p), fact = (k, v, c) => el('div', c, el('dt', '', k), el('dd', '', v));
@@ -232,16 +246,18 @@ function list() {
 
 function stats() {
   const d = data.summary.data?.state === 'no_report' ? null : data.summary.data, a = data.avalanche.data, hours = data.weather.data;
-  const stat = (name, value, note) => el('div', '', el('dt', '', name), el('dd', '', el('b', '', value ?? '–'), el('small', '', value === null || value === undefined ? T.none : note ?? '')));
+  // The step is told by the bars and the word as well as by the colour. The figures are the `dt` and `dd` of each group; the icon belongs to the group.
+  const meter = (g, words) => (g ? el('span', `grade-of ${g.tone}`, el('i', 'bars', ...Array.from({ length: g.of }, (_, i) => el('i', i < g.step ? 'lit' : ''))), words === undefined ? T.grades[g.word] : words) : null);
+  const stat = (icon, name, value, note, g, words) => { const none = value === null || value === undefined; return el('div', icon, el('dt', '', name), el('dd', '', el('b', '', value ?? '–'), el('small', '', none ? T.none : note ?? ''), none ? null : meter(g, words))); }, G = data.grades;
   const number = { low: 1, moderate: 2, considerable: 3, high: 4, very_high: 5 }, low = a?.bands.length > 1 ? a.bands.find((b) => b.toM) : null;
   const now = Date.now(), next = hours?.filter((h) => { const t = new Date(h.time).getTime(); return t >= now && t < now + 864e5; }) ?? [];
   const top = d?.snowSummitCm ?? null, base = d?.snowBaseCm ?? null;
   $('stats').replaceChildren(
-    stat(T.lifts, d?.liftsOpen?.toString(), `/ ${d?.liftsTotal ?? '?'}`), stat(T.pistes, d?.pistesOpen?.toString(), `/ ${d?.pistesTotal ?? '?'}`),
-    top === null && base !== null ? stat(T.snowBase, String(base), 'cm') : stat(T.snow, top?.toString(), `cm${base === null ? '' : S.lang === 'zh' ? `，${T.base} ${base}` : `, ${T.base} ${base}`}`),
-    stat(T.newSnow, next.length ? next.reduce((s, h) => s + (h.snowfallCm ?? 0), 0).toFixed(0) : null, `cm${S.lang === 'zh' ? '，' : ', '}${T.gust} ${Math.max(0, ...next.map((h) => h.gustKmh ?? 0)).toFixed(0)} km/h`),
-    stat(T.avalanche, a ? String(a.level) : null, `/ 5${low && number[low.level] ? `${S.lang === 'zh' ? '，' : ', '}${T.below(low.toM, number[low.level])}` : ''}`),
-    stat(T.today, T[data.crowd[0].level], T.guess));
+    stat('i-lift', T.lifts, d?.liftsOpen?.toString(), `/ ${d?.liftsTotal ?? '?'}`, G.lifts), stat('i-piste', T.pistes, d?.pistesOpen?.toString(), `/ ${d?.pistesTotal ?? '?'}`, G.pistes),
+    top === null && base !== null ? stat('i-depth', T.snowBase, String(base), 'cm', G.snow) : stat('i-depth', T.snow, top?.toString(), `cm${base === null ? '' : S.lang === 'zh' ? `，${T.base} ${base}` : `, ${T.base} ${base}`}`, G.snow),
+    stat('i-flake', T.newSnow, next.length ? next.reduce((s, h) => s + (h.snowfallCm ?? 0), 0).toFixed(0) : null, `cm${S.lang === 'zh' ? '，' : ', '}${T.gust} ${Math.max(0, ...next.map((h) => h.gustKmh ?? 0)).toFixed(0)} km/h`, G.newSnow),
+    stat('i-avalanche', T.avalanche, a ? String(a.level) : null, `/ 5${low && number[low.level] ? `${S.lang === 'zh' ? '，' : ', '}${T.below(low.toM, number[low.level])}` : ''}`, G.avalanche),
+    stat('i-people', T.today, T[data.crowd[0].level], T.guess, G.crowd, ''));
 }
 function crowd() {
   const days = data.crowd, height = { quiet: 0.25, medium: 0.5, busy: 0.75, peak: 1 };
@@ -260,8 +276,11 @@ function crowd() {
     b.setAttribute('aria-pressed', data.noted === l);
     return b;
   }), data.noted ? el('small', '', api.here ? T.notedHere : T.noted) : null);
-  $('crowd').replaceChildren(el('h2', '', T.crowd), chart, el('p', 'note', `${days[day].reasons.join(T.stop)}${S.lang === 'zh' ? '。' : '. '}${T.crowdNote}`), log);
+  $('crowd').replaceChildren(el('h2', '', T.crowd), chart, el('p', 'note', `${days[day].reasons.join(T.stop)}${S.lang === 'zh' ? '。' : '. '}${T.crowdNote}`), log, cameras());
 }
+/** Links to the resort's own live pictures, those with a lift station first: a look at the queue beats the estimate. */
+const cameras = () => el('div', 'cameras', el('h3', '', T.cameras), el('p', 'note', T.camerasNote),
+  el('dl', '', ...['lift', 'slopes', 'village'].flatMap((k) => { const all = data.cameras.filter((c) => c.shows === k); return all.length ? [el('dt', '', T.shows[k]), el('dd', '', ...all.map((c) => link(c.name, c.url)))] : []; })));
 function compare(reports) {
   const cell = (v, c) => el('td', c, v);
   $('resorts').replaceChildren(el('h2', '', T.resorts), el('div', 'scroll', el('table', '', el('thead', '', el('tr', '', ...[T.resort, T.lifts, T.pistes, T.depth, T.avalanche, T.good].map((x) => el('th', '', x)))),
@@ -288,7 +307,7 @@ function snowNow() {
   return { depth: base === null ? null : [base, top, data.resort.baseM, data.resort.summitM], fresh: age < 2 || !!data.sky?.snowCm };
 }
 const small = matchMedia('(max-width: 760px)');
-small.addEventListener('change', () => { if (data) { list(); mountain?.show(drawing()); } });
+small.addEventListener('change', () => { if (data) { chrome(); list(); mountain?.show(drawing()); } });
 /** On a phone the map has room for numbers, not for names: these pistes carry the same number there and in the list. The longest ones, by name. */
 const numbered = () => (small.matches && S.mode === 'pistes' ? of('good').toSorted((a, b) => reachOf(b) - reachOf(a)).slice(0, 9).sort((a, b) => a.name.localeCompare(b.name)) : []);
 /** What is chosen at first: on a phone nothing, so the numbers and the list come first. */
@@ -300,7 +319,14 @@ function linked(ids) {
   const others = terrain.lifts.filter((l) => l.name && !ids.includes(l.id) && running(liftRow(l.id).state)), up = others.filter((l) => all.some((r) => near(l.line.at(-1), r.line[0])));
   return [...up, ...others.filter((l) => !up.includes(l) && all.some((r) => near(l.line[0], r.line.at(-1))))].map((l) => l.id);
 }
+/** The cameras whose place is known, as signs on the map. The chosen one comes first. */
+const cameraSigns = () => data.cameras.map((c, i) => ({ id: `camera:${i}`, text: c.name, icon: 'camera', at: c.at, kind: 'camera', chosen: picked?.camera === i })).filter((n) => n.at && (camsOn() || n.chosen));
 function drawing() {
+  // After what is chosen, the entrances and the numbers on a phone; names of pistes and lifts find another place on their line.
+  const d = drawn(), last = d.names.reduce((at, n, i) => (n.letter || (n.number && small.matches) || n.ids?.some((id) => picked?.runs.includes(id)) ? i + 1 : at), 0);
+  return { ...d, names: [...d.names.slice(0, last), ...cameraSigns(), ...d.names.slice(last)] };
+}
+function drawn() {
   const d = { ...lines(), snow: snowNow() };
   if (!small.matches || d.route) return d;
   const ids = picked?.runs ?? [], ties = ids.length ? linked(ids) : [], good = of('good').flatMap((p) => p.runs), numbers = numbered(), count = new Map(numbers.map((p, i) => [p.runs[0], String(i + 1)]));
@@ -383,6 +409,7 @@ async function load() {
 }
 $('resort').onchange = (e) => { S.resort = e.target.value; load(); };
 $('lang').onclick = () => { S.lang = S.lang === 'zh' ? 'en' : 'zh'; load(); };
+$('cams').onclick = () => { S.cams = !camsOn(); keep(); chrome(); if (!S.cams && picked?.camera !== undefined) leave(); else mountain?.show(drawing()); };
 $('all').onclick = () => mountain?.home(); $('in').onclick = () => mountain?.zoom(0.7); $('out').onclick = () => mountain?.zoom(1.43); $('left').onclick = () => mountain?.turn(-30); $('right').onclick = () => mountain?.turn(30);
 $('mountain').addEventListener('turned', () => { $('hint').hidden = true; }, { once: true });
 $('more').onclick = () => $('stats').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });

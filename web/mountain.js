@@ -523,28 +523,33 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const o = canvas.getBoundingClientRect();
     blocked = panels.map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height && r.top < o.bottom && r.bottom > o.top).map((r) => [r.left - o.left - 8, r.top - o.top - 8, r.right - o.left + 8, r.bottom - o.top + 8]);
   }
+  /** Where the sign of a camera may stand, in pixels from its place. */
+  const ASIDE = [[0, 0], [0, -22], [22, 0], [-22, 0], [0, 22], [20, -20], [-20, -20], [34, 0], [-34, 0], [0, -38]];
   /** On a phone, from this distance on there is room for every name. */
   const CLOSE = 2400;
   /** Names on their lines and signs at their places. Closed pistes get theirs close up, or when pointed at. */
   function names() {
     const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], out = [], near = camera.far < 3600, last = held, gap = small ? 10 : 6;
     signs = []; held = new Map();
-    const isOn = (n) => n.ids?.some((id) => chosen.ids.includes(id)), isAt = (n) => pointed !== null && (n.id === pointed || n.ids?.includes(pointed)), rank = (n) => (isOn(n) ? 0 : isAt(n) ? 1 : 2);
+    const isOn = (n) => n.chosen || n.ids?.some((id) => chosen.ids.includes(id)), isAt = (n) => pointed !== null && (n.id === pointed || n.ids?.includes(pointed)), rank = (n) => (isOn(n) ? 0 : isAt(n) ? 1 : 2);
     const all = style.names.map((n, i) => [rank(n), i, n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     for (const [r, , item] of all) {
       const { id, text, ids = [], kind, grade, at, part, number, letter, icon, minor } = item, on = r === 0, forced = r < 2;
       if (minor && !forced && camera.far > (small ? CLOSE : 3000)) continue;
       // A phone shows the whole mountain in a few centimetres: names there wait until it is closer.
-      if (small && !forced && !letter && !number && !item.always && camera.far > 5600) continue;
+      if (small && !forced && !letter && !number && !item.always && kind !== 'camera' && camera.far > 5600) continue;
       const path = at ? [spot(at)] : part ? partOf(lineOf(part.id), part.from, part.to) : ids.map(lineOf).filter(Boolean).reduce((a, l) => (l.path.length > a.length ? l.path : a), []);
       if (!path.length) continue;
-      const sign = letter || icon || number, open = !sign || forced || (number ? !icon && (!small || camera.far < CLOSE) : (near || item.always) && !letter);
+      const sign = letter || icon || number, open = !sign || forced || (number ? !icon && (!small || camera.far < CLOSE) : (near || item.always) && !letter && kind !== 'camera');
       const high = small ? (on ? 24 : 20) : on ? 30 : 24, mark = letter ? 20 : (number ? 20 : 0) + (icon ? 18 : 0) + (number && icon ? 5 : 0) || 8;
       const long = mark + (open ? widthOf(text, on) + (letter ? 7 : 6) : 0) + (open || !letter ? (sign && !open ? 6 : 16) : 0);
       // It keeps its spot on the line while that is free, so names do not jump about when the picture moves.
-      const spots = path.length === 1 ? [0] : [...(last.has(id) ? [last.get(id)] : []), 0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
+      // A camera steps a little aside when its place is taken.
+      const spots = kind === 'camera' ? [...(last.has(id) ? [last.get(id)] : []), ...ASIDE.keys()] : path.length === 1 ? [0] : [...(last.has(id) ? [last.get(id)] : []), 0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
       for (const f of spots) {
-        const p3 = path[Math.round(f * (path.length - 1))], p = project(p3), x = letter ? p[0] - 10 : p[0] - long / 2, y = letter ? p[1] - 18 : sign && !open ? p[1] : p[1] - high / 2 - 7;
+        const p3 = kind === 'camera' ? path[0] : path[Math.round(f * (path.length - 1))], p = project(p3); if (kind === 'camera') { p[0] += ASIDE[f][0]; p[1] += ASIDE[f][1]; }
+        // The icon of a camera stays where it is when its name opens, so the pointer does not lose it.
+        const x = letter ? p[0] - 10 : kind === 'camera' ? Math.min(p[0] - (open ? 17 : 12), w - 7 - long) : p[0] - long / 2, y = letter ? p[1] - 18 : kind === 'camera' ? p[1] : sign && !open ? p[1] : p[1] - high / 2 - 7;
         const [side, over] = small && number && !open ? [0, -1] : [gap, 3], box = [x - side, y - high / 2 - over, x + long + side, y + high / 2 + over], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
         if (p[2] < 0 || x < 6 || x + long > w - 6 || y < 14 || y > h - 16 || (r !== 1 && blocked.some(hits)) || taken.some(hits) || (!forced && !letter && !inSight(p3))) continue;
         taken.push(box); held.set(id, f); signs.push({ id, x, y, to: x + long, half: high / 2 });

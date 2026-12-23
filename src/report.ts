@@ -1,3 +1,4 @@
+import { grades } from './grades.ts';
 import { addDays, crowd, parisDay } from './crowd.ts';
 import type { Calendar, CrowdLevel } from './crowd.ts';
 import { fit } from './fit.ts';
@@ -69,6 +70,9 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
   return {
     resort: { id: r.id, name: r.name, website: r.website, bulletins: s.detail.ok ? [] : r.bulletins ?? [], view: r.view, baseM: r.baseM, summitM: r.summitM },
     rider,
+    cameras: r.cameras,
+    /** Steps and words for the row of figures. */
+    grades: grades(s.summary.ok ? s.summary.data : null, s.avalanche.ok ? s.avalanche.data : null, s.weather.ok ? s.weather.data.filter((h) => { const t = new Date(h.time).getTime(); return t >= Date.now() && t < Date.now() + 86_400_000; }) : [], crowds[0]!.level),
     summary: { origin: origin(s.summary), data: s.summary.ok ? s.summary.data : null },
     avalanche: { origin: origin(s.avalanche), data: s.avalanche.ok ? s.avalanche.data : null },
     weather: { origin: origin(s.weather), data: s.weather.ok ? s.weather.data : null },
