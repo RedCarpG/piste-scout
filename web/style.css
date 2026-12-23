@@ -34,6 +34,21 @@ a { color: var(--dim); }
 #camera button:hover { color: var(--ink); }
 #hint { color: var(--dim); font-size: 14px; line-height: 36px; margin-right: 12px; }
 
+#key { position: absolute; z-index: 2; left: var(--edge); top: 142px; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
+#legend { margin-top: 6px; color: var(--dim); font-size: 14px; }
+#legend li { display: flex; align-items: center; gap: 9px; line-height: 1.75; }
+#legend i { width: 20px; height: 3px; border-radius: 2px; background: #9ebdee; }
+#legend .good { background: var(--gold); }
+#legend .warn { background: var(--warn); }
+#legend .green, .grade.green { background: #54d478; }
+#legend .blue, .grade.blue { background: #5499ff; }
+#legend .red, .grade.red { background: #ff5454; }
+#legend .black { height: 5px; background: #05070d; border: 1px solid #e6f0ff; }
+#legend .closed { background: repeating-linear-gradient(90deg, #7f97be 0 4px, transparent 4px 8px); }
+.grade { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; border: 1px solid transparent; }
+.grade.black { background: #05070d; border-color: #e6f0ff; }
+.grade:not(.green, .blue, .red, .black) { border-color: var(--dim); }
+#more { position: absolute; z-index: 2; left: 50%; bottom: 14px; transform: translateX(-50%); min-height: 36px; padding: 0 12px; color: var(--dim); text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); white-space: nowrap; }
 #run { left: var(--edge); bottom: 30px; width: 400px; pointer-events: none; }
 #run h2 { font: 500 25px/1.25 Jost, system-ui, sans-serif; }
 .sub, .big span { color: var(--dim); }
@@ -64,6 +79,7 @@ a { color: var(--dim); }
 
 #tags { position: absolute; z-index: 1; inset: 0; pointer-events: none; overflow: hidden; }
 #tags span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 14px; color: #ffe3b8; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg); }
+#tags .grade { width: 8px; height: 8px; margin-right: 5px; }
 #tags .avoid { color: #ffb6aa; }
 #tags .on { font-size: 17px; font-weight: 500; color: #fff; }
 
@@ -101,6 +117,10 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 #sources { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 18px var(--edge) 30px; color: #8291a8; font-size: 13px; }
 #sources a { color: inherit; }
 
+@media (max-height: 820px) and (min-width: 761px) {
+  #key { top: 122px; width: 400px; }
+  #legend { display: flex; flex-wrap: wrap; gap: 0 16px; }
+}
 @media (max-width: 1150px) {
   main { grid-template-columns: 1fr; gap: 44px; }
   #stats { grid-template-columns: repeat(3, auto); padding-block: 18px; }
@@ -114,8 +134,11 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #resort { font-size: 32px; padding-right: 28px; background-position: right 11px top 17px, right 3px top 17px; }
   #when, #message { font-size: 14px; }
   #camera { top: calc(var(--picture) - 40px); right: 12px; }
-  #rider, #run, #list { position: static; width: auto; margin: 0 var(--edge); }
+  #more { display: none; }
+  #legend { display: flex; flex-wrap: wrap; gap: 0 16px; }
+  #rider, #run, #list, #key { position: static; width: auto; margin: 0 var(--edge); }
   #rider { justify-items: start; justify-content: space-between; }
+  #key { margin-top: 10px; }
   #run { margin-top: 18px; }
   .big b { font-size: 76px; }
   .facts { gap: 24px; }

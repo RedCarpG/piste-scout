@@ -16,6 +16,7 @@ const S = {
   resort: one(resorts.map((r) => r.id), saved.resort, defaults.resort),
   discipline: one(['snowboard', 'ski'], saved.discipline, defaults.discipline),
   level: one(['beginner', 'intermediate', 'advanced'], saved.level, defaults.level, 'intermediate'),
+  colour: one(['fit', 'grade'], saved.colour),
   lang: one(['zh', 'en'], saved.lang, defaults.lang, navigator.language.startsWith('zh') ? 'zh' : 'en'),
 };
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, day = 0, opened = new Set();
@@ -44,7 +45,7 @@ const age = (o) => [HOMES[o.source] ? link(o.source, HOMES[o.source]) : o.source
 
 function tabs(id, options) {
   $(id).replaceChildren(...options.map((value) => {
-    const b = button('', () => { if (S[id] !== value) { S[id] = value; load(); } }, T[value]);
+    const b = button('', () => { if (S[id] !== value) { S[id] = value; if (id === 'colour') recolour(); else load(); } }, T[value]);
     b.setAttribute('aria-pressed', S[id] === value);
     return b;
   }));
@@ -56,8 +57,16 @@ function chrome() {
   $('resort').replaceChildren(...resorts.map((r) => Object.assign(el('option', '', r.name), { value: r.id, selected: r.id === S.resort })));
   tabs('discipline', ['snowboard', 'ski']); tabs('level', ['beginner', 'intermediate', 'advanced']);
   $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文';
-  $('hint').textContent = T.hint; $('all').textContent = T.all; $('in').setAttribute('aria-label', T.zoomIn); $('out').setAttribute('aria-label', T.zoomOut);
+  $('hint').textContent = matchMedia('(hover: hover)').matches ? T.hint : T.hintTouch; $('more').textContent = `${T.more} ↓`; $('all').textContent = T.all; $('in').setAttribute('aria-label', T.zoomIn); $('out').setAttribute('aria-label', T.zoomOut);
   $('mountain').setAttribute('aria-label', T.mountain(resorts.find((r) => r.id === S.resort).name));
+}
+
+const grade = (d) => el('i', `grade ${d ?? ''}`);
+/** What the lines on the mountain mean, with a switch between the two ways to colour them. */
+function legend() {
+  const line = (c, text) => el('li', '', el('i', c), text), known = data.detail.ok;
+  tabs('colour', ['fit', 'grade']);
+  $('legend').replaceChildren(...(S.colour === 'grade' ? ['green', 'blue', 'red', 'black'].map((d) => line(d, T[d])) : [line('good', T.good), line('plain', known ? T.otherOpen : T.otherAll), ...(S.discipline === 'snowboard' ? [line('warn', T.longFlat)] : S.level === 'beginner' ? [line('warn', T.tooSteep)] : [])]), line('closed', known ? T.closedLine : T.noGrade));
 }
 
 /** The number that decides about a piste: its longest flat if that is the problem, else its steepest part. */
@@ -80,8 +89,9 @@ function run() {
   const box = $('run');
   if (!picked) { box.replaceChildren(data.detail.ok && !choice().length ? el('p', 'sub', T.noPistes) : ''); return; }
   const p = picked, f = figure(p), fact = (k, v, c) => el('div', c, el('dt', '', k), el('dd', '', v));
-  const known = [T[p.difficulty] ?? T.noGrade, running(p.state) ? null : p.state === 'unknown' ? T.stateUnknown : T[p.state], p.grooming === 'none' ? T.ungroomed : T[{ groomed: 'groomed', partial: 'partial' }[p.grooming]]].filter(Boolean);
-  const line = el('p', 'sub', el('b', p.verdict, T[p.verdict]), ` · ${known.join(' · ')}`);
+  const shut = running(p.state) ? null : p.state === 'unknown' ? (data.detail.ok ? T.notReported : T.stateUnknown) : T[p.state];
+  const known = [T[p.difficulty] ?? T.noGrade, p.grooming === 'none' ? T.ungroomed : T[{ groomed: 'groomed', partial: 'partial' }[p.grooming]]].filter(Boolean);
+  const line = el('p', 'sub', shut && el('b', '', shut), shut && ' · ', el('b', p.verdict, T[p.verdict]), ' · ', grade(p.difficulty), known.join(' · '));
   if (!f) { box.replaceChildren(el('h2', '', nice(p)), line, el('p', 'sub', p.reasons.join(T.stop))); return; }
   const r = f.run, flat = S.discipline === 'snowboard' && r.flatM >= 100;
   box.replaceChildren(el('h2', '', nice(p)), line, p.runs.length > 1 ? el('p', 'sub', T.parts(p.runs.length, f.flat)) : '', el('p', 'big', el('b', '', f.text), el('span', '', f.flat ? T.flatNow : T.steepest)), ...profile(r, p.issue),
@@ -93,7 +103,7 @@ function list() {
     const all = of(v), some = opened.has(v) ? all : all.slice(0, few[v]);
     if (!all.length) return [];
     const rows = some.map((p) => {
-      const b = button(p === picked ? 'on' : '', () => pick(p), el('span', '', nice(p)), el('em', '', figure(p)?.text ?? ''));
+      const b = button(p === picked ? 'on' : '', () => pick(p), el('span', '', grade(p.difficulty), nice(p)), el('em', '', figure(p)?.text ?? ''));
       b.setAttribute('aria-pressed', p === picked);
       b.title = [T[p.difficulty] ?? T.noGrade, ...p.reasons].join(T.stop);
       return el('li', '', b);
@@ -156,10 +166,12 @@ function notices() {
 
 function drawing() {
   const state = new Map(data.lifts.filter((l) => l.line).map((l) => [l.line, running(l.state)])), pistes = choice(), runs = new Map();
-  for (const r of terrain.pistes) { const p = pistes.find((x) => x.runs.includes(r.id)); runs.set(r.id, { look: p ? (p.verdict === 'good' ? 'good' : 'plain') : 'closed', mark: p?.verdict !== 'avoid' ? null : p.issue === 'flat' ? (r.flatM >= 100 ? 'flat' : null) : p.issue === 'steep' && S.level === 'beginner' ? 'steep' : null }); }
-  const names = [picked, ...of('good').filter((p) => p !== picked), ...of('avoid').filter((p) => p !== picked && p.issue === 'flat')].filter((p) => p?.runs.length).map((p) => ({ text: nice(p), ids: p.runs, kind: p.verdict }));
-  return { runs, lifts: new Map(terrain.lifts.map((l) => [l.id, data.detail.ok ? state.get(l.id) ?? false : true])), names };
+  for (const r of terrain.pistes) { const p = pistes.find((x) => x.runs.includes(r.id)); runs.set(r.id, { look: p ? (p.verdict === 'good' ? 'good' : 'plain') : 'closed', mark: p?.verdict !== 'avoid' ? null : p.issue === 'flat' ? (r.flatM >= 100 ? 'flat' : null) : p.issue === 'steep' && S.level === 'beginner' ? 'steep' : null, grade: r.difficulty }); }
+  const names = [picked, ...of('good').filter((p) => p !== picked), ...of('avoid').filter((p) => p !== picked && p.issue === 'flat')].filter((p) => p?.runs.length).map((p) => ({ text: nice(p), ids: p.runs, kind: p.verdict, grade: p.difficulty }));
+  return { runs, lifts: new Map(terrain.lifts.map((l) => [l.id, data.detail.ok ? state.get(l.id) ?? false : true])), names, grades: S.colour === 'grade' };
 }
+function recolour() { keep(); legend(); mountain?.show(drawing()); }
+const keep = () => localStorage.setItem('piste-scout', JSON.stringify(S));
 function pick(p, move = true) {
   picked = p;
   run(); list();
@@ -169,7 +181,7 @@ function pick(p, move = true) {
 
 let shown = null;
 async function load() {
-  localStorage.setItem('piste-scout', JSON.stringify(S)); chrome();
+  keep(); chrome();
   const mine = ++turn, rider = { discipline: S.discipline, level: S.level }, ask = (id) => api.report(id, rider, S.lang);
   $('message').textContent = T.loading;
   try {
@@ -182,7 +194,7 @@ async function load() {
     picked = (sameRider && (d.pistes.find((p) => p.name === name) ?? (id && alone(id)))) || longest(of('good')) || longest(of('ok')) || choice()[0] || null;
     const o = d.summary.origin;
     $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
-    stats(); crowd(); notices(); run(); list();
+    stats(); crowd(); notices(); legend(); run(); list();
     if (mountain && shown !== t.resort) { await mountain.load(t, d.resort.view, drawing()); shown = t.resort; if (mine !== turn) return; }
     pick(picked, false);
     if (mountain && same && !sameRider) mountain.home();
@@ -201,5 +213,6 @@ $('resort').onchange = (e) => { S.resort = e.target.value; load(); };
 $('lang').onclick = () => { S.lang = S.lang === 'zh' ? 'en' : 'zh'; load(); };
 $('all').onclick = () => mountain?.home(); $('in').onclick = () => mountain?.zoom(0.7); $('out').onclick = () => mountain?.zoom(1.43);
 $('mountain').addEventListener('turned', () => { $('hint').hidden = true; }, { once: true });
-if (!mountain) $('camera').hidden = true;
+$('more').onclick = () => $('stats').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+if (!mountain) $('camera').hidden = $('key').hidden = true;
 load();

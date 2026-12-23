@@ -3,6 +3,8 @@
 
 const N = 1000, EARTH = 6378137, RAD = Math.PI / 180;
 const GOLD = [1, 0.8, 0.5], WARN = [1, 0.52, 0.44], PALE = [0.62, 0.74, 0.93];
+/** The colours on the signs. A black line would vanish at night, so black pistes are drawn dark with a pale edge. */
+const GRADES = { green: [0.33, 0.83, 0.47], blue: [0.33, 0.6, 1], red: [1, 0.33, 0.33], black: [0.03, 0.04, 0.07] };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -197,15 +199,21 @@ export function createMountain(canvas, tags, onPick) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
     for (const l of lifts) stroke(l, PALE, style.lifts.get(l.id) ? 0.42 : 0.16, 0.8);
     const look_ = (id) => style.runs.get(id)?.look ?? 'closed', good = [...runs].filter(([id]) => look_(id) === 'good');
-    for (const [id, r] of runs) if (look_(id) === 'closed') stroke(r, PALE, 0.22, 1, { dash: 40 });
-    for (const [id, r] of runs) if (look_(id) === 'plain') stroke(r, PALE, 0.8, 1.5, { behind: 0.12 });
-    for (const [id, r] of runs) { const { mark } = style.runs.get(id) ?? {}; if (mark === 'flat' && r.flatAt) stroke(r, WARN, 1, 2.6, { cut: r.flatAt, behind: 0.3 }); if (mark === 'steep') stroke(r, WARN, 0.9, 2.2, { cut: r.steepAt, behind: 0.2 }); }
-    const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, colour = chosen.warn ? WARN : GOLD, picked = chosen.ids.map((id) => runs.get(id)).filter(Boolean);
+    const tint = (id) => { const g = style.runs.get(id)?.grade; return !style.grades ? null : look_(id) === 'closed' && g === 'black' ? [0.9, 0.94, 1] : GRADES[g] ?? null; };
+    for (const [id, r] of runs) if (look_(id) === 'closed') stroke(r, tint(id) ?? PALE, 0.75, 1.4, { dash: 50 });
+    if (style.grades) for (const [id, r] of runs) if (look_(id) !== 'closed') {
+      const c = tint(id);
+      if (style.runs.get(id)?.grade === 'black') stroke(r, [0.9, 0.94, 1], 1, 3.8, { behind: 0.2 });
+      stroke(r, c ?? PALE, 1, c ? 2.2 : 1.5, { behind: 0.25 });
+    }
+    for (const [id, r] of runs) if (look_(id) === 'plain' && !style.grades) stroke(r, PALE, 0.8, 1.5, { behind: 0.12 });
+    for (const [id, r] of runs) { const { mark } = (!style.grades && style.runs.get(id)) || {}; if (mark === 'flat' && r.flatAt) stroke(r, WARN, 1, 2.6, { cut: r.flatAt, behind: 0.3 }); if (mark === 'steep') stroke(r, WARN, 0.9, 2.2, { cut: r.steepAt, behind: 0.2 }); }
+    const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = style.runs.get(chosen.ids[0])?.grade, colour = style.grades ? (first === 'black' ? [0.9, 0.94, 1] : GRADES[first] ?? PALE) : chosen.warn ? WARN : GOLD, picked = chosen.ids.map((id) => runs.get(id)).filter(Boolean);
     gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX);
-    for (const [id, r] of good) if (!chosen.ids.includes(id)) glow(r, GOLD, 0.42, 22);
+    if (!style.grades) for (const [id, r] of good) if (!chosen.ids.includes(id)) glow(r, GOLD, 0.42, 22);
     for (const r of picked) { glow(r, colour, 0.55, 90, r.length * drawn); glow(r, colour, 0.85, 30, r.length * drawn); }
     gl.blendEquation(gl.FUNC_ADD); line();
-    for (const [, r] of good) stroke(r, GOLD, 0.95, 2.2, { behind: 0.3 });
+    if (!style.grades) for (const [, r] of good) stroke(r, GOLD, 0.95, 2.2, { behind: 0.3 });
     for (const r of picked) stroke(r, [1, 0.95, 0.86], 1, 2.6, { cut: [-1, r.length * drawn + 0.1], behind: 0.45 });
     gl.depthMask(true);
     names();
@@ -213,15 +221,16 @@ export function createMountain(canvas, tags, onPick) {
   }
   function names() {
     const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], out = [];
-    for (const { text, ids, kind } of style.names) {
+    for (const { text, ids, kind, grade } of style.names) {
       const on = ids.some((id) => chosen.ids.includes(id)), path = ids.map((id) => runs.get(id)).filter(Boolean).flatMap((r) => r.path);
       if (!path.length || (kind === 'avoid' && small && !on)) continue;
-      const p = path.map((q) => project(q)).reduce((a, b) => (b[0] > a[0] ? b : a)), x = p[0] + (on ? 16 : 9), y = p[1], long = text.length * (on ? 9.5 : 7.6) + 6;
-      const covered = small ? y < 70 : y < 110 || (w - x - long < 300 && y > 130) || (x < 450 && y > h - 360);
+      const p = path.map((q) => project(q)).reduce((a, b) => (b[0] > a[0] ? b : a)), x = p[0] + (on ? 16 : 9), y = p[1], long = text.length * (on ? 9.5 : 7.6) + 20;
+      const covered = small ? y < 70 : y < 110 || (w - x - long < 300 && y > 130) || (x < 450 && y > h - 360) || (x < 200 && y < 330);
       if (p[2] < 0 || x < 6 || x + long > w || y > h - 24 || covered || taken.some(([a, b, c]) => x < c && x + long > a && Math.abs(y - b) < 21)) continue;
       taken.push([x, y, x + long]);
       const s = document.createElement('span');
-      s.textContent = text; s.className = on ? 'on' : kind; s.style.transform = `translate(${x}px,${y - 12}px)`; out.push(s);
+      const dot = document.createElement('i'); dot.className = `grade ${grade ?? ''}`;
+      s.append(dot, text); s.className = on ? 'on' : kind; s.style.transform = `translate(${x}px,${y - 12}px)`; out.push(s);
     }
     tags.replaceChildren(...out);
   }
@@ -256,10 +265,28 @@ export function createMountain(canvas, tags, onPick) {
     kick();
   });
   canvas.addEventListener('pointercancel', (e) => fingers.delete(e.pointerId));
+  /** False behind a ridge. */
+  const inSight = (p) => {
+    for (let i = 1; i < 60; i++) {
+      const t = (i / 60) ** 2, x = p[0] + (eye.at[0] - p[0]) * t, y = p[1] + 12 + (eye.at[1] - p[1] - 12) * t, z = p[2] + (eye.at[2] - p[2]) * t;
+      if (Math.max(Math.abs(x), Math.abs(z)) > relief.side / 2) return true;
+      if (relief.ground(x, z) > y) return false;
+    }
+    return true;
+  };
+  // The wheel zooms. The page scrolls when it is already scrolled, or when there is nothing left to zoom out.
+  let zooming = 0;
+  canvas.addEventListener('wheel', (e) => {
+    if (!camera || scrollY > 0) return;
+    const now = performance.now(), delta = e.deltaY * [1, 18, 400][e.deltaMode], out = delta > 0 && camera.far >= relief.side * 0.995;
+    if (out && now - zooming > 300 && !e.ctrlKey) return;
+    e.preventDefault(); zooming = now; flight = null;
+    camera.far = reach(camera.far * Math.exp(clamp(delta, -120, 120) * (e.ctrlKey ? 0.01 : 0.0014))); kick();
+  }, { passive: false });
   canvas.addEventListener('pointerup', (e) => {
     if (!fingers.delete(e.pointerId) || moved > 6 || !eye) return;
-    let best = null, near = 18;
-    for (const [id, r] of runs) for (const p of r.path) { const s = project(p), d = Math.hypot(s[0] - e.offsetX, s[1] - e.offsetY) + (style.runs.get(id)?.look === 'good' ? 0 : 3); if (d < near) { near = d; best = id; } }
+    let best = null, near = 16;
+    for (const [id, r] of runs) for (const p of r.path) { const s = project(p), d = Math.hypot(s[0] - e.offsetX, s[1] - e.offsetY) + ({ good: 0, plain: 2 }[style.runs.get(id)?.look] ?? 6); if (d < near && inSight(p)) { near = d; best = id; } }
     if (best) onPick(best);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -273,7 +300,7 @@ export function createMountain(canvas, tags, onPick) {
       relief = r; terrain = t; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
       build(); camera = home(); kick();
     },
-    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null }; lifts: id -> running; names: [{ text, ids, kind }], most important first. */
+    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ text, ids, kind, grade }], most important first; grades: colour by grade. */
     show(next) { style = next; kick(); },
     choose(ids, warn, move) {
       chosen = { ids, warn, at: performance.now() };
