@@ -185,6 +185,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 
 @media (max-height: 820px) and (min-width: 761px) {
   #key { top: 116px; }
+  header:has(#message:not(:empty)) ~ #key { top: 140px; }
   .big b { font-size: 60px; }
   .profile { height: 50px; }
 }
