@@ -13,27 +13,43 @@ button:hover { color: var(--ink); }
 a { color: var(--dim); }
 
 #scene { position: relative; height: calc(100svh - var(--stats)); min-height: 640px; overflow: hidden; }
-#mountain { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+#mountain { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #mountain:active { cursor: grabbing; }
 /* Darkens the picture behind the words only. */
-#scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #070b14d9, #070b1400 38%), linear-gradient(270deg, #070b14d9, #070b1400 30%), linear-gradient(0deg, #070b1499, #070b1400 30%); }
+#scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #070b14ed, #070b14d4 min(24%, 340px), #070b1400 min(42%, 620px)), linear-gradient(270deg, #070b14ed, #070b14d4 min(18%, 260px), #070b1400 min(32%, 470px)), linear-gradient(0deg, #070b1499, #070b1400 30%); }
 #scene > header, #run, #list, #camera { position: absolute; z-index: 2; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
 #scene > header { left: var(--edge); top: 28px; }
 #resort { font: 300 46px/1.15 Jost, system-ui, sans-serif; appearance: none; field-sizing: content; max-width: 100%; padding-right: 34px; background: linear-gradient(45deg, transparent 50%, var(--dim) 50%) right 11px top 26px / 8px 8px no-repeat, linear-gradient(-45deg, transparent 50%, var(--dim) 50%) right 3px top 26px / 8px 8px no-repeat; }
 #resort option { font-size: 17px; background: #111827; }
 #when, #message { color: var(--dim); }
 #message { color: var(--gold); }
-#bar { position: absolute; z-index: 3; right: var(--edge); top: 32px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 14px; max-width: calc(100% - 2 * var(--edge) - 330px); }
+#bar { position: absolute; z-index: 3; right: var(--edge); top: 32px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 14px; max-width: calc(100% - 2 * var(--edge) - 270px); align-items: center; }
 /* Switches look like switches: a box around the choices, the one that is on filled in. */
 .tabs { display: flex; width: max-content; max-width: 100%; padding: 3px; border-radius: 10px; background: #1b2639e6; box-shadow: inset 0 0 0 1px #4a5b78; }
 .tabs button { min-height: 34px; padding: 0 14px; border-radius: 7px; color: #c3cede; white-space: nowrap; }
 .tabs button:hover { color: #fff; background: #ffffff14; }
 .tabs button[aria-pressed=true] { color: #10141d; background: var(--ink); font-weight: 500; }
-#lang { min-height: 40px; padding: 0 6px; color: var(--dim); }
-#camera { right: var(--edge); top: 92px; display: flex; gap: 4px; }
-#camera button { min-width: 36px; min-height: 36px; text-align: center; color: var(--dim); }
-#camera button:hover { color: var(--ink); }
-#hint { color: var(--dim); font-size: 14px; line-height: 36px; margin-right: 12px; }
+#lang { min-height: 40px; padding: 0 6px; color: var(--dim); text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
+/* What describes the rider sits in one box, the ways to draw the map next to its key. */
+#rider { align-items: center; flex-wrap: wrap; }
+#rider > div { display: flex; }
+#rider > div + div { margin-left: 4px; padding-left: 4px; border-left: 1px solid #4a5b78; }
+#me { padding: 0 10px 0 12px; color: var(--dim); font-size: 14px; }
+#mode { position: absolute; z-index: 3; right: var(--edge); top: 92px; width: 270px; }
+#mode button { flex: 1; text-align: center; }
+#colours { display: flex; align-items: center; gap: 12px; color: var(--dim); font-size: 14px; }
+#colour button { min-height: 28px; padding: 0 11px; font-size: 14px; }
+#camera { right: var(--edge); bottom: 14px; display: flex; align-items: center; gap: 14px; }
+#camera > div { display: flex; padding: 3px; border-radius: 10px; background: #1b2639e6; box-shadow: inset 0 0 0 1px #4a5b78; }
+#camera button { min-width: 38px; min-height: 34px; padding: 0 12px; border-radius: 7px; text-align: center; color: #c3cede; }
+#camera button:hover { color: #fff; background: #ffffff14; }
+#camera button:not(#all) { padding: 0; background: center / 18px no-repeat var(--sign); }
+#camera button:not(#all):hover { background-color: #ffffff14; }
+#in { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M9 3v12M3 9h12' stroke='%23c3cede' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E"); }
+#out { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M3 9h12' stroke='%23c3cede' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E"); }
+#left { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4.500 5.500A6.200 6.200 0 1 1 2.900 10M4.300 1.800v4h4' fill='none' stroke='%23c3cede' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#right { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M13.500 5.500A6.200 6.200 0 1 0 15.100 10M13.700 1.800v4h-4' fill='none' stroke='%23c3cede' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#hint { color: var(--dim); font-size: 14px; }
 
 #key { position: absolute; z-index: 2; left: var(--edge); top: 128px; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
 #key { width: 420px; }
@@ -55,7 +71,7 @@ a { color: var(--dim); }
 #legend .blue, .grade.blue { background: #5499ff; }
 #legend .red, .grade.red { background: #ff5454; }
 #legend .black { height: 5px; background: #05070d; border: 1px solid #e6f0ff; }
-#legend .closed { background: repeating-linear-gradient(90deg, #7f97be 0 4px, transparent 4px 8px); }
+#legend .closed { background: repeating-linear-gradient(90deg, #7f97be 0 2px, transparent 2px 5px); }
 .grade { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; border: 1px solid transparent; }
 .grade.black { background: #05070d; border-color: #e6f0ff; }
 .grade:not(.green, .blue, .red, .black) { border-color: var(--dim); }
@@ -79,7 +95,7 @@ a { color: var(--dim); }
 .facts dt { color: var(--dim); font-size: 14px; }
 .facts dd { font-size: 20px; line-height: 1.3; }
 
-#list { right: var(--edge); top: 146px; width: 270px; max-height: calc(100% - 166px); overflow: auto; scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; }
+#list { right: var(--edge); top: 150px; width: 270px; max-height: calc(100% - 220px); overflow: auto; scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; }
 #list h2 { font: inherit; font-size: 14px; color: var(--dim); margin: 14px 0 2px; }
 #list h2:first-child { margin-top: 0; }
 #list li button { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; width: 100%; min-height: 38px; padding: 7px 0; border-bottom: 1px solid #ffffff14; }
@@ -103,21 +119,29 @@ a { color: var(--dim); }
 .profile .cable { stroke: #ccadff; stroke-width: 2.5; }
 
 #tags { position: absolute; z-index: 1; inset: 0; pointer-events: none; overflow: hidden; }
-#tags span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 14px; color: #ffe3b8; text-shadow: 0 0 8px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg); }
-#tags .grade { width: 8px; height: 8px; margin-right: 5px; }
+#tags span { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 12px; white-space: nowrap; font-size: 13px; font-weight: 500; color: #dfe7f3; background: #0a111fd9; box-shadow: 0 0 0 1px #ffffff1f; }
+#tags .grade { width: 8px; height: 8px; margin-right: 6px; }
+#tags .good { color: #ffdca6; }
+#tags .shut { color: #a9b7cc; background: #0a111fb0; }
+#tags .bare { padding: 0 3px; background: none; box-shadow: none; }
 #tags .avoid { color: #ffb6aa; }
 #tags .lift { color: #dccaff; }
 #tags .number { margin-right: 6px; }
-#tags span { display: flex; align-items: center; height: 24px; }
+#tags .bare .number:last-child { margin-right: 0; }
 #tags .pin, #tags .number { flex: none; color: #10141d; }
 #tags .pin::before { box-shadow: 0 0 0 1.5px #070b14; }
-#tags .gate { gap: 7px; color: #fff; font-weight: 500; }
-#tags .ride { flex: none; margin: 0 5px 0 3px; filter: drop-shadow(0 0 3px #070b14) drop-shadow(0 0 2px #070b14); }
+#tags .gate { gap: 7px; color: #fff; }
+#tags .gate.bare { padding: 0; }
+#tags .ride { flex: none; margin: 0; filter: drop-shadow(0 0 3px #070b14) drop-shadow(0 0 2px #070b14); }
 #run h2 .pin, #run h2 .ride { margin-right: 10px; vertical-align: -2px; }
 #run h2 .ride { width: 24px; height: 24px; vertical-align: -4px; }
 .rides button { display: flex; align-items: center; gap: 9px; min-height: 34px; pointer-events: auto; }
 .rides small { color: var(--dim); font-size: 14px; }
-#tags .on { font-size: 17px; font-weight: 500; color: #fff; }
+#tags .open .ride { margin-right: 6px; }
+#tags .over { color: #fff; box-shadow: 0 0 0 1px #ffffff8c; }
+#tags .on { height: 30px; border-radius: 15px; font-size: 16px; color: #10141d; background: #f5f7fc; box-shadow: 0 2px 14px #00000080; }
+#tags .on .grade { border-color: #10141d40; }
+#tags .on .ride { background: #7d55c7; filter: none; }
 
 #stats { min-height: var(--stats); display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; align-items: center; gap: 16px 24px; padding: 12px var(--edge); border-block: 1px solid var(--line); }
 #stats dt { color: var(--dim); font-size: 14px; }
@@ -158,17 +182,19 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   .big b { font-size: 60px; }
   .profile { height: 50px; }
 }
-@media (max-width: 1240px) and (min-width: 761px) {
-  #camera { top: 134px; }
-  #list { top: 184px; max-height: calc(100% - 204px); }
+@media (max-width: 1400px) and (min-width: 761px) and (orientation: landscape) {
+  #camera { flex-direction: column; align-items: flex-end; gap: 6px; }
+  #list { max-height: calc(100% - 250px); }
 }
 @media (max-width: 1150px) {
   main { grid-template-columns: 1fr; gap: 44px; }
   #stats { grid-template-columns: repeat(3, auto); padding-block: 18px; }
 }
 @media (min-width: 761px) and (max-width: 1099px) and (orientation: portrait) {
-  #camera { top: auto; bottom: calc(50% + 8px); }
-  #list { top: 50%; max-height: calc(50% - 20px); }
+  #camera { bottom: calc(50% + 8px); }
+  #scene::after { background: linear-gradient(0deg, #070b14f2 44%, #070b1400 60%), linear-gradient(90deg, #070b14b0, #070b1400 50%); }
+  #mode { top: 50%; }
+  #list { top: calc(50% + 54px); max-height: calc(50% - 74px); }
   #more { display: none; }
 }
 @media (max-width: 760px) {
@@ -179,16 +205,29 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #scene > header { top: 12px; right: 18px; }
   #resort { font-size: 32px; padding-right: 28px; background-position: right 11px top 17px, right 3px top 17px; }
   #when, #message { font-size: 14px; }
-  #camera { top: calc(var(--picture) - 40px); right: 12px; }
+  #camera { top: calc(var(--picture) - 50px); right: 10px; bottom: auto; }
+  #hint { display: none; }
+  #tags span { height: 20px; padding: 0 6px; font-size: 11.5px; background: #0a111f99; box-shadow: none; }
+  #tags .on { height: 24px; padding: 0 8px; font-size: 13px; background: #f5f7fce0; }
+  #tags .bare, #tags .gate.bare { padding: 0; background: none; }
+  #list li button { min-height: 48px; }
+  #gates button, .rides button, .go button { min-height: 44px; }
   #more { display: none; }
   #scene { display: flex; flex-direction: column; }
   [data-mode=route] #run { order: 2; }
   [data-mode=route] #list { order: 1; }
-  #bar, #run, #list, #key { position: static; width: auto; margin: 0 var(--edge); }
+  #mode { order: -2; } #bar { order: -1; }
+  #bar, #mode, #run, #list, #key { position: static; width: auto; margin: 0 var(--edge); }
   #bar { max-width: none; margin-top: 12px; justify-content: flex-start; gap: 10px; }
   #lang { position: absolute; top: 14px; right: 18px; }
   #scene > header { right: 60px; }
   .tabs button { min-height: 38px; }
+  #mode { margin-top: 12px; }
+  #me { display: none; }
+  #rider button { padding: 0 12px; }
+  :lang(en) #rider { flex-direction: column; align-items: stretch; width: 100%; }
+  :lang(en) #rider button { flex: 1; text-align: center; }
+  :lang(en) #rider > div + div { margin: 3px 0 0; padding: 3px 0 0; border: 0; border-top: 1px solid #4a5b78; }
   #part { flex-wrap: wrap; max-width: 100%; }
   #key { margin-top: 14px; }
   #run { margin-top: 18px; }

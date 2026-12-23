@@ -25,7 +25,7 @@ const TYPES: Record<string, string> = {
 const FILES = new Map<string, URL>([
   ['/', new URL('../web/index.html', import.meta.url)],
   ...['app.js', 'api.js', 'mountain.js', 'text.js', 'style.css', 'jost.woff2'].map((f) => [`/${f}`, new URL(`../web/${f}`, import.meta.url)] as const),
-  ...RESORTS.flatMap((r) => ['json', 'relief.gz'].map((e) => [`/terrain/${r.id}.${e}`, new URL(`../data/terrain/${r.id}.${e}`, import.meta.url)] as const)),
+  ...RESORTS.flatMap((r) => ['json', 'relief.gz', 'detail.gz'].map((e) => [`/terrain/${r.id}.${e}`, new URL(`../data/terrain/${r.id}.${e}`, import.meta.url)] as const)),
 ]);
 
 class HttpError extends Error {

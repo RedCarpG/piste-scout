@@ -16,9 +16,10 @@
   <canvas id="mountain" role="img"></canvas>
   <div id="tags" aria-hidden="true"></div>
   <header><h1><select id="resort" data-label="resort"></select></h1><p id="when"></p><p id="message" role="status"></p></header>
-  <div id="bar"><div class="tabs" id="mode" role="group" data-label="mode"></div><div class="tabs" id="discipline" role="group" data-label="discipline"></div><div class="tabs" id="level" role="group" data-label="level"></div><div class="tabs" id="colour" role="group" data-label="colour"></div><button id="lang" type="button"></button></div>
-  <div id="camera"><span id="hint"></span><button type="button" id="all"></button><button type="button" id="in">＋</button><button type="button" id="out">－</button></div>
-  <div id="key"><div class="tabs" id="part" role="group" data-label="part" hidden></div><ul id="legend"></ul><ul id="gates" data-label="entrances"></ul></div>
+  <div id="bar"><div class="tabs" id="rider" role="group" data-label="rider"><span id="me"></span><div id="discipline" role="group" data-label="discipline"></div><div id="level" role="group" data-label="level"></div></div><button id="lang" type="button"></button></div>
+  <div class="tabs" id="mode" role="group" data-label="mode"></div>
+  <div id="camera"><span id="hint"></span><div><button type="button" id="left"></button><button type="button" id="right"></button><button type="button" id="out"></button><button type="button" id="in"></button><button type="button" id="all"></button></div></div>
+  <div id="key"><div class="tabs" id="part" role="group" data-label="part" hidden></div><div id="colours"><span id="colourName"></span><div class="tabs" id="colour" role="group" data-label="colour"></div></div><ul id="legend"></ul><ul id="gates" data-label="entrances"></ul></div>
   <button type="button" id="more"></button>
   <section id="run" aria-live="polite"></section>
   <nav id="list" data-label="pistes"></nav>

@@ -9,7 +9,7 @@ The MIT licence covers the code only. The data keeps its own licences.
 | Avalanche bulletin (France) | [Météo-France](https://meteofrance.com), read through LiftRadar | Licence Ouverte 2.0 | Small samples in `test/fixtures/` |
 | Weather forecast | [Open-Meteo](https://open-meteo.com) | CC BY 4.0. The free service is for non-commercial use only | No |
 | Pistes and lifts | [OpenSkiData / OpenSkiMap.org](https://openskidata.org), © OpenStreetMap contributors | [ODbL](https://opendatacommons.org/licenses/odbl/) | `data/terrain/` |
-| Elevation (France) | [IGN LiDAR HD](https://www.data.gouv.fr/datasets/mnt-lidar-hd) | Licence Ouverte 2.0 | Slope figures and `*.relief.gz` in `data/terrain/` |
+| Elevation (France) | [IGN LiDAR HD](https://www.data.gouv.fr/datasets/mnt-lidar-hd) | Licence Ouverte 2.0 | Slope figures, `*.relief.gz` and `*.detail.gz` (ground, and height of trees and buildings) in `data/terrain/` |
 | Elevation where the French model ends | [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) | Free use with credit: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved | Parts of `data/terrain/*.relief.gz` |
 | School holidays (France) | [Ministère de l’Éducation nationale](https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/) | Licence Ouverte 2.0 | `data/school-holidays.json` |
 
