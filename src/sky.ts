@@ -17,6 +17,8 @@ export interface Sky {
 const running = (weather: Sourced<Hour[]>, now: number) => (!weather.ok || weather.stale ? undefined : weather.data.find((x) => { const t = new Date(x.time).getTime(); return now < t && t <= now + 3_600_000; }));
 /** Gusts at the top in the running hour, km/h, or null when unknown. */
 export const gust = (weather: Sourced<Hour[]>, now = Date.now()): number | null => running(weather, now)?.gustKmh ?? null;
+/** Where the wind at the top comes from in the running hour, in degrees, or null when unknown. */
+export const windFrom = (weather: Sourced<Hour[]>, now = Date.now()): number | null => running(weather, now)?.windFromDeg ?? null;
 
 /**
  * The forecast is for the top of the resort; what falls at the base follows from the freezing level.

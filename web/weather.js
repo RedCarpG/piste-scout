@@ -4,7 +4,8 @@
 /**
  * For the shaders of the mountain, the trees and the sky. storm: how bad it is from 0 to 1, the height below which it rains, the height of the clouds, and the distance the camera looks from; metres.
  * look: 0 for night, 1 for day, 2 for the printed map.
- * sky(y): the colour of the sky at a height of view. air(colour, place, distance): what is left of a colour through the air. wet(height): 1 where it rains.
+ * sky(y): the colour of the sky at a height of view. air(colour, place, distance): what is left of a colour through the air.
+ * wet(place): 1 where it rains, over a wide and uneven band as on a real mountain.
  */
 export const AIR = `uniform vec4 storm; uniform int look;
 #define GREY (look==0?vec3(.128,.152,.196):look==1?vec3(.64,.68,.74):vec3(.84,.83,.80))
@@ -12,10 +13,10 @@ vec3 sky(float y){
   if(look==2) return mix(vec3(.945,.93,.885),GREY,storm.x*.6);
   if(look==1) return mix(mix(vec3(.74,.84,.96),vec3(.33,.55,.86),smoothstep(-.02,.42,y)),mix(GREY,vec3(.52,.57,.64),smoothstep(.0,.5,y)),storm.x);
   return mix(mix(vec3(.040,.062,.110),vec3(.008,.013,.028),smoothstep(-.02,.42,y)),mix(GREY,vec3(.062,.076,.106),smoothstep(.0,.5,y)),storm.x); }
-float wet(float y){ return storm.x*smoothstep(storm.y+90.,storm.y-90.,y); }
+float wet(vec3 w){ return storm.x<=0.?0.:smoothstep(110.,-110.,w.y-storm.y+45.*sin(w.x*.0061+1.9*sin(w.z*.0043))+28.*sin(w.z*.017+w.x*.011)); }
 vec3 air(vec3 c,vec3 w,float d){
   if(storm.x<=0.) return c;
-  float g=dot(c,vec3(.25,.6,.15)),haze=1.-exp(-pow(d/storm.w*.6,3.));
+  float g=dot(c,vec3(.25,.6,.15)),haze=1.-exp(-pow(d/storm.w*mix(.40,.72,storm.x),3.));
   float rag=sin(w.x*.0023+1.7*sin(w.z*.0011))*sin(w.z*.0031+1.3*sin(w.x*.0017))+.4*sin(w.x*.0083+w.z*.0061);
   float cloud=.82*smoothstep(-160.,300.,w.y-storm.z+110.+170.*rag);
   c=mix(c,g*vec3(.86,.98,1.14)*(look==0?.74:.9)+.022,.72*storm.x);
@@ -47,7 +48,7 @@ void main(){
 // One flake or drop: a soft streak from where it was a moment ago to where it is, as a camera would record it.
 const FALL = [`
 layout(location=0) in vec4 s; ${WORLD}
-uniform mat4 m; uniform vec3 box,wind,seen[3],fallen; uniform vec2 px; uniform float time,far,rain,line,sort,shutter,size; out vec2 at; out float long_,r,a,z;
+uniform mat4 m; uniform vec3 box,wind,seen[3],fallen; uniform vec2 px; uniform float time,far,rain,line,sort,shutter,size,force; out vec2 at; out float long_,r,a,z;
 vec3 sway(vec3 p,float t){ float k=6.28*s.w; vec3 q=p/far; return far*(1.-rain*.93)*(vec3(sin(t*1.7+k*5.),.45*sin(t*2.3+k*9.),cos(t*1.4+k*7.))*.006+vec3(sin(q.y*8.+t*.8+q.z*5.),.5*sin(q.x*7.+t*.6),cos(q.y*7.-t*.7+q.x*6.))*.016); }
 void main(){
   int n=min(gl_InstanceID%4,2); float B=(n==0?box.x:n==1?box.y:box.z)*far; float pace=.6+.8*fract(s.w*7.3);
@@ -55,22 +56,29 @@ void main(){
   gl_Position=vec4(2,2,2,1); at=vec2(0); long_=r=a=z=0.;
   vec3 now=p+sway(p,time),was=now-(wind*far*pace*shutter+sway(p,time)-sway(p,time-shutter));
   vec4 A=m*vec4(now,1),C=m*vec4(was,1); float d=A.w; if(d<far*.045||C.w<far*.03) return;
-  // Snow above the line and rain below it, by the height that a place in the picture has where the camera looks.
-  float high=eye.y+(now.y-eye.y)*far/d,mine=sort<0.?1.:mix(smoothstep(line-110.,line+110.,high),1.-smoothstep(line-110.,line+110.,high),rain); if(mine<=.01) return;
+  // Snow above the line and rain below it. Close by, the height of the flake itself counts; further in, more and more the height of the slope behind it, so the change follows the mountain and not the picture. What lies far behind the resort does not count.
+  // Over a wide band both fall among each other: each has its own height at which it melts.
+  float mine=1.;
+  if(sort>=0.){
+    float z0=texelFetch(depth,ivec2(clamp(A.xy/A.w*.5+.5,0.,.999)*px*2.),0).r,g=away(z0),high=now.y;
+    if(z0<1.){ vec2 q=A.xy/A.w; high=mix(high,eye.y+dot(vec3(right.y,up.y,ahead.y),vec3((q.x+lens.z)/lens.x,(q.y+lens.w)/lens.y,1.))*g,smoothstep(.06,.24,d/g)*smoothstep(1.9,1.3,g/far)); }
+    mine=smoothstep(-.09,.09,(high-line)/520.+fract(s.w*91.7)-.5); if(rain>.5) mine=1.-mine; if(mine<=.01) return;
+  }
   vec2 e=A.xy/A.w*px,b=C.xy/C.w*px,dir=e-b; long_=length(dir); dir=long_>.01?dir/long_:vec2(0,1);
-  float fit=size*(.45+1.2*pow(fract(s.w*13.7),2.))*far*lens.y*px.y/d,least=mix(.95,.65,rain)*px.y/500.; r=clamp(fit,least,px.y*.016);
-  vec3 edge=abs(rel)*2.; a=mine*min(1.,pow(fit/least,1.5))*smoothstep(1.,.75,max(edge.x,max(edge.y,edge.z)))*smoothstep(.045,.14,d/far);
+  float fit=size*(.45+1.2*pow(fract(s.w*13.7),2.))*far*lens.y*px.y/d,least=mix(.95,.65,rain)*px.y/500.; r=clamp(fit,least,px.y*mix(.016,.0042,rain));
+  vec3 edge=abs(rel)*2.; a=mine*min(1.,pow(fit/least,mix(1.5,.75,force)))*smoothstep(1.,.75,max(edge.x,max(edge.y,edge.z)))*smoothstep(.045,.14,d/far);
   // What is spread over a longer streak, or out of focus close by, is fainter.
-  a*=mix(1.,.36,rain)*mix(1.,.38,smoothstep(px.y*.004,px.y*.015,r))*(rain>.5?1.:r*2./(r*2.+long_));
+  a*=mix(mix(.72,1.,force),mix(.26,.44,force),rain)*mix(1.,.38,smoothstep(px.y*.004,px.y*.015,r))*(rain>.5?1.:r*2./(r*2.+long_));
   vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; at=vec2(k.x*(r+1.),k.y*(long_*.5+r+1.)); z=d;
   vec2 spot=(e+b)*.5+vec2(-dir.y,dir.x)*at.x+dir*at.y; gl_Position=vec4(spot/px,0,1);
 }`, `
-${WORLD} uniform float far,rain; in vec2 at; in float long_,r,a,z; out vec4 o;
+${WORLD} uniform float far,rain; uniform int look; in vec2 at; in float long_,r,a,z; out vec4 o;
 void main(){
   float off=length(vec2(at.x,max(abs(at.y)-long_*.5,0.)))/r,soft=1.-smoothstep(.15,1.,off); if(soft<=0.) discard;
   // Behind a ridge there is nothing to see; close to the ground it fades instead of being cut.
   float room=(away(texelFetch(depth,ivec2(gl_FragCoord.xy),0).r)-z)/far; if(room<=0.) discard;
-  o=vec4(mix(vec3(.86,.91,1.),vec3(.66,.74,.86),rain),a*soft*min(1.,room*40.));
+  // On snow and paper a pale drop would not be seen, so there it is dark.
+  o=vec4(mix(look==0?vec3(.86,.91,1.):vec3(.97,.98,1.),look==0?vec3(.66,.74,.86):vec3(.27,.34,.45),rain),a*soft*min(1.,room*40.));
 }`];
 
 // The kept picture, put back with its depths.
@@ -157,32 +165,38 @@ export function createWeather(gl, program) {
     },
     close() { settle(flat); },
     /** sky: as in src/sky.ts. eye: the camera the picture was drawn with. count: flakes and drops at most. */
-    draw(now, sky, eye, far, count, { known, wide, look }) {
+    draw(now, sky, eye, far, count, { known, wide, look, to }) {
       const step = Math.min(0.1, Math.max(0, now - last) / 1000), ahead = eye.z.map((v) => -v); last = now; time = (time + step) % 3600;
       // What falls stays where it is in the valley while the camera moves. Zooming changes the size of the whole.
       const middle = BOX.map((b) => eye.at.map((v, i) => v + ahead[i] * far * b * 0.5));
       if (before) for (let n = 0; n < LAYERS; n++) for (let i = 0; i < 3; i++) seen[n][i] = (seen[n][i] - (middle[n][i] - before[n][i]) / (BOX[n] * far)) % 1;
       before = middle;
       // Stronger gusts drive it sideways, and come and go.
-      const gust = Math.min(80, sky.gustKmh ?? 15) / 80, blow = 1 + 0.35 * Math.sin(time * 0.5) + 0.2 * Math.sin(time * 1.3 + 1), side = (0.008 + 0.06 * gust) * blow;
-      const wind = { snow: [side * 0.9, -0.05, side * 0.35], rain: [side * 1.5, -0.46, side * 0.6] };
+      const gust = Math.min(90, sky.gustKmh ?? 15) / 90, blow = 1 + 0.35 * Math.sin(time * 0.5) + 0.2 * Math.sin(time * 1.3 + 1), side = (0.006 + 0.15 * gust ** 1.5) * blow, force = amount(sky);
+      const wind = { snow: [side * to[0], -0.05, side * to[1]], rain: [side * 1.7 * to[0], -0.40 - 0.1 * force, side * 1.7 * to[1]] };
       gl.viewport(0, 0, width, height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, scene); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, depth); gl.activeTexture(gl.TEXTURE0);
       const use = ({ p, u }) => { gl.useProgram(p); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.right, ...eye.x); gl.uniform3f(u.up, ...eye.y); gl.uniform3f(u.ahead, ...ahead); gl.uniform4f(u.lens, ...eye.lens); gl.uniform2f(u.ends, ...eye.ends); gl.uniform1i(u.depth, 3); gl.uniform1f(u.far, far); gl.uniform1f(u.time, time); };
-      use(veil); gl.uniform1i(veil.u.scene, 2); gl.uniform1f(veil.u.much, strength(sky)); gl.uniform1i(veil.u.look, look); gl.uniform1i(veil.u.known, 4); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, known); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(veil.u.side, wide); gl.uniform1f(veil.u.shroud, known ? shroud(sky) : 0); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      use(veil); gl.uniform1i(veil.u.scene, 2); gl.uniform1f(veil.u.much, 1.15 * force ** 1.5); gl.uniform1i(veil.u.look, look); gl.uniform1i(veil.u.known, 4); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, known); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(veil.u.side, wide); gl.uniform1f(veil.u.shroud, known ? shroud(sky) : 0); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
       use(fall); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(seeds);
       const { u } = fall; gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.box, ...BOX); gl.uniform3fv(u['seen[0]'], seen.flat()); gl.uniform2f(u.px, width / 2, height / 2); gl.uniform1f(u.line, sky.lineM ?? 0); gl.uniform1f(u.sort, sky.lineM === null ? -1 : 1);
       for (const [kind, much] of [['snow', sky.snowCm], ['rain', sky.rainMm]]) {
         fallen[kind] = fallen[kind].map((v, i) => v + wind[kind][i] * step);
         if (!much) continue;
-        gl.uniform3f(u.wind, ...wind[kind]); gl.uniform3f(u.fallen, ...fallen[kind]); gl.uniform1f(u.rain, +(kind === 'rain')); gl.uniform1f(u.shutter, kind === 'rain' ? 0.017 : 0.016); gl.uniform1f(u.size, kind === 'rain' ? 0.00024 : 0.00078);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(Math.min(MOST, count) * Math.min(1, 0.45 + much / 3)));
+        gl.uniform3f(u.wind, ...wind[kind]); gl.uniform3f(u.fallen, ...fallen[kind]); gl.uniform1f(u.rain, +(kind === 'rain')); gl.uniform1f(u.shutter, kind === 'rain' ? 0.017 : 0.011); gl.uniform1i(u.look, look); gl.uniform1f(u.force, force); gl.uniform1f(u.size, kind === 'rain' ? 0.00019 + 0.00008 * force : 0.00056 + 0.0005 * force);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(Math.min(MOST, count) * (0.05 + 0.95 * force ** 1.7)));
       }
       gl.depthMask(true); gl.disable(gl.BLEND);
     },
   };
 }
+/** Centimetres of snow and millimetres of rain in an hour from which it is moderate, and from which it is heavy. Provisional. */
+export const FALLS = { snowCm: [0.7, 2], rainMm: [2.5, 7.5] };
+/** 0 for light, 1 for moderate, 2 for heavy, by whichever falls harder. */
+export const falls = (sky) => Math.max(...Object.entries(FALLS).map(([k, limits]) => limits.filter((v) => sky[k] >= v).length));
+/** How much falls, from 0 to 1. The eye judges it by ratio: 0.2, 1 and 3 cm of snow an hour are 0.2, 0.7 and 1. */
+export const amount = (sky) => { const part = (v, most) => (v > 0 ? Math.min(1, Math.max(0, Math.log(v / 0.1) / Math.log(most / 0.1))) : 0); return sky ? Math.max(part(sky.snowCm, 3), part(sky.rainMm, 8)) : 0; };
 /** How thick the fog lies away from the open pistes, from 0 to 1: none in light snow, full in heavy snow. */
-export const shroud = (sky) => (sky ? 0.82 * Math.min(1, Math.max(0, (sky.snowCm - 0.5) / 0.7)) : 0);
-/** How bad it looks, from 0 to 1. */
-export const strength = (sky) => (sky ? Math.min(1, 0.72 + Math.max(sky.snowCm / 1.4, sky.rainMm / 2) * 0.14) : 0);
+export const shroud = (sky) => (sky ? 0.82 * Math.min(1, Math.max(0, (sky.snowCm - 0.7) / 1.3)) : 0);
+/** How grey and dim it is, from 0 to 1: in light snow the sky stays bright. */
+export const strength = (sky) => (sky ? 0.16 + 0.84 * amount(sky) ** 1.3 : 0);

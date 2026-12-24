@@ -519,7 +519,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #when span { display: block; }
   #when span::before { content: none; }
   #when small { display: block; }
-  #when .demo a { padding: 8px 18px 8px 0; }
+  #when .demo a { padding: 8px 13px 8px 0; }
   #camera { top: calc(var(--picture) - 50px); right: 10px; bottom: auto; }
   #hint, .fold { display: none; }
   #tools { gap: 6px; }

@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { createDetails } from './details.js';
 import { createMountain } from './mountain.js';
 import { TEXT } from './text.js';
+import { falls } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
 /** Elements are built from text, never from HTML: names come from other websites. */
@@ -720,11 +721,14 @@ function pick(p, move = true) {
   mountain?.choose(p?.runs ?? [], p?.verdict === 'avoid', move);
 }
 
-// ?weather=snow, rain, mixed or wind shows made-up weather, to see what it looks like on a dry day. The page says so.
+// ?weather= with one of these names shows made-up weather, to see what it looks like on a dry day. The page says so.
 const DEMOS = {
-  snow: () => ({ snowCm: 1.4, rainMm: 0, lineM: null, gustKmh: 45 }),
-  mixed: (r) => ({ snowCm: 1.4, rainMm: 2, lineM: Math.round((r.baseM + r.summitM) / 200) * 100, gustKmh: 35 }),
-  rain: () => ({ snowCm: 0, rainMm: 2.5, lineM: null, gustKmh: 30 }),
+  light: () => ({ snowCm: 0.2, rainMm: 0, lineM: null, gustKmh: 15 }),
+  snow: () => ({ snowCm: 1, rainMm: 0, lineM: null, gustKmh: 30 }),
+  heavy: () => ({ snowCm: 3, rainMm: 0, lineM: null, gustKmh: 55 }),
+  mixed: (r) => ({ snowCm: 1, rainMm: 1.4, lineM: Math.round((r.baseM + r.summitM) / 200) * 100, gustKmh: 25 }),
+  drizzle: () => ({ snowCm: 0, rainMm: 0.5, lineM: null, gustKmh: 15 }),
+  rain: () => ({ snowCm: 0, rainMm: 8, lineM: null, gustKmh: 40 }),
   wind: () => null,
 };
 const wanted = new URLSearchParams(location.search).get('weather'), demo = Object.hasOwn(DEMOS, wanted ?? '') ? DEMOS[wanted] : null;
@@ -748,11 +752,14 @@ async function load() {
       if (!sameRider) opened = new Set();
       picked = (spot && (spot.gate === undefined ? { ...spot, place: d.places.find((p) => p.id === spot.place.id) } : { ...spot, place: d.entrances[spot.gate] })) || (same && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || (same ? null : first());
       const o = d.summary.origin;
-      if (demo) { d.sky = demo(d.resort); d.gustKmh = d.sky?.gustKmh ?? 65; }
-      mountain?.weather(d.sky && { ...d.sky, cloudM: d.resort.summitM }, d.gustKmh);
+      if (demo) { d.sky = demo(d.resort); d.gustKmh = d.sky?.gustKmh ?? 75; d.windFromDeg = 315; }
+      mountain?.weather(d.sky && { ...d.sky, cloudM: d.resort.summitM }, d.gustKmh, d.windFromDeg);
       $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
       if (demo) $('when').append(el('span', 'demo', T.demo, el('small', '', ...[...Object.keys(DEMOS), ''].map((k) => { const a = el('a', k === wanted ? 'on' : '', T.demos[k]); a.href = k ? `?weather=${k}` : './'; return a; }))));
-      else if (d.sky) $('when').append(el('span', '', d.sky.lineM ? T.sleet(d.sky.lineM) : d.sky.snowCm ? T.snowing : T.raining));
+      else {
+        const now = [d.sky && (d.sky.lineM ? T.sleet(d.sky.lineM) : (d.sky.snowCm ? T.snowing : T.raining)[falls(d.sky)]), d.gustKmh >= 40 && T.windy(Math.round(d.gustKmh), d.windFromDeg ?? null)].filter(Boolean);
+        if (now.length) $('when').append(el('span', '', `${now.join(T.about.comma)}${T.forecastNow}`));
+      }
       way = null; if (S.mode === 'route') { picked = null; checkStops(); }
       reports = new Map([[d.resort.id, d]]); stats(); detail(); notices(); legend(); run(); list();
       if (relief) { mountain.load(t, d.resort.view, drawing(), relief); shown = t.resort; }
