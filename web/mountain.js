@@ -17,7 +17,6 @@ const GRADES = { green: [0.33, 0.83, 0.47], blue: [0.33, 0.6, 1], red: [1, 0.33,
 const EDGE = [0.96, 0.97, 1];
 /** Half the width of a piste on the ground, in metres. */
 const HALF = 5;
-const TRIAL = new URLSearchParams(location.search).get('lines');
 /** How far the end of a piste may move to meet another, in metres. */
 const JOIN = 25;
 /** How far from the end of a piste a lift may start or end for the line to reach it, in metres. */
@@ -517,26 +516,18 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     for (const [id, l] of lifts) if (!style.lifts.get(id)) stroke(l, LIFT, 0.4 * soft(id), 0.9, { dots: 7 });
     for (const [id, r] of runs) if (!isOpen(id)) stroke(r, dark(id) || !style.grades ? PALE : colourOf(id), 0.62 * soft(id), 1.1, { dots: 7 });
     // As on a printed map: first a dark edge under everything that is open, then the colours, so crossings stay clean. The best on top.
-    const open = [...runs].filter(([id]) => isOpen(id)).sort(([a], [b]) => (look_(a) === 'good') - (look_(b) === 'good')), size = (id) => (style.grades || look_(id) === 'good' ? 2.1 : 1.6);
+    const open = [...runs].filter(([id]) => isOpen(id)).sort(([a], [b]) => (look_(a) === 'good') - (look_(b) === 'good'));
     // By night the pistes that suit are lit, and their light falls on the snow beside them.
     if (dress === 0 && !style.grades && !style.route) { gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX); for (const [id, r] of open) if (look_(id) === 'good') glow(r, GOLD, 0.42 * soft(id), phone() ? 30 : 52); gl.blendEquation(gl.FUNC_ADD); line(); }
     const best = (id) => style.grades || look_(id) === 'good';
-    if (TRIAL === 'a') { // Weight says what matters: the pistes that suit are bands, the rest thin lines.
-      for (const [id, r] of open) best(id) ? stroke(r, dark(id) ? EDGE : NIGHT, 0.55 * soft(id), 2, { metres: HALF, extra: 1 }) : stroke(r, NIGHT, 0.4 * soft(id), 1.1, { metres: HALF * 0.4, extra: 0.9 });
-      for (const [id, r] of open) best(id) ? stroke(r, colourOf(id), soft(id), 2, { metres: HALF, arrows: 70, behind: 0.22 * soft(id) }) : stroke(r, colourOf(id), soft(id), 1.1, { metres: HALF * 0.4, behind: 0.18 * soft(id) });
-    } else if (TRIAL === 'b') { // Dyed into the snow: a soft band that keeps the shading under it, and a fine line to read.
-      for (const [id, r] of open) stroke(r, colourOf(id), (best(id) ? (dress ? 0.8 : 0.5) : dress ? 0.5 : 0.28) * soft(id), 2.4, { metres: HALF * 1.5, feather: 0.6, mode: dress ? 'mul' : 'add' });
-      for (const [id, r] of open) stroke(r, colourOf(id), soft(id), best(id) ? 1.25 : 0.9, { metres: HALF * (best(id) ? 0.3 : 0.2), behind: 0.2 * soft(id) });
-    } else if (TRIAL === 'c') { // A brush: soft edges, a width that breathes, a soft shadow in place of a hard edge.
-      for (const [id, r] of open) stroke(r, NIGHT, (dress ? 0.2 : 0.45) * soft(id), best(id) ? 2 : 1.3, { metres: HALF * (best(id) ? 1 : 0.6), extra: 3, feather: 0.8, wob: 0.2 });
-      for (const [id, r] of open) stroke(r, colourOf(id), (best(id) ? 0.95 : 0.85) * soft(id), best(id) ? 2 : 1.3, { metres: HALF * (best(id) ? 1 : 0.6), feather: 0.4, wob: 0.2, behind: 0.2 * soft(id) });
-    } else {
-    for (const [id, r] of open) dark(id) ? stroke(r, EDGE, soft(id), size(id), { metres: HALF, extra: 1.3 }) : stroke(r, NIGHT, 0.8 * soft(id), size(id), { metres: HALF, extra: 1.6 });
-    for (const [id, r] of open) stroke(r, colourOf(id), soft(id), size(id), { metres: HALF, arrows: 70, behind: 0.22 * soft(id) });
-    }
-    for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 2.1, { metres: HALF, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }
-    if (TRIAL) { for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); stroke(l, NIGHT, (TRIAL === 'a' ? 0.5 : 0.3) * dim, 0.75, { extra: TRIAL === 'a' ? 1 : 2.2, feather: TRIAL === 'a' ? 0 : 0.8 }); stroke(l, LIFT, dim, 0.75, { behind: 0.3 * dim }); } } else
-    for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id), thin = phone() ? 1.15 : 1; stroke(l, NIGHT, 0.8 * dim, thin, { extra: phone() ? 2 : 1.3 }); stroke(l, LIFT, dim, thin, { behind: 0.3 * dim }); }
+    // Dyed into the snow: a soft band that keeps the shading of the ground under it (by night, light that falls on it), and a fine line to read.
+    // A black piste cannot be light, so by night its band is pale.
+    for (const [id, r] of open) stroke(r, dark(id) && !dress ? PALE : colourOf(id), (best(id) ? (dress ? 0.8 : 0.5) : dress ? 0.5 : 0.28) * soft(id), 2.4, { metres: HALF * 1.5, feather: 0.6, mode: dress ? 'mul' : 'add' });
+    for (const [id, r] of open) if (dark(id) && !dress) stroke(r, EDGE, 0.8 * soft(id), 1.25, { metres: HALF * 0.3, extra: 1 });
+    for (const [id, r] of open) stroke(r, colourOf(id), soft(id), best(id) ? 1.25 : 0.9, { metres: HALF * (best(id) ? 0.3 : 0.2), arrows: 70, behind: 0.2 * soft(id) });
+    for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 1.7, { metres: HALF * 0.6, feather: 0.35, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }
+    // A lift is a cable: thin and straight, with a soft shadow in place of an edge.
+    for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); stroke(l, NIGHT, 0.3 * dim, 0.75, { extra: 2.2, feather: 0.8 }); stroke(l, LIFT, dim, 0.75, { behind: 0.3 * dim }); }
     const over = pointed && !chosen.ids.includes(pointed) ? lineOf(pointed) : null;
     if (over) { stroke(over, EDGE, 0.95, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, extra: 1.6, behind: 0.3 }); stroke(over, lifts.has(pointed) ? LIFT : dark(pointed) ? GRADES.black : colourOf(pointed), 1, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, arrows: lifts.has(pointed) ? 0 : 70 }); }
     const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = chosen.ids[0], picked = chosen.ids.map(lineOf).filter(Boolean), lift = lifts.has(first), on = lift ? LIFT : style.grades ? colourOf(first) : chosen.warn ? WARN : GOLD;

@@ -37,11 +37,13 @@ On the mountain:
 
 | Line | Width | Notes |
 |---|---|---|
-| Open piste | 5 m on the ground, never under 2.1 px (1.6 px for pistes that neither suit nor are graded); 55% of that on a phone | A darker edge under every open piste keeps crossings clean. Arrows point downhill once the line is wide enough |
-| What to avoid | drawn over its piste, only along the flat or steep part | |
-| Lift | 1 px, straight, with a round station at both ends | Always thinner than a piste |
+| Open piste | A soft band 7.5 m wide on the ground (never under 2.4 px), and in it a fine line: 1.25 px for pistes that suit or are graded, 0.9 px for the rest; 55% of that on a phone | The band is dyed into the ground: by day and on the map it darkens what is under it, so shading and contours show through; by night it is light that falls on the snow. No dark edge. Arrows point downhill once the fine line is wide enough |
+| What to avoid | a soft-edged line over its piste, only along the flat or steep part | |
+| Lift | 0.75 px, straight, with a round station at both ends and a soft shadow | A cable: always thinner than a piste |
 | Closed | 1.1 px, dotted | |
-| Chosen | 2.6 px with a white edge, drawn on over a second | Pointed at: the same, at once |
+| Chosen, pointed at, the route | a firm line with an edge: 2.6 px with a white edge, drawn on over a second (pointed at: at once); the route 3 px | |
+
+Soft for the many, firm for the one: what is only there steps into the picture, what was asked about stands on it. Importance is shown by strength of colour and the fine line, not by making everything wide.
 
 Lines far behind what is looked at fade towards the air of the look, as the mountain does.
 
