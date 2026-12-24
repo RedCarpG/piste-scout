@@ -1153,9 +1153,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
 
   return {
-    /** Shows another resort. `next` as in show(). */
-    async load(t, first, next) {
-      const r = await readRelief(`terrain/${t.resort}.relief.gz`);
+    read: (resort) => readRelief(`terrain/${resort}.relief.gz`),
+    /** Shows another resort, with what read() gave. `next` as in show(). */
+    load(t, first, next, r) {
       relief = r; terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
       pointed = null; held = new Map(); build(); measure(); camera = home(); kick();
       // The mountain is there already; the finer part follows when it has arrived.
@@ -1167,6 +1167,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     },
     /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; place: { arrive, leave }, each [{ id, from, to, open }], what leads to a chosen place and away from it, or null; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
     show(next) { style = next; kick(); },
+    /** Paints what has changed at once instead of with the next picture. */
+    now() { if (dirty && relief && !gl.isContextLost()) { cancelAnimationFrame(frame); tick(performance.now()); } },
     choose(ids, warn, move) {
       chosen = { ids, warn, at: performance.now() };
       const points = ids.map(lineOf).filter(Boolean).flatMap((r) => r.path);

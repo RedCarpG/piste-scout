@@ -126,6 +126,8 @@ Every control answers in the same four ways.
 | On, or chosen | Lit fill in a switch; gold words and a gold line under a row; a plate with a ring around a name |
 
 - Changes take 120 ms; names on the mountain fade over 220 ms; the camera flies for about a second. Nothing bounces. With "reduce motion" set, everything changes at once.
+- Nothing jumps or flashes. Whatever changes more than its own button (whose map it is, board and level, colours, look, part, language, resort, signs) goes through `smoothly()` in `web/app.js`: the old picture, mountain included, fades into the new one in 320 ms, and blocks that move slide there. What is chosen stays chosen and the camera stays where it is. A word like "Loading" shows only when something takes longer than 600 ms.
+- A switch stands next to what it changes. "All pistes / For me" is the first line of the key, and board, level and colours open right beside and below it.
 - A choice shows at once in the control; the mountain follows.
 - What cannot be used is absent, not grey.
 - While data loads, the line under the resort's name says so; when it fails, it says so there in the warning colour, in words. No pop-ups.
