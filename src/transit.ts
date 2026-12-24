@@ -22,7 +22,6 @@ interface Halt { kind: 'bus' | 'train'; name: string; at: LonLat; /** Entrance i
 interface Travel { bus: SkiBus | null; halts: Halt[] }
 interface Day { date: string; weekday: number; holiday: boolean }
 
-const NICE: LonLat = [7.2656, 43.7095];
 const rest = (d: Day) => d.weekday === 0 || d.holiday, friday = (d: Day) => d.weekday === 5 && !d.holiday, saturday = (d: Day) => d.weekday === 6 && !d.holiday;
 /** Saturdays with the timetable for school holidays, marked one by one in the leaflet. */
 const HOLIDAY_SATURDAYS = ['2026-12-19', '2026-12-26', '2027-01-02', '2027-02-06', '2027-02-13', '2027-02-20', '2027-02-27', '2027-03-06', '2027-04-03', '2027-04-10', '2027-04-17'];
@@ -104,9 +103,7 @@ export function transit(resort: string, lang: Lang, now = new Date()) {
   }) : [];
   return {
     checked: CHECKED,
-    bus: b && { name: b.name, minutes: b.minutes, single: b.single, both: b.both, book: b.book, timetable: b.timetable, town: b.town, airport: b.airport, ways: b.ways.map((w) => w[lang]), from: b.from, to: b.to, days },
-    /** Where the ski bus starts: far outside the map. */
-    origin: b && { name: lang === 'zh' ? '尼斯' : 'Nice', at: NICE },
+    bus: b && { name: b.name, city: lang === 'zh' ? '尼斯' : 'Nice', minutes: b.minutes, single: b.single, both: b.both, book: b.book, timetable: b.timetable, town: b.town, airport: b.airport, ways: b.ways.map((w) => w[lang]), from: b.from, to: b.to, days },
     halts: t.halts.map(({ lines, part = null, ...h }) => ({ ...h, part, lines: lines.map((l) => ({ name: l.name[lang], url: l.url, text: (typeof l.text === 'function' ? l.text(today) : l.text)[lang] })) })),
   };
 }
