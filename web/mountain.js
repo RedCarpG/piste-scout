@@ -17,6 +17,7 @@ const GRADES = { green: [0.33, 0.83, 0.47], blue: [0.33, 0.6, 1], red: [1, 0.33,
 const EDGE = [0.96, 0.97, 1];
 /** Half the width of a piste on the ground, in metres. */
 const HALF = 5;
+const TRIAL = new URLSearchParams(location.search).get('lines');
 /** How far the end of a piste may move to meet another, in metres. */
 const JOIN = 25;
 /** How far from the end of a piste a lift may start or end for the line to reach it, in metres. */
@@ -198,17 +199,18 @@ void main(){
   // Half a line's width further at both ends, for the round end.
   c.xy+=(vec2(-q.y,q.x)*e.x+q*e.z)*wide/px*c.w; c.z-=.0012*c.w; gl_Position=c; x=e.x; t=e.y; end=abs(e.z);
 }`, `
-in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows,reach; uniform vec3 mist; out vec4 o;
+in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows,reach,feather,wob,mul; uniform vec3 mist; out vec4 o;
 void main(){
   float m=max(fwidth(t),1e-3),off=length(vec2(x,max(end,max(cut.x-t,t-cut.y)/(wide*m))));
+  off*=1.+wob*(sin(t*.043)+sin(t*.0171+1.7)+sin(t*.11+4.))*.33;
   if(off>1.) discard;
-  float a=col.a*(1.-smoothstep(1.-1.4/wide,1.,off)); vec3 c=col.rgb;
+  float a=col.a*(1.-smoothstep(1.-max(1.4/wide,feather),1.,off)); vec3 c=col.rgb;
   // Dots and arrows keep about the same size on the screen: their spacing doubles as the view moves away.
   if(dots>0.){ float s=exp2(ceil(log2(m*dots))); a*=1.-smoothstep(-.6,.6,abs(fract(t/s)-.5)*s/m-s/m*.24); }
   if(arrows>0.){ float s=exp2(ceil(log2(m*arrows))),k=abs(fract((t+abs(x)*wide*m*.7)/s)-.5)*s/m; c=mix(c,c*.18,.75*(1.-smoothstep(.7,1.7,k))*smoothstep(4.5,7.,wide)*(1.-smoothstep(.55,.75,abs(x)))); }
   // Lines far behind what is looked at fade into the air, like the mountain under them.
   float k=smoothstep(reach*1.05,reach*2.3,deep); c=mix(c,mix(mist,c,.45),k); a*=1.-.3*k;
-  o=vec4(c,a);
+  o=mul>0.?vec4(mix(vec3(1),c,a),1):vec4(c,a);
 }`];
 // Round spots along a line, combined by taking the brightest: bends do not add up to bright knots.
 const GLOW = [`
@@ -476,13 +478,15 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   /** Fewer pixels while it moves, on computers that would stutter otherwise. */
   const scale = () => (slow && late ? 1 : Math.min(2, devicePixelRatio || 1));
   /** metres: half the width on the ground. dots, arrows: about how many pixels apart. */
-  function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0 } = {}) {
+  function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0, feather = 0, wob = 0, mode = '' } = {}) {
     const { u } = P.line, k = scale(), slim = phone() && metres ? 0.55 : 1; // pistes, not lifts, are thinner on a phone
     gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * slim); gl.uniform1f(u.extra, extra * k * (phone() ? 0.6 : 1));
-    gl.uniform1f(u.metres, (metres * slim * eye.lens[1] * canvas.height) / 2);
+    gl.uniform1f(u.metres, (metres * slim * eye.lens[1] * canvas.height) / 2); gl.uniform1f(u.feather, feather); gl.uniform1f(u.wob, wob); gl.uniform1f(u.mul, +(mode === 'mul'));
+    if (mode === 'mul') gl.blendFunc(gl.DST_COLOR, gl.ZERO); if (mode === 'add') gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     // Faint where a ridge hides it, so a piste never seems to end.
     if (behind) { gl.disable(gl.DEPTH_TEST); gl.uniform4f(u.col, ...colour, behind); gl.drawArrays(gl.TRIANGLE_STRIP, o.first, o.count); gl.enable(gl.DEPTH_TEST); }
     gl.uniform4f(u.col, ...colour, alpha); gl.drawArrays(gl.TRIANGLE_STRIP, o.first, o.count);
+    if (mode) gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   }
   function glow(o, colour, strength, size, to = 1e9, from = -1) {
     const { u } = P.glow;
@@ -516,9 +520,22 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const open = [...runs].filter(([id]) => isOpen(id)).sort(([a], [b]) => (look_(a) === 'good') - (look_(b) === 'good')), size = (id) => (style.grades || look_(id) === 'good' ? 2.1 : 1.6);
     // By night the pistes that suit are lit, and their light falls on the snow beside them.
     if (dress === 0 && !style.grades && !style.route) { gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX); for (const [id, r] of open) if (look_(id) === 'good') glow(r, GOLD, 0.42 * soft(id), phone() ? 30 : 52); gl.blendEquation(gl.FUNC_ADD); line(); }
+    const best = (id) => style.grades || look_(id) === 'good';
+    if (TRIAL === 'a') { // Weight says what matters: the pistes that suit are bands, the rest thin lines.
+      for (const [id, r] of open) best(id) ? stroke(r, dark(id) ? EDGE : NIGHT, 0.55 * soft(id), 2, { metres: HALF, extra: 1 }) : stroke(r, NIGHT, 0.4 * soft(id), 1.1, { metres: HALF * 0.4, extra: 0.9 });
+      for (const [id, r] of open) best(id) ? stroke(r, colourOf(id), soft(id), 2, { metres: HALF, arrows: 70, behind: 0.22 * soft(id) }) : stroke(r, colourOf(id), soft(id), 1.1, { metres: HALF * 0.4, behind: 0.18 * soft(id) });
+    } else if (TRIAL === 'b') { // Dyed into the snow: a soft band that keeps the shading under it, and a fine line to read.
+      for (const [id, r] of open) stroke(r, colourOf(id), (best(id) ? (dress ? 0.8 : 0.5) : dress ? 0.5 : 0.28) * soft(id), 2.4, { metres: HALF * 1.5, feather: 0.6, mode: dress ? 'mul' : 'add' });
+      for (const [id, r] of open) stroke(r, colourOf(id), soft(id), best(id) ? 1.25 : 0.9, { metres: HALF * (best(id) ? 0.3 : 0.2), behind: 0.2 * soft(id) });
+    } else if (TRIAL === 'c') { // A brush: soft edges, a width that breathes, a soft shadow in place of a hard edge.
+      for (const [id, r] of open) stroke(r, NIGHT, (dress ? 0.2 : 0.45) * soft(id), best(id) ? 2 : 1.3, { metres: HALF * (best(id) ? 1 : 0.6), extra: 3, feather: 0.8, wob: 0.2 });
+      for (const [id, r] of open) stroke(r, colourOf(id), (best(id) ? 0.95 : 0.85) * soft(id), best(id) ? 2 : 1.3, { metres: HALF * (best(id) ? 1 : 0.6), feather: 0.4, wob: 0.2, behind: 0.2 * soft(id) });
+    } else {
     for (const [id, r] of open) dark(id) ? stroke(r, EDGE, soft(id), size(id), { metres: HALF, extra: 1.3 }) : stroke(r, NIGHT, 0.8 * soft(id), size(id), { metres: HALF, extra: 1.6 });
     for (const [id, r] of open) stroke(r, colourOf(id), soft(id), size(id), { metres: HALF, arrows: 70, behind: 0.22 * soft(id) });
+    }
     for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 2.1, { metres: HALF, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }
+    if (TRIAL) { for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); stroke(l, NIGHT, (TRIAL === 'a' ? 0.5 : 0.3) * dim, 0.75, { extra: TRIAL === 'a' ? 1 : 2.2, feather: TRIAL === 'a' ? 0 : 0.8 }); stroke(l, LIFT, dim, 0.75, { behind: 0.3 * dim }); } } else
     for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id), thin = phone() ? 1.15 : 1; stroke(l, NIGHT, 0.8 * dim, thin, { extra: phone() ? 2 : 1.3 }); stroke(l, LIFT, dim, thin, { behind: 0.3 * dim }); }
     const over = pointed && !chosen.ids.includes(pointed) ? lineOf(pointed) : null;
     if (over) { stroke(over, EDGE, 0.95, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, extra: 1.6, behind: 0.3 }); stroke(over, lifts.has(pointed) ? LIFT : dark(pointed) ? GRADES.black : colourOf(pointed), 1, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, arrows: lifts.has(pointed) ? 0 : 70 }); }
