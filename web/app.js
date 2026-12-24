@@ -281,11 +281,11 @@ document.addEventListener('show-camera', (e) => {
   if (live !== `camera:${i}`) watch(i);
   if (data.cameras[i].at) mountain?.visit(data.cameras[i].at);
 });
-/** Nothing chosen any more, and the whole resort in the picture. */
+/** Nothing chosen any more. The view stays where the reader has put it; the button brings the whole resort back. */
 function leave() {
   if (!data) return;
   picked = null;
-  run(); list(); mountain.show(drawing()); mountain.choose([], false, false); mountain.home();
+  run(); list(); mountain?.show(drawing()); mountain?.choose([], false, false);
 }
 function gateBox(box, i) {
   const e = data.entrances[i];
@@ -376,7 +376,7 @@ function routeList() {
   const more = el('p', 'go', all.length < 8 ? button('', () => { all.push(''); list(); }, T.addStop) : null, all.at(-1) !== all[0] && all.length < 8 ? button('', () => { if (all.at(-1) === '') all.pop(); all.push(all[0]); list(); plan(); }, T.back) : null);
   const rows = way?.ok ? way.steps.map((s, i) => {
     const id = s.id, warn = [s.walkM && T.walk(s.walkM), s.flatM && T.flatPart(s.flatM), s.steepPct && T.steepPart(s.steepPct), s.unknown && T.stateUnknown].filter(Boolean);
-    const b = button(picked?.runs.includes(id) ? 'on' : '', () => { if (picked?.runs.includes(id)) { picked = null; run(); list(); mountain?.choose([], false, false); mountain?.home(); } else pick(found(id)); },
+    const b = button(picked?.runs.includes(id) ? 'on' : '', () => { if (picked?.runs.includes(id)) { picked = null; run(); list(); mountain?.choose([], false, false); } else pick(found(id)); },
       el('i', `number ${s.kind}`, String(i + 1)), el('span', '', s.kind === 'run' ? grade(s.difficulty) : null, stepName(s), el('small', '', s.kind === 'lift' ? (s.down ? T.downBy : T.up)(s.toM) : `${T[s.difficulty] ?? T.noGrade}${S.lang === 'zh' ? '，' : ', '}${T.down(s.toM)}`), warn.length ? el('small', 'bad', warn.join(T.stop)) : null),
       el('em', '', s.lengthM >= 1000 ? `${(s.lengthM / 1000).toFixed(1)} km` : `${s.lengthM} m`));
     return el('li', '', b);
