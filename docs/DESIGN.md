@@ -84,7 +84,8 @@ By night everything built takes the same moonlight as the trees. On the printed 
 - Corners: 10 px for a panel, 7 px for what sits inside one, half the height for names and numbers. Nothing else is rounded.
 - Type: Jost. 13 px names on the mountain (11.5 on a phone), 14 px secondary, 15 px body, 17 to 25 px headings, 34 px figures, 46 and 92 px for the one name and the one number that matter. Weight 300 for the large sizes, 400 for text, 500 to 600 for what is on or chosen. Numbers have equal widths.
 - A camera opens a small window beside its sign, never over it. It stays with the sign while the mountain moves; the cross, Escape or a click on the mountain closes it. A stop opens the same window with its timetable; on a phone that one always hangs below its sign, because it is tall. There is no other window of this kind.
-- Nothing is pinned to the edge of the picture. A place far outside the map (Nice) is named in the window of the stop that serves it. While its kind is switched on, every stop of the part that is shown is also in the key, below the entrances: choosing it there opens its window and brings it into the picture.
+- Nothing is pinned to the edge of the picture. A place far outside the map (Nice) is named in the window of the stop that serves it. The key is a table: a quiet word on the left (pistes, lifts, start, stops, show), its signs on the right, all beginning on one line, one kind to a row.
+- While its kind is switched on, every stop of the part that is shown is also in the key, below the entrances: choosing it there opens its window and brings it into the picture.
 - Panels over the picture are glass (`--glass`) with a hairline and a soft shadow. They never get a solid fill: the mountain is the page.
 
 ## Controls
