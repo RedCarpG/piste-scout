@@ -176,7 +176,7 @@ function chrome() {
   T = TEXT[S.lang];
   document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
   for (const e of document.querySelectorAll('[data-label]')) e.setAttribute('aria-label', T[e.dataset.label]);
-  $('resort').replaceChildren(chooser('', T.resort, S.resort, [['', resorts.map((r) => [r.id, r.name])]], (v) => { S.resort = v; load(); }));
+  $('resort').replaceChildren(chooser('', T.resort, S.resort, [...Map.groupBy(resorts, (r) => r.group)].map(([name, rs]) => [name, rs.map((r) => [r.id, r.name])]), (v) => { S.resort = v; load(); }));
   tabs('mode', ['pistes', 'route']); document.body.dataset.mode = S.mode; document.body.dataset.suit = S.suit;
   tabs('discipline', ['snowboard', 'ski']); tabs('level', ['beginner', 'intermediate', 'advanced']); tabs('colour', ['fit', 'grade']);
   choices('suit', [[false, T.everything], [true, T.mine]], S.suit, (v) => { S.suit = v; load(); });
@@ -580,7 +580,7 @@ function compare(reports) {
   $('resorts').replaceChildren(el('h2', '', T.resorts), el('div', 'scroll', el('table', '', el('thead', '', el('tr', '', ...[T.resort, T.lifts, T.pistes, T.depth, T.avalanche, S.suit ? T.good : null].filter(Boolean).map((x) => el('th', '', x)))),
     el('tbody', '', ...resorts.map((r) => {
       const x = reports.get(r.id), d = x?.summary.data, none = d?.state === 'no_report', depth = d?.snowSummitCm ?? d?.snowBaseCm;
-      const go = button('', () => { if (S.resort !== r.id) { S.resort = r.id; load(); } scrollTo({ top: 0 }); }, r.name);
+      const go = button('', () => { if (S.resort !== r.id) { S.resort = r.id; load(); } scrollTo({ top: 0 }); }, r.name, r.group && el('small', '', r.group));
       return el('tr', r.id === S.resort ? 'here' : '', el('th', '', go), ...(!x ? ['…', '', '', '', ''].map((v) => cell(v)) : [
         cell(!d ? '–' : none ? T.noReport : `${d.liftsOpen ?? '?'}/${d.liftsTotal ?? '?'}`), cell(!d || none ? '–' : `${d.pistesOpen ?? '?'}/${d.pistesTotal ?? '?'}`), cell(none || depth === null || depth === undefined ? '–' : `${depth} cm`),
         cell(x.avalanche.data ? T.levelOf(x.avalanche.data.level) : '–'), ...(S.suit ? [cell(x.detail.ok ? T.count(x.pistes.filter((p) => running(p.state) && p.verdict === 'good').length) : '–')] : [])]));
@@ -590,7 +590,7 @@ function compare(reports) {
 function about() {
   const A = T.about, close = button('close', () => $('about').close(), '×'), head = el('h2', '', 'Piste Scout');
   close.setAttribute('aria-label', T.close); head.id = 'about-name';
-  const names = resorts.map((r) => r.name);
+  const names = [...Map.groupBy(resorts, (r) => r.group)].flatMap(([name, rs]) => (name ? [T.places(name, rs.map((r) => r.name))] : rs.map((r) => r.name)));
   $('about').replaceChildren(el('header', '', head, close), el('p', '', A.what),
     el('dl', '', ...[[A.resorts, [names.join(A.comma)]], [A.fresh, [A.freshText]], [A.official, [A.officialText]],
       [A.data, [el('ul', '', ...A.sources.map(([what, name, href, licence]) => el('li', '', `${what}${A.colon}`, link(name, href), licence && ` ${licence}`)))]],

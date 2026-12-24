@@ -1,5 +1,5 @@
 import type { GetJson } from './http.ts';
-import type { Detail, OpenState, Resort, Snapshot, Sourced } from './types.ts';
+import type { Detail, OpenState, Resort, Snapshot, Sourced, Summary } from './types.ts';
 import * as liftradar from './sources/liftradar.ts';
 import * as openmeteo from './sources/openmeteo.ts';
 import * as openpiste from './sources/openpiste.ts';
@@ -39,18 +39,31 @@ function newer<T extends { name: string; state: OpenState }>(old: T[], now: T[])
   ];
 }
 const update = (old: Detail, now: Detail): Detail => ({ lifts: newer(old.lifts, now.lifts), pistes: newer(old.pistes, now.pistes) });
+const within = <T extends { name: string }>(all: T[], some: T[]): T[] => { const names = new Set(some.map((x) => key(x.name))); return all.filter((x) => names.has(key(x.name))); };
+
+/** The report of a whole valley, with the lifts and pistes of one place in it counted from its own list. Snow depths stay those of the valley. */
+function ownCounts(whole: Snapshot['summary'], detail: Snapshot['detail']): Snapshot['summary'] {
+  if (!whole.ok || whole.data.state === 'no_report') return whole;
+  const none = { liftsOpen: null, liftsTotal: null, pistesOpen: null, pistesTotal: null };
+  if (!detail.ok) return { ...whole, data: { ...whole.data, ...none } };
+  const { lifts, pistes } = detail.data, runs = (xs: { state: OpenState }[]) => xs.filter((x) => x.state === 'open' || x.state === 'scheduled').length, liftsOpen = runs(lifts);
+  const state: Summary['state'] = lifts.length && lifts.every((l) => l.state === 'closed') ? 'closed' : whole.data.state;
+  return { ...whole, stale: whole.stale || detail.stale, data: { ...whole.data, state, liftsOpen, liftsTotal: lifts.length, pistesOpen: runs(pistes), pistesTotal: pistes.length } };
+}
 
 export async function collect(r: Resort, get: GetJson, last?: Snapshot): Promise<Snapshot> {
-  const lr = liftradar.resortUrl(r.liftradar);
+  const lr = liftradar.resortUrl(r.liftradar), sectors = r.shared?.sectors;
   const detail = async (): Promise<Snapshot['detail']> => {
     const [first, second] = await Promise.all([
-      read(get, 'open-piste', openpiste.url(r.openpiste), openpiste.parse),
+      read(get, 'open-piste', openpiste.url(r.openpiste), (body) => openpiste.parse(body, sectors)),
       read(get, 'LiftRadar', liftradar.detailsUrl(r.liftradar), liftradar.parseDetails),
     ]);
+    // LiftRadar does not say which part of a valley a lift is in, so there it only updates what open-piste lists.
+    if (sectors && second.ok && first.ok) second.data = { lifts: within(second.data.lifts, first.data.lifts), pistes: within(second.data.pistes, first.data.pistes) };
     if (first.ok && second.ok) return when(second) > when(first) ? { ...second, source: 'LiftRadar + open-piste', data: update(first.data, second.data) } : first;
     if (first.ok) return first;
-    if (second.ok) return second;
-    const error = first.error === second.error ? first.error : `${first.error}; ${second.error}`;
+    if (second.ok && !sectors) return second;
+    const error = second.ok || first.error === second.error ? first.error : `${first.error}; ${second.error}`;
     return fallback(last?.detail, error) ?? { ok: false, source: 'open-piste and LiftRadar', url: first.url, error };
   };
   // One after the other: both come from the same file, so the second read is served from the cache.
@@ -60,5 +73,5 @@ export async function collect(r: Resort, get: GetJson, last?: Snapshot): Promise
     detail(),
     read(get, 'Open-Meteo', openmeteo.url(r), openmeteo.parse, last?.weather),
   ]);
-  return { resort: r.id, summary, avalanche, detail: det, weather };
+  return { resort: r.id, summary: sectors ? ownCounts(summary, det) : summary, avalanche, detail: det, weather };
 }

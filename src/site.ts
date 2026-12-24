@@ -59,7 +59,7 @@ export function site(store: Store, base: string, fetcher: typeof fetch) {
   const noteKey = (id: string) => `piste-scout crowd ${id} ${parisDay()}`;
   return {
     here: true,
-    resorts: async () => ({ defaults: {} as Record<string, unknown>, resorts: RESORTS.map(({ id, name }) => ({ id, name })) }),
+    resorts: async () => ({ defaults: {} as Record<string, unknown>, resorts: RESORTS.map(({ id, name, shared }) => ({ id, name, group: shared?.name ?? '' })) }),
     terrain: (id: string) => file<TerrainFile>(`terrain/${find(id).id}.json`),
     async report(id: string, rider: Rider, lang: Lang) {
       const r = find(id), key = `piste-scout last ${id}`, last = load<Snapshot>(store, key) ?? undefined;
