@@ -657,11 +657,14 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 3, 36]].forEach(([at, size, from]) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 48, from); });
   }
 
+  // The canvas may be taller than the picture it was made for: `base` is the height the picture keeps, `drop` how far down in the canvas it stands. 0: the whole canvas.
+  let base = 0, drop = 0;
+  const high = () => base || canvas.clientHeight;
   function look(c = camera) {
     const a = c.from * RAD, e = c.above * RAD, middle = [c.x, c.y, c.z];
     const at = [c.x + Math.sin(a) * Math.cos(e) * c.far, c.y + Math.sin(e) * c.far, c.z - Math.cos(a) * Math.cos(e) * c.far];
-    const z = unit(sub(at, middle)), x = unit(cross([0, 1, 0], z)), y = cross(z, x), f = 1 / Math.tan(17 * RAD), wide = canvas.clientWidth / canvas.clientHeight;
-    const near = c.far * 0.03, end = 60_000, ox = phone() ? 0 : -0.02, oy = phone() ? 0.02 : tall() ? -0.38 : -0.04;
+    const z = unit(sub(at, middle)), x = unit(cross([0, 1, 0], z)), y = cross(z, x), f = (1 / Math.tan(17 * RAD)) * (high() / canvas.clientHeight), wide = canvas.clientWidth / canvas.clientHeight;
+    const near = c.far * 0.03, end = 60_000, ox = phone() ? 0 : -0.02, oy = (high() * (1 + (phone() ? 0.02 : tall() ? -0.38 : -0.04)) + 2 * drop) / canvas.clientHeight - 1;
     const V = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, at), -dot(y, at), -dot(z, at), 1]);
     const lens = new Float32Array([f / wide, 0, 0, 0, 0, f, 0, 0, ox, oy, (end + near) / (near - end), -1, 0, 0, (2 * end * near) / (near - end), 0]);
     return { m: multiply(lens, V), at, x, y, z, lens: [f / wide, f, ox, oy], ends: [near, end] };
@@ -673,12 +676,12 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   /** The nearest camera that has every one of these points in the free part of the picture. */
   function frameOf(points, from, above, least = 0, left = 0.19) {
     const range = (i) => { const v = points.map((p) => p[i]); return [Math.min(...v), Math.max(...v)]; }, mid = ([a, b]) => (a + b) / 2;
-    const c = { x: mid(range(0)), y: mid(range(1)), z: mid(range(2)), from, above, far: 0 }, w = canvas.clientWidth, h = canvas.clientHeight, small = phone();
+    const c = { x: mid(range(0)), y: mid(range(1)), z: mid(range(2)), from, above, far: 0 }, w = canvas.clientWidth, h = high(), small = phone();
     const [l, r, t, b] = small ? [0.04, 0.96, 0.2, 0.92] : tall() ? [0.05, 0.95, 0.17, 0.43] : [left, 0.76, 0.15, 0.78];
     let lo = 1500, hi = relief.side * 1.6;
     for (let i = 0; i < 14; i++) {
       c.far = (lo + hi) / 2;
-      const e = look(c), fits = points.every((p) => { const [x, y, d] = project(p, e); return d > 0 && x > l * w && x < r * w && y > t * h && y < b * h; });
+      const e = look(c), fits = points.every((p) => { const [x, y, d] = project(p, e); return d > 0 && x > l * w && x < r * w && y - drop > t * h && y - drop < b * h; });
       if (fits) hi = c.far; else lo = c.far;
     }
     c.far = Math.max(hi, least);
@@ -691,7 +694,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     // Entrances and stops must not end up behind the words at the bottom left.
     const gates = style.names.filter((n) => n.letter || n.kind === 'halt').map((n) => spot(n.at)), first = whole(gates);
     if (phone() || tall()) return first;
-    const e = look(first), hidden = (p) => { const [x, y] = project(p, e); return x < 460 && y > canvas.clientHeight - 380; };
+    const e = look(first), hidden = (p) => { const [x, y] = project(p, e); return x < 460 && y - drop > high() - 380; };
     if (!(style.route ? [routePoints()[0], routePoints().at(-1)] : gates).some(hidden)) return first;
     // On a small window that would make the resort tiny; the picture can be moved, so it stays readable instead.
     const aside = whole(gates, Math.min(0.42, 500 / canvas.clientWidth));
@@ -786,7 +789,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     eye = look({ ...camera, above: clear() }); clock = window.__clock ?? (still.matches ? 0 : (performance.now() / 1000) % 64); moving = false;
     const storm = [strength(sky), sky ? (sky.rainMm ? sky.lineM ?? 1e5 : -1e5) : 0, sky?.cloudM ?? 0, camera.far];
     // While the camera rests, the mountain is drawn once and kept; each picture then only adds what moves on it.
-    const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, dress, closeup(), patches.length, most(), style, detail, scene, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
+    const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, base, drop, dress, closeup(), patches.length, most(), style, detail, scene, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
     if (!same) kept = false;
     before = now_;
     falling ??= createWeather(gl, program);
@@ -903,7 +906,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   document.fonts?.ready.then(() => { widths.clear(); kick(); });
   function measure() {
     const o = canvas.getBoundingClientRect();
-    blocked = panels.map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height && r.top < o.bottom && r.bottom > o.top).map((r) => [r.left - o.left - 8, r.top - o.top - 8, r.right - o.left + 8, r.bottom - o.top + 8]);
+    blocked = panels.filter((e) => !e.closest('[inert]')).map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height && r.top < o.bottom && r.bottom > o.top).map((r) => [r.left - o.left - 8, r.top - o.top - 8, r.right - o.left + 8, r.bottom - o.top + 8]);
   }
   /** Where the sign of a camera may stand, in pixels from its place. */
   const ASIDE = [[0, 0], [0, -22], [22, 0], [-22, 0], [0, 22], [20, -20], [-20, -20], [34, 0], [-34, 0], [0, -38]];
@@ -989,7 +992,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     for (const e of elements) if (!e.parentNode) tags.append(e);
     clearTimeout(resting_); if (!rest) resting_ = setTimeout(() => { if (eye && relief) names(true); }, 260);
   }
-  const camera_ = () => JSON.stringify(camera);
+  const camera_ = () => JSON.stringify([camera, base, drop, canvas.clientHeight]);
   const signAt = (x, y, more = 4) => {
     const off = (s) => Math.hypot(Math.max(0, s.x - x, x - s.to), Math.max(0, Math.abs(y - s.y) - s.half)) - s.more;
     return signs.map((s) => [off(s), s.id]).filter(([d]) => d <= more).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
@@ -1153,9 +1156,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   // The wheel zooms. The page scrolls when it is already scrolled, or when there is nothing left to zoom out.
   let zooming = 0;
   canvas.addEventListener('wheel', (e) => {
-    if (!camera || scrollY > 0) return;
+    if (!camera || (scrollY > 0 && !base)) return;
     const now = performance.now(), delta = e.deltaY * [1, 18, 400][e.deltaMode], out = delta > 0 && camera.far >= relief.side * 0.995;
-    if (out && now - zooming > 300 && !e.ctrlKey) return;
+    if (out && now - zooming > 300 && !e.ctrlKey && !base) return;
     e.preventDefault(); zooming = now; flight = null;
     zoomAt(camera.far * Math.exp(clamp(delta, -120, 120) * (e.ctrlKey ? 0.01 : 0.0014)), delta < 0 ? hit(e.offsetX, e.offsetY)?.p : null); kick();
   }, { passive: false });
@@ -1209,6 +1212,10 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     /** What falls, as in src/sky.ts, with `cloudM`, the height of the clouds; null for nothing. */
     /** what: what falls, or null; gustKmh: gusts at the top, or null when unknown. */
     weather(what, gustKmh = null) { sky = what; gusts = blowing(gustKmh); kick(); },
+    /** Lets the canvas be larger than its picture, which stays as large as in a canvas `height` pixels tall and stands `down` pixels lower: more of the mountain shows, and nothing moves. 0 for the usual. */
+    stretch(height, down = 0) { base = height; drop = down; kick(); },
+    /** To be called when panels over the picture come or go. */
+    cleared() { measure(); kick(); },
     get camera() { return { ...camera }; },
     project: (id) => { const r = lineOf(id); return project(r.path[r.path.length >> 1]); },
   };
