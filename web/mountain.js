@@ -477,8 +477,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   /** Fewer pixels while it moves, on computers that would stutter otherwise. */
   const scale = () => (slow && late ? 1 : Math.min(2, devicePixelRatio || 1));
   /** metres: half the width on the ground. dots, arrows: about how many pixels apart. */
-  function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0, feather = 0, wob = 0, mode = '' } = {}) {
-    const { u } = P.line, k = scale(), slim = phone() && metres ? 0.55 : 1; // pistes, not lifts, are thinner on a phone
+  function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0, feather = 0, wob = 0, mode = '', full = false } = {}) {
+    const { u } = P.line, k = scale(), slim = phone() && metres && !full ? 0.55 : 1; // pistes, not lifts, are thinner on a phone; a band is not, or it would be a thin line again
     gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * slim); gl.uniform1f(u.extra, extra * k * (phone() ? 0.6 : 1));
     gl.uniform1f(u.metres, (metres * slim * eye.lens[1] * canvas.height) / 2); gl.uniform1f(u.feather, feather); gl.uniform1f(u.wob, wob); gl.uniform1f(u.mul, +(mode === 'mul'));
     if (mode === 'mul') gl.blendFunc(gl.DST_COLOR, gl.ZERO); if (mode === 'add') gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
@@ -522,9 +522,10 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const best = (id) => style.grades || look_(id) === 'good';
     // Dyed into the snow: a soft band that keeps the shading of the ground under it (by night, light that falls on it), and a fine line to read.
     // A black piste cannot be light, so by night its band is pale.
-    for (const [id, r] of open) stroke(r, dark(id) && !dress ? PALE : colourOf(id), (best(id) ? (dress ? 0.8 : 0.5) : dress ? 0.5 : 0.28) * soft(id), 2.4, { metres: HALF * 1.5, feather: 0.6, mode: dress ? 'mul' : 'add' });
+    const small = phone(), band = (id) => (best(id) ? (dress ? 0.9 : 0.6) : dress ? 0.55 : 0.3) * soft(id);
+    for (const [id, r] of open) stroke(r, dark(id) && !dress ? PALE : colourOf(id), band(id), best(id) ? (small ? 4.2 : 3.4) : small ? 3 : 2.6, { metres: HALF * 1.8, feather: 0.6, mode: dress ? 'mul' : 'add', full: true });
     for (const [id, r] of open) if (dark(id) && !dress) stroke(r, EDGE, 0.8 * soft(id), 1.25, { metres: HALF * 0.3, extra: 1 });
-    for (const [id, r] of open) stroke(r, colourOf(id), soft(id), best(id) ? 1.25 : 0.9, { metres: HALF * (best(id) ? 0.3 : 0.2), arrows: 70, behind: 0.2 * soft(id) });
+    for (const [id, r] of open) stroke(r, colourOf(id), soft(id), best(id) ? (small ? 1.15 : 1.25) : small ? 0.7 : 0.9, { metres: HALF * (best(id) ? 0.3 : 0.2), arrows: 70, behind: 0.2 * soft(id), full: true });
     for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 1.7, { metres: HALF * 0.6, feather: 0.35, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }
     // A lift is a cable: thin and straight, with a soft shadow in place of an edge.
     for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); stroke(l, NIGHT, 0.3 * dim, 0.75, { extra: 2.2, feather: 0.8 }); stroke(l, LIFT, dim, 0.75, { behind: 0.3 * dim }); }

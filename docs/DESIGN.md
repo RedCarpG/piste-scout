@@ -37,7 +37,7 @@ On the mountain:
 
 | Line | Width | Notes |
 |---|---|---|
-| Open piste | A soft band 7.5 m wide on the ground (never under 2.4 px), and in it a fine line: 1.25 px for pistes that suit or are graded, 0.9 px for the rest; 55% of that on a phone | The band is dyed into the ground: by day and on the map it darkens what is under it, so shading and contours show through; by night it is light that falls on the snow. No dark edge. Arrows point downhill once the fine line is wide enough |
+| Open piste | A soft band 9 m wide on the ground (never under 3.4 px for pistes that suit or are graded, 2.6 px for the rest; on a phone 4.2 and 3 px, so that it stays a band on a small screen), and in it a fine line: 1.25 px and 0.9 px (1.15 and 0.7 px on a phone) | The band is dyed into the ground: by day and on the map it darkens what is under it, so shading and contours show through; by night it is light that falls on the snow. No dark edge. Arrows point downhill once the fine line is wide enough |
 | What to avoid | a soft-edged line over its piste, only along the flat or steep part | |
 | Lift | 0.75 px, straight, with a round station at both ends and a soft shadow | A cable: always thinner than a piste |
 | Closed | 1.1 px, dotted | |
