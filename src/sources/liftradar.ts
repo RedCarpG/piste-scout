@@ -4,6 +4,10 @@ import { arr, num, obj, str } from './read.ts';
 export const resortUrl = (id: string) => `https://liftradar.eu/json/fr/${id}.json`;
 export const detailsUrl = (id: string) => `https://liftradar.eu/json/fr/${id}.details.json`;
 
+/** Resorts mistype: Valberg gave 3740 cm on 24 December 2026. Nobody can tell what was meant, so such a depth counts as missing. */
+const MAX_DEPTH_CM = 1000;
+const depth = (v: unknown) => { const cm = num(v); return cm !== null && cm >= 0 && cm <= MAX_DEPTH_CM ? cm : null; };
+
 export function parseSummary(body: unknown): { data: Summary; reportedAt: string | null } {
   const d = obj(body), snow = obj(d.snow), lifts = obj(d.lifts), slopes = obj(d.slopes);
   if (d.status !== 'open' && d.status !== 'closed' && d.status !== 'no_report') throw new Error('unexpected format');
@@ -12,8 +16,8 @@ export function parseSummary(body: unknown): { data: Summary; reportedAt: string
     reportedAt: str(d.lifts_updated_at),
     data: {
       state: d.status,
-      snowSummitCm: num(snow.mountain_cm),
-      snowBaseCm: num(snow.valley_cm),
+      snowSummitCm: depth(snow.mountain_cm),
+      snowBaseCm: depth(snow.valley_cm),
       lastSnowfall: str(snow.last_snowfall),
       liftsOpen: none ? null : num(lifts.open),
       liftsTotal: num(lifts.total),

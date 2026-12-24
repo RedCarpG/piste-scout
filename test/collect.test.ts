@@ -60,6 +60,13 @@ test('a resort without a report says so instead of showing zero open lifts', asy
   assert.equal(s.detail.ok, false);
 });
 
+test('a snow depth that cannot be true counts as missing', async () => {
+  const body = (await fixture('liftradar-isola-2000')) as { snow: object };
+  const s = await collect(by('valberg'), web([['details', {}], ['liftradar', { ...body, snow: { ...body.snow, mountain_cm: 3740 } }]]));
+  assert.ok(s.summary.ok);
+  assert.deepEqual([s.summary.data.snowSummitCm, s.summary.data.snowBaseCm], [null, 66]);
+});
+
 test('uses LiftRadar for pistes when open-piste has none', async () => {
   const s = await collect(by('serre-chevalier'), web([['details', await fixture('liftradar-details-serre-chevalier')]]));
   assert.ok(s.detail.ok);
