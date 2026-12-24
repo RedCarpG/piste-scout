@@ -198,15 +198,42 @@ function figure(p) {
   const key = p.issue === 'flat' ? 'flatM' : 'maxPct', run = runsOf(p).reduce((a, r) => (!a || r[key] > a[key] ? r : a), null);
   return run && { run, flat: key === 'flatM', text: key === 'flatM' ? `${run.flatM} m` : `${run.maxPct}%` };
 }
+/** Height of a piste, `m` metres from its top. Heights are kept in whole metres: the mean over some metres takes the steps out of a short piste. */
+function heightAt(r, m) {
+  const n = r.profile.length - 1, near = Math.min(12, m, r.lengthM - m);
+  const at = (x) => { const q = Math.max(0, Math.min(1, x / r.lengthM)) * n, i = Math.min(n - 1, Math.floor(q)); return r.profile[i] + (r.profile[i + 1] - r.profile[i]) * (q - i); };
+  return near > 0 ? [-1, -0.5, 0, 0.5, 1].reduce((a, k) => a + at(m + k * near), 0) / 5 : at(m);
+}
+/** Gradient around a place on a piste in percent, over 50 m like the steepest part. */
+function slopeAt(r, m) {
+  const half = Math.min(25, r.lengthM / 2), c = Math.max(half, Math.min(r.lengthM - half, m));
+  return ((heightAt(r, c - half) - heightAt(r, c + half)) / (2 * half)) * 100;
+}
+/** From this gradient on, in percent, the ground has its full shade. */
+const FULL = 60;
+let hills = 0;
+/** The ground under a piste or a part of it: its outline from `from` to `to`, and the area below, the stronger the steeper. `x` and `y` place metres and heights in the drawing. */
+function ground(r, from, to, x, y, bottom) {
+  const count = 60, at = Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count), id = `steep-${hills++}`;
+  const line = at.map((m) => `${x(m)} ${y(heightAt(r, m))}`).join('L');
+  return { line: `M${line}`, area: [
+    svg('linearGradient', { id }, ...at.filter((_, i) => i % 3 === 0).map((m) => svg('stop', { offset: ((m - from) / (to - from || 1)).toFixed(3), 'stop-opacity': (0.06 + 0.54 * Math.max(0, Math.min(1, slopeAt(r, m) / FULL))).toFixed(2) }))),
+    svg('path', { class: 'area', fill: `url(#${id})`, d: `M${x(from)} ${bottom}L${line}L${x(to)} ${bottom}Z` })] };
+}
+/** A drawing `long` metres wide and `high` metres tall. It keeps these proportions, and gets narrower where there is no room for its height. */
+function hill(long, high, attributes, parts, from, to) {
+  const box = el('div', 'hill', svg('svg', { viewBox: `0 0 ${long} ${high}`, class: 'profile', ...attributes }, ...parts), el('div', 'ends', el('span', '', `${from} m`), el('span', '', `${to} m`)));
+  box.style.setProperty('--long', (long / high).toFixed(3));
+  return box;
+}
+const shades = (note) => el('p', 'shades', note, el('span', '', '0%', el('i'), `${FULL}%`));
+/** A piste from the side, length and height to the same scale, so that a steep one looks steep. */
 function profile(run, issue) {
-  const w = 600, h = 100, z = run.profile, n = z.length - 1, top = Math.max(...z), low = Math.min(...z);
-  const at = (i) => { const a = Math.min(n - 1, Math.floor(i)); return z[a] + (z[a + 1] - z[a]) * (i - a); };
-  const line = (a, b) => [a, ...Array.from({ length: n + 1 }, (_, i) => i).filter((i) => i > a && i < b), b].map((i) => `${((i / n) * w).toFixed(1)} ${(6 + ((top - at(i)) / (top - low || 1)) * (h - 14)).toFixed(1)}`).join('L');
-  const part = ([a, b]) => `M${line(Math.max(0, (a / run.lengthM) * n), Math.min(n, (b / run.lengthM) * n))}`;
-  const g = svg('svg', { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: 'none', class: 'profile', role: 'img', 'aria-label': T.range(z[0], z[n]) },
-    svg('path', { d: `M0 ${h}L${line(0, n)}L${w} ${h}Z`, class: 'area' }), svg('path', { d: `M${line(0, n)}`, class: 'ground' }), svg('path', { d: part(run.steepAt), class: issue === 'steep' ? 'steep bad' : S.suit ? 'steep' : 'steep plain' }));
-  if (boards() && run.flatM >= 100) g.append(svg('path', { d: part(run.flatAt), class: 'bad' }));
-  return [g, el('div', 'ends', el('span', '', `${z[0]} m`), el('span', '', `${z[n]} m`))];
+  const z = run.profile, top = Math.max(...z), high = Math.max(1, top - Math.min(...z)), x = (m) => m.toFixed(1), y = (h) => (top - h).toFixed(1);
+  const all = ground(run, 0, run.lengthM, x, y, high), part = ([a, b]) => `M${Array.from({ length: 9 }, (_, i) => a + ((b - a) * i) / 8).map((m) => `${x(m)} ${y(heightAt(run, m))}`).join('L')}`;
+  const parts = [...all.area, svg('path', { d: all.line, class: 'ground' }), svg('path', { d: part(run.steepAt), class: issue === 'steep' ? 'steep bad' : 'steep' })];
+  if (boards() && run.flatM >= 100) parts.push(svg('path', { d: part(run.flatAt), class: 'bad' }));
+  return hill(run.lengthM, high, { role: 'img', 'aria-label': T.range(z[0], z.at(-1)) }, parts, z[0], z.at(-1));
 }
 
 /** An entrance: what it is, and the lifts that go up from there. */
@@ -379,7 +406,7 @@ function run() {
   const line = el('p', 'sub', shut && el('b', '', shut), shut && ' · ', ...(S.suit ? [el('b', p.verdict, T[p.verdict]), ' · '] : []), grade(p.difficulty), known.join(' · '));
   if (!f) { box.replaceChildren(el('h2', '', nice(p)), line, el('p', 'sub', p.reasons.join(T.stop))); return; }
   const r = f.run, flat = boards() && r.flatM >= 100;
-  box.replaceChildren(el('h2', '', nice(p)), line, p.runs.length > 1 ? el('p', 'sub', T.parts(p.runs.length, f.flat)) : '', el('p', 'big', el('b', '', f.text), el('span', '', f.flat ? T.flatNow : T.steepest)), ...profile(r, p.issue),
+  box.replaceChildren(el('h2', '', nice(p)), line, p.runs.length > 1 ? el('p', 'sub', T.parts(p.runs.length, f.flat)) : '', el('div', 'figure', el('p', 'big', el('b', '', f.text), el('span', '', f.flat ? T.flatNow : T.steepest)), profile(r, p.issue)), shades(T.trueScale),
     el('dl', 'facts', fact(T.length, `${r.lengthM} m`), fact(T.drop, `${r.dropM} m`), f.flat ? fact(T.steepest, `${r.maxPct}%`) : fact(T.flat, `${r.flatM} m`, flat ? 'bad' : '')), go);
 }
 const kindOf = (l) => T.liftKind[l.type] ?? T.liftKind.other;
@@ -420,13 +447,25 @@ const stepName = (s) => (s.name ? (s.kind === 'run' ? nice({ name: s.name, runs:
 function summary(box) {
   if (!way) { box.replaceChildren(el('p', 'sub', T.pickStops)); return; }
   if (!way.ok) { box.replaceChildren(el('h2', '', T.noWay), el('p', 'sub', way.closed.length ? T.needs(way.closed.slice(0, 6).map(tidy).join(S.lang === 'zh' ? '、' : ', ') + (way.closed.length > 6 ? '…' : '')) : T.noWayMap)); return; }
-  const lines = way.steps.map((s) => ({ lift: s.kind === 'lift', long: s.lengthM || 1, z: s.kind === 'lift' ? [s.fromM, s.toM] : s.parts.flatMap((p) => { const r = terrain.pistes.find((x) => x.id === p.id), n = r.profile.length - 1; return r.profile.slice(Math.floor((p.from / r.lengthM) * n), Math.ceil((p.to / r.lengthM) * n) + 1); }) }));
-  const z = lines.flatMap((l) => l.z), top = Math.max(...z), low = Math.min(...z), total = lines.reduce((a, l) => a + l.long, 0), w = 600, h = 100;
-  let x = 0;
-  const draw = lines.map((l) => { const x0 = x; x += l.long; return svg('path', { class: l.lift ? 'cable' : 'steep', d: `M${l.z.map((v, i) => `${(((x0 + (l.long * i) / (l.z.length - 1 || 1)) / total) * w).toFixed(1)} ${(6 + ((top - v) / (top - low || 1)) * (h - 14)).toFixed(1)}`).join('L')}` }); });
+  const lines = way.steps.map((s) => ({ long: s.lengthM || 1, z: s.kind === 'lift' ? [s.fromM, s.toM] : null, parts: s.kind === 'lift' ? [] : s.parts.map((p) => ({ r: terrain.pistes.find((x) => x.id === p.id), from: p.from, to: p.to })) }));
+  const z = lines.flatMap((l) => l.z ?? l.parts.flatMap(({ r, from, to }) => Array.from({ length: 61 }, (_, i) => heightAt(r, from + ((to - from) * i) / 60)))), top = Math.max(...z), rise = Math.max(1, top - Math.min(...z)), total = lines.reduce((a, l) => a + l.long, 0);
+  // Kilometres of lifts and pistes to scale are a flat line. Heights are then drawn taller, by a whole number that is written beside it.
+  const taller = Math.max(1, Math.ceil((total * 0.15) / rise)), high = rise * taller, y = (h) => ((top - h) * taller).toFixed(1), draw = [];
+  let x0 = 0;
+  for (const l of lines) {
+    if (l.z) draw.push(svg('path', { class: 'cable', d: `M${x0.toFixed(1)} ${y(l.z[0])}L${(x0 + l.long).toFixed(1)} ${y(l.z[1])}` }));
+    const fit = l.long / (l.parts.reduce((a, p) => a + p.to - p.from, 0) || 1);
+    let at = x0;
+    for (const { r, from, to } of l.parts) {
+      const start = at, all = ground(r, from, to, (m) => (start + (m - from) * fit).toFixed(1), y, high);
+      draw.push(...all.area, svg('path', { class: 'way', d: all.line }));
+      at += (to - from) * fit;
+    }
+    x0 += l.long;
+  }
   const fact = (k, v) => el('div', '', el('dt', '', k), el('dd', '', v)), rides = way.steps.filter((s) => s.kind === 'lift').length;
-  box.replaceChildren(el('p', 'big', el('b', '', String(way.minutes)), el('span', '', T.minutes)), svg('svg', { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: 'none', class: 'profile', 'aria-hidden': 'true' }, ...draw),
-    el('div', 'ends', el('span', '', `${way.steps[0]?.fromM ?? ''} m`), el('span', '', `${way.steps.at(-1)?.toM ?? ''} m`)), el('dl', 'facts', fact(T.rideDown, `${(way.lengthM / 1000).toFixed(1)} km`), fact(T.drop, `${way.downM} m`), fact(T.liftRides, T.times(rides))));
+  box.replaceChildren(el('div', 'figure', el('p', 'big', el('b', '', String(way.minutes)), el('span', '', T.minutes)), way.steps.length ? hill(total, high, { 'aria-hidden': 'true' }, draw, way.steps[0].fromM, way.steps.at(-1).toM) : ''), way.steps.length ? shades(taller > 1 ? T.taller(taller) : T.trueScale) : '',
+    el('dl', 'facts', fact(T.rideDown, `${(way.lengthM / 1000).toFixed(1)} km`), fact(T.drop, `${way.downM} m`), fact(T.liftRides, T.times(rides))));
 }
 function routeList() {
   const open = (state) => !data.detail.ok || running(state), mark = (name, state) => (open(state) || state === 'unknown' ? name : name + T.notOpen);
