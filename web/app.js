@@ -115,8 +115,29 @@ const clock = (iso) => new Date(iso).toLocaleString(lang(), { timeZone: 'Europe/
 const HOMES = { LiftRadar: 'https://liftradar.eu', 'open-piste': 'https://open-piste.raed.workers.dev', 'Open-Meteo': 'https://open-meteo.com', 'Météo-France via LiftRadar': 'https://meteofrance.com' };
 const age = (o) => [...o.source.split(' + ').flatMap((name, i) => [i ? ' + ' : '', HOMES[name] ? link(name, HOMES[name]) : name]), o.ok ? `, ${o.reportedAt ? `${clock(o.reportedAt)} ${T.reported}` : `${clock(o.readAt)} ${T.read}`}${o.stale ? ` (${T.stale})` : ''}` : `, ${T.missing}`];
 
-/** A row of choices of which one is on. */
-const choices = (id, options, now, onchange) => $(id).replaceChildren(...options.map(([value, ...text]) => { const b = button('', () => { if (value !== now) onchange(value); }, ...text); b.setAttribute('aria-pressed', value === now); return b; }));
+/**
+ * Changes the page without a jump: the old picture, map and all, fades into the new one, and what has moved slides to its place.
+ * `change` has run when the returned promise is done. Browsers without view transitions, and readers who want less motion, get the change at once.
+ */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let turning = null;
+function smoothly(change) {
+  const was = document.activeElement, group = was?.closest?.('.tabs [role=group], .tabs'), at = group ? [...group.children].indexOf(was) : -1;
+  const all = () => { change(); mountain?.now(); if (at >= 0 && !was.isConnected) group.children[at]?.focus({ preventScroll: true }); };
+  if (!document.startViewTransition || calm.matches || document.hidden || !document.body.dataset.ready) { all(); return Promise.resolve(); }
+  turning?.skipTransition();
+  // Each block of the page gets a name for as long as this lasts, so that it is moved as a whole.
+  const blocks = [...document.querySelectorAll('#key > *, #bar, #links, #mode, #run, #list')];
+  blocks.forEach((e, i) => { e.style.viewTransitionName = `block-${i}`; });
+  const t = turning = document.startViewTransition(all);
+  t.ready.catch(() => {});
+  t.finished.finally(() => { if (turning === t) { turning = null; for (const e of blocks) e.style.viewTransitionName = ''; } });
+  return t.updateCallbackDone;
+}
+/** Something new in a place that stays. */
+const appear = (e) => { if (!calm.matches) e.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' }); };
+/** A row of choices of which one is on. The one chosen lights up at once, whatever has to be read first. */
+const choices = (id, options, now, onchange) => $(id).replaceChildren(...options.map(([value, ...text]) => { const b = button('', () => { if (value === now) return; for (const x of $(id).children) x.setAttribute('aria-pressed', x === b); onchange(value); }, ...text); b.setAttribute('aria-pressed', value === now); return b; }));
 const tabs = (id, options) => choices(id, options.map((v) => [v, T[v]]), S[id], (value) => { S[id] = value; if (id === 'colour') recolour(); else if (id === 'mode') enter(); else load(); });
 function parts() {
   $('part').hidden = !data.parts || S.mode === 'route';
@@ -128,10 +149,10 @@ function dress() {
   const now = lookNow();
   document.documentElement.dataset.look = now; mountain?.look(now);
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-  choices('look', ['night', 'day', 'map'].map((v) => [v]), now, (v) => { S.look = v; keep(); dress(); });
+  choices('look', ['night', 'day', 'map'].map((v) => [v]), now, (v) => { S.look = v; keep(); smoothly(dress); });
   for (const b of $('look').children) { const v = ['night', 'day', 'map'][[...$('look').children].indexOf(b)]; b.className = v; b.title = T.looks[v]; b.setAttribute('aria-label', T.looks[v]); }
 }
-bright.addEventListener('change', dress);
+bright.addEventListener('change', () => smoothly(dress));
 function chrome() {
   T = TEXT[S.lang];
   document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
@@ -140,7 +161,7 @@ function chrome() {
   tabs('mode', ['pistes', 'route']); document.body.dataset.mode = S.mode; document.body.dataset.suit = S.suit;
   tabs('discipline', ['snowboard', 'ski']); tabs('level', ['beginner', 'intermediate', 'advanced']); tabs('colour', ['fit', 'grade']);
   choices('suit', [[false, T.everything], [true, T.mine]], S.suit, (v) => { S.suit = v; load(); });
-  $('discipline').hidden = $('level').hidden = $('colours').hidden = !S.suit;
+  $('rider').hidden = $('colours').hidden = !S.suit;
   $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文'; $('about-open').textContent = T.about.open; dress();
   $('hint').textContent = matchMedia('(hover: hover)').matches ? T.hint : T.hintTouch; $('more').textContent = `${T.more} ↓`; $('all').textContent = T.all; for (const e of document.querySelectorAll('[data-word]')) e.textContent = T[e.dataset.word];
   for (const [id, name] of [['in', T.zoomIn], ['out', T.zoomOut], ['left', T.turnLeft], ['right', T.turnRight]]) { $(id).setAttribute('aria-label', name); $(id).title = name; }
@@ -154,7 +175,7 @@ function layers() {
   const some = Object.keys(has).filter((k) => has[k]);
   $('shown').hidden = !some.length;
   $('layers').replaceChildren(...some.map((k) => {
-    const b = button('', () => { S[k] = !layerOn(k); if (!S[k] && (k === 'cams' ? live?.startsWith('camera:') : live && data.transit.halts[+live.slice(5)]?.kind === k)) unwatch(); keep(); legend(); mountain?.show(drawing()); $('layers').querySelector(`[data-layer=${k}]`)?.focus({ preventScroll: true }); }, el('i', k === 'cams' ? 'ride camera' : `board ${k}`), T.layer[k]);
+    const b = button('', () => { S[k] = !layerOn(k); if (!S[k] && (k === 'cams' ? live?.startsWith('camera:') : live && data.transit.halts[+live.slice(5)]?.kind === k)) unwatch(); keep(); smoothly(() => { legend(); mountain?.show(drawing()); }); }, el('i', k === 'cams' ? 'ride camera' : `board ${k}`), T.layer[k]);
     b.dataset.layer = k; b.setAttribute('aria-pressed', layerOn(k));
     return b;
   }));
@@ -383,13 +404,16 @@ async function plan(move = true) {
   keep();
   try { way = wanted.length < 2 ? null : await api.route(S.resort, rider(), wanted); } catch (e) { console.error(e); if (mine === asked) $('message').textContent = T.failed; return; }
   if (mine !== asked || S.mode !== 'route') return;
-  picked = null; run(); list(); mountain?.show(drawing()); mountain?.choose([], false, false);
-  if (move && way?.ok) mountain?.home();
+  await smoothly(() => {
+    chrome(); legend(); picked = null; run(); list(); mountain?.show(drawing()); mountain?.choose([], false, false);
+    if (move && way?.ok) mountain?.home();
+  });
 }
 function enter() {
-  keep(); chrome(); legend();
-  if (S.mode === 'route') { checkStops(); list(); plan(); return; }
-  asked++; way = null; pick(first(), false); mountain?.home();
+  keep();
+  if (S.mode === 'route') { checkStops(); plan(); return; }
+  asked++; way = null;
+  smoothly(() => { chrome(); legend(); pick(first(), false); mountain?.home(); });
 }
 const stepName = (s) => (s.name ? (s.kind === 'run' ? nice({ name: s.name, runs: [s.id] }) : `${kindOf(s)} ${plate(s.name)}`) : s.kind === 'run' ? T.noName : kindOf(s));
 /** Heights along the whole way: lifts go up, pistes come down. */
@@ -582,11 +606,12 @@ function lines() {
   const names = [...gates, ...first, ...open.slice(0, 6), ...big.slice(0, 6), ...open.slice(6), ...big.slice(6), ...[...shut, ...silent].map((n) => ({ ...n, kind: 'shut', minor: true }))];
   return { runs, lifts: liftsOn, names, grades: byGrade(), route: null, focus };
 }
-function recolour() { keep(); chrome(); legend(); mountain?.show(drawing()); }
+function recolour() { keep(); smoothly(() => { chrome(); legend(); mountain?.show(drawing()); }); }
 const keep = () => localStorage.setItem('piste-scout', JSON.stringify(S));
 function pick(p, move = true) {
   // Something picked in another part of the resort takes the page there.
   if (p?.runs.length && !here(p)) { S.part[S.resort] = data.parts[p.runs[0]]; keep(); legend(); }
+  if (p && p !== picked) appear($('run'));
   picked = p; from = null;
   run(); list();
   mountain?.show(drawing());
@@ -603,34 +628,43 @@ const DEMOS = {
 const wanted = new URLSearchParams(location.search).get('weather'), demo = Object.hasOwn(DEMOS, wanted ?? '') ? DEMOS[wanted] : null;
 let shown = null;
 async function load() {
-  unwatch(); keep(); chrome();
+  unwatch(); keep();
+  if (!data) chrome();
   const mine = ++turn, who = rider(), ask = (id) => api.report(id, who, S.lang);
-  $('message').textContent = T.loading;
+  // Mostly it is there at once: then no word about it, which would only flash.
+  const word = setTimeout(() => { if (mine === turn) $('message').textContent = T.loading; }, data ? 600 : 0);
   try {
     const [d, t] = await Promise.all([ask(S.resort), terrain?.resort === S.resort ? terrain : api.terrain(S.resort)]);
     if (mine !== turn) return; // a later choice is already loading
+    const relief = mountain && shown !== t.resort ? await mountain.read(t.resort) : null;
+    if (mine !== turn) return;
+    clearTimeout(word);
     const same = data?.resort.id === d.resort.id, sameRider = same && data.rider.discipline === d.rider.discipline && data.rider.level === d.rider.level, name = picked?.name, id = picked?.runs[0], spot = same && picked?.place && picked;
-    data = d; terrain = t;
-    if (!same) under.reset();
-    if (!sameRider) opened = new Set();
-    picked = (spot && (spot.gate === undefined ? { ...spot, place: d.places.find((p) => p.id === spot.place.id) } : { ...spot, place: d.entrances[spot.gate] })) || (sameRider && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || first();
-    const o = d.summary.origin;
-    if (demo) { d.sky = demo(d.resort); d.gustKmh = d.sky?.gustKmh ?? 65; }
-    mountain?.weather(d.sky && { ...d.sky, cloudM: d.resort.summitM }, d.gustKmh);
-    $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
-    if (demo) $('when').append(el('span', 'demo', T.demo, el('small', '', ...[...Object.keys(DEMOS), ''].map((k) => { const a = el('a', k === wanted ? 'on' : '', T.demos[k]); a.href = k ? `?weather=${k}` : './'; return a; }))));
-    else if (d.sky) $('when').append(el('span', '', d.sky.lineM ? T.sleet(d.sky.lineM) : d.sky.snowCm ? T.snowing : T.raining));
-    way = null; if (S.mode === 'route') { picked = null; checkStops(); }
-    reports = new Map([[d.resort.id, d]]); stats(); detail(); notices(); legend(); run(); list();
-    if (mountain && shown !== t.resort) { await mountain.load(t, d.resort.view, drawing()); shown = t.resort; if (mine !== turn) return; }
+    await smoothly(() => {
+      data = d; terrain = t; chrome();
+      if (!same) under.reset();
+      if (!sameRider) opened = new Set();
+      picked = (spot && (spot.gate === undefined ? { ...spot, place: d.places.find((p) => p.id === spot.place.id) } : { ...spot, place: d.entrances[spot.gate] })) || (same && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || (same ? null : first());
+      const o = d.summary.origin;
+      if (demo) { d.sky = demo(d.resort); d.gustKmh = d.sky?.gustKmh ?? 65; }
+      mountain?.weather(d.sky && { ...d.sky, cloudM: d.resort.summitM }, d.gustKmh);
+      $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
+      if (demo) $('when').append(el('span', 'demo', T.demo, el('small', '', ...[...Object.keys(DEMOS), ''].map((k) => { const a = el('a', k === wanted ? 'on' : '', T.demos[k]); a.href = k ? `?weather=${k}` : './'; return a; }))));
+      else if (d.sky) $('when').append(el('span', '', d.sky.lineM ? T.sleet(d.sky.lineM) : d.sky.snowCm ? T.snowing : T.raining));
+      way = null; if (S.mode === 'route') { picked = null; checkStops(); }
+      reports = new Map([[d.resort.id, d]]); stats(); detail(); notices(); legend(); run(); list();
+      if (relief) { mountain.load(t, d.resort.view, drawing(), relief); shown = t.resort; }
+      if (S.mode !== 'route') pick(picked, false);
+      $('message').textContent = !mountain ? T.noView : d.detail.ok ? '' : T.noStatus;
+    });
+    if (mine !== turn) return;
     if (S.mode === 'route') { await plan(!same || !sameRider); if (mine !== turn) return; }
-    else { pick(picked, false); if (mountain && same && !sameRider) mountain.home(); }
-    $('message').textContent = !mountain ? T.noView : d.detail.ok ? '' : T.noStatus;
     document.body.dataset.ready = S.resort;
     compare(reports);
     await Promise.all(resorts.filter((r) => r.id !== d.resort.id).map((r) => ask(r.id).then((x) => { if (mine !== turn) return; reports.set(r.id, x); compare(reports); if (topic === 'snow') detail(); }, () => {})));
     if (mine === turn) document.body.dataset.compared = S.resort;
   } catch (e) {
+    clearTimeout(word);
     if (mine === turn) $('message').textContent = T.failed;
     console.error(e);
   }
