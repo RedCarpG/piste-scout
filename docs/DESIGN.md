@@ -37,7 +37,9 @@ On the mountain:
 
 | Line | Width | Notes |
 |---|---|---|
-| Open piste | A soft band 9 m wide on the ground (never under 3.4 px for pistes that suit or are graded, 2.6 px for the rest; on a phone 4.2 and 3 px, so that it stays a band on a small screen), and in it a fine line: 1.25 px and 0.9 px (1.15 and 0.7 px on a phone) | The band is dyed into the ground: by day and on the map it darkens what is under it, so shading and contours show through; by night it is light that falls on the snow. No dark edge. Arrows point downhill once the fine line is wide enough |
+| Open piste, by day | One stroke of a loaded brush: its width breathes, its rim is darker, and it lifts to a point at both ends. A soft shadow in place of an edge. 5.75 m on the ground for pistes that suit or are graded (never under 2.3 px, 2.5 on a phone), about half for the rest | Each look draws its lines the way its picture is made; only colour and meaning are shared |
+| Open piste, by night | Light: a soft pool 9 m wide that falls on the snow and fades towards both ends, with a bright thread in it | A black piste cannot be light, so its pool is pale |
+| Open piste, on the map | Ink: a crisp line, 3.5 m on the ground (never under 1.7 px; 1 px for the rest), with the paper kept clear around it so contours stop short | The lift is the map-maker's sign: a fine line with short strokes across it |
 | What to avoid | a soft-edged line over its piste, only along the flat or steep part | |
 | Lift | 0.75 px, straight, with a round station at both ends and a soft shadow | A cable: always thinner than a piste |
 | Closed | 1.1 px, dotted | |

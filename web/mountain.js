@@ -14,7 +14,7 @@ const TONES = [
 /** The colours on the signs. A black line would vanish at night, so black pistes are drawn dark with a pale edge. */
 const GRADES = { green: [0.33, 0.83, 0.47], blue: [0.33, 0.6, 1], red: [1, 0.33, 0.33], black: [0.03, 0.04, 0.07] };
 /** The white edge around what is chosen, and the dark one under every line. */
-const EDGE = [0.96, 0.97, 1];
+const EDGE = [0.96, 0.97, 1], PAPER = [0.95, 0.93, 0.87];
 /** Half the width of a piste on the ground, in metres. */
 const HALF = 5;
 /** How far the end of a piste may move to meet another, in metres. */
@@ -198,12 +198,15 @@ void main(){
   // Half a line's width further at both ends, for the round end.
   c.xy+=(vec2(-q.y,q.x)*e.x+q*e.z)*wide/px*c.w; c.z-=.0012*c.w; gl_Position=c; x=e.x; t=e.y; end=abs(e.z);
 }`, `
-in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows,reach,feather,wob,mul; uniform vec3 mist; out vec4 o;
+in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows,reach,feather,wob,mul,len,taper,edge,ticks; uniform vec3 mist; out vec4 o;
 void main(){
-  float m=max(fwidth(t),1e-3),off=length(vec2(x,max(end,max(cut.x-t,t-cut.y)/(wide*m))));
+  // A brush lifts off the paper: the line narrows to a point at both ends.
+  float m=max(fwidth(t),1e-3),nib=taper>0.?mix(.28,1.,smoothstep(0.,taper,min(t,len-t))):1.,off=length(vec2(x/nib,max(end,max(cut.x-t,t-cut.y)/(wide*m))));
   off*=1.+wob*(sin(t*.043)+sin(t*.0171+1.7)+sin(t*.11+4.))*.33;
   if(off>1.) discard;
-  float a=col.a*(1.-smoothstep(1.-max(1.4/wide,feather),1.,off)); vec3 c=col.rgb;
+  float a=col.a*(1.-smoothstep(1.-max(1.4/wide,feather),1.,off)); vec3 c=col.rgb*(1.-edge*smoothstep(.3,.9,off));
+  // The sign for a cable on a printed map: a fine line with short strokes across it.
+  if(ticks>0.){ float s=exp2(ceil(log2(m*ticks))),k=abs(fract(t/s)-.5)*s/m,h=abs(x)*wide; a*=max(1.-smoothstep(.5,1.3,k),1.-smoothstep(.45,1.2,h)); }
   // Dots and arrows keep about the same size on the screen: their spacing doubles as the view moves away.
   if(dots>0.){ float s=exp2(ceil(log2(m*dots))); a*=1.-smoothstep(-.6,.6,abs(fract(t/s)-.5)*s/m-s/m*.24); }
   if(arrows>0.){ float s=exp2(ceil(log2(m*arrows))),k=abs(fract((t+abs(x)*wide*m*.7)/s)-.5)*s/m; c=mix(c,c*.18,.75*(1.-smoothstep(.7,1.7,k))*smoothstep(4.5,7.,wide)*(1.-smoothstep(.55,.75,abs(x)))); }
@@ -477,10 +480,10 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   /** Fewer pixels while it moves, on computers that would stutter otherwise. */
   const scale = () => (slow && late ? 1 : Math.min(2, devicePixelRatio || 1));
   /** metres: half the width on the ground. dots, arrows: about how many pixels apart. */
-  function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0, feather = 0, wob = 0, mode = '', full = false } = {}) {
+  function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0, feather = 0, wob = 0, mode = '', full = false, taper = 0, edge = 0, ticks = 0 } = {}) {
     const { u } = P.line, k = scale(), slim = phone() && metres && !full ? 0.55 : 1; // pistes, not lifts, are thinner on a phone; a band is not, or it would be a thin line again
     gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * slim); gl.uniform1f(u.extra, extra * k * (phone() ? 0.6 : 1));
-    gl.uniform1f(u.metres, (metres * slim * eye.lens[1] * canvas.height) / 2); gl.uniform1f(u.feather, feather); gl.uniform1f(u.wob, wob); gl.uniform1f(u.mul, +(mode === 'mul'));
+    gl.uniform1f(u.metres, (metres * slim * eye.lens[1] * canvas.height) / 2); gl.uniform1f(u.feather, feather); gl.uniform1f(u.len, o.length); gl.uniform1f(u.taper, taper); gl.uniform1f(u.edge, edge); gl.uniform1f(u.ticks, ticks * k); gl.uniform1f(u.wob, wob); gl.uniform1f(u.mul, +(mode === 'mul'));
     if (mode === 'mul') gl.blendFunc(gl.DST_COLOR, gl.ZERO); if (mode === 'add') gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     // Faint where a ridge hides it, so a piste never seems to end.
     if (behind) { gl.disable(gl.DEPTH_TEST); gl.uniform4f(u.col, ...colour, behind); gl.drawArrays(gl.TRIANGLE_STRIP, o.first, o.count); gl.enable(gl.DEPTH_TEST); }
@@ -522,13 +525,28 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const best = (id) => style.grades || look_(id) === 'good';
     // Dyed into the snow: a soft band that keeps the shading of the ground under it (by night, light that falls on it), and a fine line to read.
     // A black piste cannot be light, so by night its band is pale.
-    const small = phone(), band = (id) => (best(id) ? (dress ? 0.9 : 0.6) : dress ? 0.55 : 0.3) * soft(id);
-    for (const [id, r] of open) stroke(r, dark(id) && !dress ? PALE : colourOf(id), band(id), best(id) ? (small ? 4.2 : 3.4) : small ? 3 : 2.6, { metres: HALF * 1.8, feather: 0.6, mode: dress ? 'mul' : 'add', full: true });
-    for (const [id, r] of open) if (dark(id) && !dress) stroke(r, EDGE, 0.8 * soft(id), 1.25, { metres: HALF * 0.3, extra: 1 });
-    for (const [id, r] of open) stroke(r, colourOf(id), soft(id), best(id) ? (small ? 1.15 : 1.25) : small ? 0.7 : 0.9, { metres: HALF * (best(id) ? 0.3 : 0.2), arrows: 70, behind: 0.2 * soft(id), full: true });
+    // Each look draws its lines its own way.
+    const small = phone();
+    if (dress === 1) {
+      // Day, a painted map: one stroke of a loaded brush. It breathes in width, is darker at its rim, and lifts to a point at both ends. A soft shadow sets it on the snow.
+      const brush = (id) => ({ metres: HALF * (best(id) ? 1.15 : 0.6), wob: 0.3, taper: 70, full: true }), thin = (id) => (best(id) ? (small ? 2.5 : 2.3) : small ? 1.45 : 1.35);
+      for (const [id, r] of open) stroke(r, NIGHT, 0.16 * soft(id), thin(id), { ...brush(id), extra: 2.6, feather: 0.85 });
+      for (const [id, r] of open) stroke(r, colourOf(id), (best(id) ? 0.93 : 0.8) * soft(id), thin(id), { ...brush(id), feather: 0.28, edge: 0.32, arrows: 70, behind: 0.2 * soft(id) });
+    } else if (dress === 2) {
+      // The printed map: ink. A crisp line with the paper kept clear around it, so the contours stop short of it.
+      const ink = (id) => ({ metres: HALF * (best(id) ? 0.7 : 0.35), full: true }), thin = (id) => (best(id) ? 1.7 : 1);
+      for (const [id, r] of open) stroke(r, PAPER, 0.85 * soft(id), thin(id), { ...ink(id), extra: small ? 2.6 : 1.8 });
+      for (const [id, r] of open) stroke(r, colourOf(id), soft(id), thin(id), { ...ink(id), arrows: 70, behind: 0.2 * soft(id) });
+    } else {
+      // Night: light. It falls on the snow in a soft pool and fades out towards both ends; a bright thread runs in it. A black piste cannot be light, so its pool is pale.
+      const pool = (id) => (best(id) ? 0.6 : 0.26) * soft(id);
+      for (const [id, r] of open) stroke(r, dark(id) ? PALE : colourOf(id), pool(id), best(id) ? (small ? 4.2 : 3.4) : small ? 2.8 : 2.6, { metres: HALF * 1.8, feather: 0.7, mode: 'add', taper: 90, full: true });
+      for (const [id, r] of open) if (dark(id)) stroke(r, EDGE, 0.8 * soft(id), 1.25, { metres: HALF * 0.3, extra: 1 });
+      for (const [id, r] of open) stroke(r, colourOf(id), soft(id), best(id) ? (small ? 1.15 : 1.25) : small ? 0.7 : 0.9, { metres: HALF * (best(id) ? 0.3 : 0.2), arrows: 70, behind: 0.2 * soft(id), taper: 50, full: true });
+    }
     for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 1.7, { metres: HALF * 0.6, feather: 0.35, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }
-    // A lift is a cable: thin and straight, with a soft shadow in place of an edge.
-    for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); stroke(l, NIGHT, 0.3 * dim, 0.75, { extra: 2.2, feather: 0.8 }); stroke(l, LIFT, dim, 0.75, { behind: 0.3 * dim }); }
+    // A lift is a cable: thin and straight, with a soft shadow in place of an edge. On the printed map it is the map-maker's sign, a fine line with strokes across it.
+    for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); if (dress === 2) { stroke(l, PAPER, 0.8 * dim, 0.6, { extra: 3.6 }); stroke(l, LIFT, dim, 0.6, { extra: 2.4, ticks: 9, behind: 0.3 * dim }); } else { stroke(l, NIGHT, 0.3 * dim, 0.75, { extra: 2.2, feather: 0.8 }); stroke(l, LIFT, dim, 0.75, { behind: 0.3 * dim }); } }
     const over = pointed && !chosen.ids.includes(pointed) ? lineOf(pointed) : null;
     if (over) { stroke(over, EDGE, 0.95, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, extra: 1.6, behind: 0.3 }); stroke(over, lifts.has(pointed) ? LIFT : dark(pointed) ? GRADES.black : colourOf(pointed), 1, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, arrows: lifts.has(pointed) ? 0 : 70 }); }
     const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = chosen.ids[0], picked = chosen.ids.map(lineOf).filter(Boolean), lift = lifts.has(first), on = lift ? LIFT : style.grades ? colourOf(first) : chosen.warn ? WARN : GOLD;
