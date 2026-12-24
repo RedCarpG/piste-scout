@@ -865,7 +865,7 @@ $('more').onclick = () => glide($('stats'));
 $('bare').onclick = () => only(!bare);
 $('fold-key').onclick = () => { S.noKey = !S.noKey; keep(); panels(); }; $('fold-list').onclick = () => { S.noList = !S.noList; keep(); panels(); };
 if (!mountain) $('camera').hidden = $('key').hidden = $('fold-key').hidden = true;
-// On trial, ?next on a phone: the mountain fills the screen and the rest is on a sheet. See web/next.js.
+// On a phone the mountain fills the screen and the rest is on a sheet. See web/next.js.
 const deck = document.documentElement.dataset.next !== undefined && mountain ? sheet(() => mountain, () => T.sheet) : null;
 load();
 // ?test in the address runs the same moves on every device and says how fast the pictures came, to be copied and sent. See web/test.js.

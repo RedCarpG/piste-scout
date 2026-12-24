@@ -33,7 +33,7 @@
 </style>
 <script>
 // The look and the language of the last visit, before anything else is fetched, so the first picture does not change its colours a moment later.
-(() => { let s = {}; try { s = JSON.parse(localStorage.getItem('piste-scout')) || {}; } catch {} const d = document.documentElement; d.dataset.look = ['night', 'day', 'map'].includes(s.look) ? s.look : matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night'; if (new URLSearchParams(location.search).has('next') && matchMedia('(max-width: 760px)').matches) d.dataset.next = ''; if ((s.lang || (navigator.language.startsWith('zh') ? 'zh' : 'en')) === 'en') d.lang = 'en'; })();
+(() => { let s = {}; try { s = JSON.parse(localStorage.getItem('piste-scout')) || {}; } catch {} const d = document.documentElement; d.dataset.look = ['night', 'day', 'map'].includes(s.look) ? s.look : matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night'; if (!new URLSearchParams(location.search).has('old') && matchMedia('(max-width: 760px)').matches) d.dataset.next = ''; if ((s.lang || (navigator.language.startsWith('zh') ? 'zh' : 'en')) === 'en') d.lang = 'en'; })();
 </script>
 <link rel="preload" href="jost.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">

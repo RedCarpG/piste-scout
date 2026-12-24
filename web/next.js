@@ -1,4 +1,4 @@
-// The phone page on trial (?next in the address): the mountain fills the screen and stays; everything else is on a sheet
+// The phone page (?old in the address brings back the one before it): the mountain fills the screen and stays; everything else is on a sheet
 // that is pulled up from the bottom and rests at three heights. What the map shows and how it is painted sit behind one
 // button, "Layers". The panels are the page's own, moved here; nothing in them is made twice.
 
@@ -84,6 +84,8 @@ export function sheet(mountain, words) {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
 
   addEventListener('resize', () => rest(at, true));
+  // Turned sideways the phone is wide enough for the wide page, which is built differently: start again there.
+  matchMedia('(max-width: 760px)').addEventListener('change', () => location.reload());
   rest('peek', true);
   return { rest, get at() { return at; } };
 }
