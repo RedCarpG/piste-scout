@@ -990,20 +990,29 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   const kick = () => { timed = false; dirty = true; next(); };
   // Otherwise arrows and cabins move slowly: twelve pictures a second are enough, half of that on a computer that is slow, and none while nobody sees them or motion is unwanted.
   // window.__clock, in seconds, holds the time still for filming.
-  let beat = 0, ran = 0, pulse = 0, heavy = false, odd = false;
+  let beat = 0, ran = 0, pulse = 0, every = 1, nth = 0, eased = 0;
   // What was chosen is what is looked at, and twelve pictures a second stutter there: it moves with every picture the screen shows, every second one on a phone.
-  // Where that comes too slowly, it goes back to the clock below.
-  const fluent = () => moving && !calm && visible && !slow && !heavy && !still.matches && !document.hidden && window.__clock === undefined;
+  // Where that comes too slowly it takes every second or third picture, and tries the faster pace again after a while: one slow moment must not hold it back for good.
+  const fluent = () => moving && !calm && visible && !still.matches && !document.hidden && window.__clock === undefined;
+  // ?fps in the address shows how fast the map is painted, to find out why it stutters on one computer and not on another.
+  const gauge = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(Object.assign(document.createElement('output'), { style: 'position:fixed;left:8px;bottom:8px;z-index:99;padding:4px 8px;border-radius:6px;background:#000c;color:#fff;font:12px/1.4 monospace;pointer-events:none;white-space:pre' })) : null;
+  let shown = 0, painted = 0, spent = 0, since = performance.now();
   setInterval(() => { if (!fluent() && moving && visible && !still.matches && !document.hidden && window.__clock === undefined && (!(slow || calm) || ++beat % 2) && !dirty) { timed = true; dirty = true; next(); } }, 80);
   if ('__clock' in window) window.__kick = kick;
   function tick(now) {
     frame = 0;
     if (!canvas.clientWidth) return;
-    if (dirty) { dirty = false; paint(now); }
+    if (gauge) {
+      shown++;
+      if (now - since > 1000) { gauge.textContent = `${shown} frames/s  ${painted} painted/s  ${painted ? (spent / painted).toFixed(1) : '-'} ms each\n${fluent() ? 'every ' + (every + (phone() ? 1 : 0)) : moving ? 'clock' : 'still'}${slow ? '  slow' : ''}  ${canvas.width}x${canvas.height}`; shown = painted = spent = 0; since = now; }
+      if (!frame) frame = requestAnimationFrame(tick);
+    }
+    if (dirty) { dirty = false; const t = performance.now(); paint(now); if (gauge) { gl.finish(); painted++; spent += performance.now() - t; } }
     if (fluent()) {
       const gap = now - ran; ran = now; pulse = gap < 250 ? pulse * 0.9 + gap * 0.1 : 0;
-      if (pulse > 40) heavy = true;
-      if (!dirty && (!phone() || (odd = !odd))) { timed = true; dirty = true; }
+      if (pulse > 38 && every < 3) { every++; pulse = 0; eased = now; }
+      else if (every > 1 && now - eased > 6000) { every--; pulse = 0; eased = now; }
+      if (!dirty && ++nth % (every + (phone() ? 1 : 0)) === 0) { timed = true; dirty = true; }
       next();
     }
     if (!sky || !falling) return;
