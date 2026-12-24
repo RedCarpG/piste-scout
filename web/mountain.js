@@ -694,7 +694,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   function frameOf(points, from, above, least = 0, left = 0.19) {
     const range = (i) => { const v = points.map((p) => p[i]); return [Math.min(...v), Math.max(...v)]; }, mid = ([a, b]) => (a + b) / 2;
     const c = { x: mid(range(0)), y: mid(range(1)), z: mid(range(2)), from, above, far: 0 }, w = canvas.clientWidth, h = high(), small = phone();
-    const [l, r, t, b] = small ? [0.04, 0.96, 0.2, 0.92] : tall() ? [0.05, 0.95, 0.17, 0.43] : [left, 0.76, 0.15, 0.78];
+    const [l, r, t, b] = small ? [0.04, 0.96, 0.2, 0.83] : tall() ? [0.05, 0.95, 0.17, 0.43] : [left, 0.76, 0.15, 0.78];
     let lo = 1500, hi = relief.side * 1.6;
     for (let i = 0; i < 14; i++) {
       c.far = (lo + hi) / 2;

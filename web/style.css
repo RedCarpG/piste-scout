@@ -626,3 +626,4 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 :is([data-look=day], [data-look=map]) .grade.black { background: #10141d; border-color: #10141d; }
 /* The valley that a ski area belongs to, after its name in lists. */
 small.of { color: var(--dim); font-size: 13px; white-space: pre; }
+@media (max-width: 760px) { #resorts small.of { display: block; line-height: 1.2; white-space: normal; } }
