@@ -105,6 +105,7 @@ a { color: var(--dim); }
 #bare::before { content: ""; width: 18px; height: 18px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M1.500 14.500 7 4.500l3.200 5.600L12 7.500l4.500 7z' fill='none' stroke='%23000' stroke-width='1.600' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 /* Handles at the sides of the window put the key and the list away, and bring them back; then they say what is behind them. */
 .fold { position: absolute; z-index: 3; display: flex; align-items: center; gap: 9px; min-width: 26px; height: 40px; padding: 0 9px; font-size: 14px; color: var(--choice); background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair); }
+.fold:not([aria-expanded=false], :hover, :focus-visible) { background: none; box-shadow: none; backdrop-filter: none; }
 .fold:hover { color: var(--ink); background: linear-gradient(var(--soft), var(--soft)), var(--glass); }
 .fold::before { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; rotate: 45deg; translate: 2px; }
 #fold-key { left: 0; top: max(var(--top), var(--head, 0px) + 12px); border-radius: 0 9px 9px 0; }
@@ -207,7 +208,9 @@ a { color: var(--dim); }
 .facts dt { color: var(--dim); font-size: 14px; }
 .facts dd { font-size: 20px; line-height: 1.3; }
 
-#list { right: var(--edge); top: 150px; width: 270px; max-height: calc(100% - 220px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
+/* 20 px wider than what stands in it: the scroll bar runs there, beside the rows, and whether it is needed or not the rows keep their place. */
+#list { right: calc(var(--edge) - 20px); top: 150px; width: 290px; max-height: calc(100% - 220px); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
+#list > * { width: 270px; }
 #list h2 { font: inherit; font-size: 14px; color: var(--dim); margin: 14px 0 2px; }
 #list h2:first-child { margin-top: 0; }
 #list li button { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; width: 100%; min-height: 38px; padding: 7px 0; border-bottom: 1px solid var(--hair); }
@@ -582,6 +585,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   .big b { font-size: 76px; }
   .facts { gap: 24px; }
   #list { margin-top: 22px; max-height: none; }
+  #list > * { width: auto; }
   #stats { grid-template-columns: 1fr 1fr; margin-top: 28px; padding-block: 24px; align-items: start; }
   #stats small { display: block; margin: 0; }
   main { padding-block: 34px; }
