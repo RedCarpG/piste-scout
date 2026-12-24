@@ -572,12 +572,17 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   /** Where the signpost to a place far outside the map stands: on the skyline above it, else at the edge of the picture on that side. Null when there is no room. */
   function signpost({ at, text }, w, h, small) {
     const [x, z] = relief.place(at), k = 40_000 / Math.hypot(x, z), far = [x * k, 1500, z * k], v = sub(far, eye.at), ahead = dot(v, eye.z) < 0, p = project(far);
-    const long = widthOf(text, false) + 68, y = clamp(ahead ? p[1] : h * 0.36, small ? 106 : 60, h * 0.7);
-    let [left, right] = [8, w - 8];
-    for (const [a, b, c, d] of blocked) if (b < y + 14 && d > y - 14) { if (a + c < w) left = Math.max(left, c); else right = Math.min(right, a); }
-    if (right - left < long) return null;
-    const middle = ahead ? p[0] : dot(v, eye.x) > 0 ? w * 2 : -w, to = clamp(middle - long / 2, left, right - long);
-    return { x: to, y, long, turn: middle - long / 2 < left ? -90 : middle + long / 2 > right ? 90 : 0 };
+    const long = widthOf(text, false) + 68, low = small ? 106 : 60, high = h * 0.7, wish = clamp(ahead ? p[1] : h * 0.36, low, high);
+    const middle = ahead ? p[0] : dot(v, eye.x) > 0 ? w * 2 : -w;
+    // Where a panel leaves no room, just below or above it.
+    const ys = [wish, ...blocked.flatMap(([, b, , d]) => [d + 14, b - 14]).filter((y) => y >= low && y <= high).sort((a, b) => Math.abs(a - wish) - Math.abs(b - wish))];
+    for (const y of ys) {
+      let [left, right] = [8, w - 8];
+      for (const [a, b, c, d] of blocked) if (b < y + 14 && d > y - 14) { if (a + c < w) left = Math.max(left, c); else right = Math.min(right, a); }
+      if (right - left < long) continue;
+      return { x: clamp(middle - long / 2, left, right - long), y, long, turn: middle - long / 2 < left ? -90 : middle + long / 2 > right ? 90 : 0 };
+    }
+    return null;
   }
   function names(rest = false) {
     const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], count = new Map(), seen = camera_();
@@ -588,7 +593,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
       const nth = count.get(n.id) ?? 0, key = `${n.id}|${nth}`; count.set(n.id, nth + 1);
       return { n, i, key, was: held.get(key), on: isOn(n), at: isAt(n) };
     });
-    const first = ({ n, on }) => (on ? 0 : n.letter || (small && n.number) ? 1 : 2);
+    // A stop has one place, a number has its whole piste: the number moves.
+    const first = ({ n, on }) => (on ? 0 : n.letter || n.kind === 'halt' ? 1 : small && n.number ? 2 : 3);
     all.sort((a, b) => first(a) - first(b) || !!b.was?.shown - !!a.was?.shown || a.i - b.i);
     const keep = new Map([...tags.children].map((e) => [e.dataset.key, e])), now = new Map(), out = [];
     for (const { n: item, key, on, at: over } of all) {
