@@ -65,7 +65,6 @@ a { color: var(--dim); }
 #rider > div + div { margin-left: 4px; padding-left: 4px; border-left: 1px solid var(--hair); }
 #mode { position: absolute; z-index: 3; right: var(--edge); top: 92px; width: 270px; }
 #mode button { flex: 1; text-align: center; }
-#colours { display: flex; align-items: center; gap: 12px; color: var(--dim); font-size: 14px; }
 #colour button { min-height: 28px; padding: 0 11px; font-size: 14px; }
 #camera { right: var(--edge); bottom: 14px; display: flex; align-items: center; gap: 14px; }
 #camera > div { display: flex; padding: 3px; border-radius: 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px rgb(from var(--drop) r g b / .4); }
@@ -81,24 +80,28 @@ a { color: var(--dim); }
 #hint { color: var(--dim); font-size: 14px; }
 
 #key { position: absolute; z-index: 2; left: var(--edge); top: 128px; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
-#key { width: 420px; }
+/* The key is a table: what is explained on the left, its signs on the right, all rows in line. */
+#key { --name: 46px; --row: 26px; display: grid; gap: 5px 14px; width: max-content; max-width: min(560px, 55vw); color: var(--dim); font-size: 14px; }
+:lang(en) #key { --name: 64px; }
+.row { display: flex; }
+.row > span { flex: none; width: var(--name); line-height: var(--row); }
+:is(#colours, #shown) > span { line-height: 34px; }
+.row ul { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.row li { display: flex; align-items: center; gap: 8px; min-height: var(--row); }
 /* The signs that can be taken off the map: each entry of the key is its own switch. */
-#layers { margin-top: 10px; }
 #layers button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 11px 0 9px; font-size: 14px; text-shadow: none; }
 #layers button + button { margin-left: 3px; }
 #layers i { transition: opacity .12s; }
 #layers .ride { width: 20px; height: 20px; background: currentColor; }
 #layers .board { width: 20px; height: 20px; }
 #layers [aria-pressed=false] i { opacity: .45; }
-#part { max-width: none; margin-bottom: 12px; }
+#part { max-width: none; margin-bottom: 7px; }
 #part button { padding: 0 11px; font-size: 14px; }
-#legend, #gates { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; color: var(--dim); font-size: 14px; }
-#legend li { display: flex; align-items: center; gap: 8px; line-height: 1.75; }
-#gates button { display: flex; align-items: center; gap: 9px; min-height: 32px; color: var(--ink); }
+:is(#gates, #halts) button { display: flex; align-items: center; gap: 8px; min-height: var(--row); color: var(--ink); }
 .pin { position: relative; isolation: isolate; display: inline-block; width: 20px; height: 20px; color: var(--pin-ink, var(--ink)); font: 600 13px/20px Jost, system-ui, sans-serif; text-align: center; text-shadow: none; }
 .pin::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50% 50% 50% 0; rotate: -45deg; background: var(--pin, #0b1322); box-shadow: var(--pin-edge, inset 0 0 0 1.5px var(--ink)); }
 #legend i { width: 20px; height: 3px; border-radius: 2px; background: var(--plain); }
-#legend .ride, .ride { display: inline-block; width: 18px; height: 18px; border-radius: 0; background: var(--lift); mask: var(--sign) center / contain no-repeat; }
+.ride { display: inline-block; width: 18px; height: 18px; border-radius: 0; background: var(--lift); mask: var(--sign) center / contain no-repeat; }
 .ride.cabin { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M1 4.4 17 1.6M9 3v4' stroke='%23000' stroke-width='1.7'/%3E%3Cpath fill-rule='evenodd' d='M5 6.5h8a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8.500a2 2 0 0 1 2-2zM5 8.500V12h3.200V8.500zm4.800 0V12H13V8.500z'/%3E%3C/svg%3E"); }
 .ride.chair { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M1 4.400 17 1.600M9 3v3.500H4.500V13H14v4' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .ride.drag { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M1 4.400 17 1.600M9 3v11M3.500 14.500h11' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
@@ -144,7 +147,7 @@ a { color: var(--dim); }
 #list h2:first-child { margin-top: 0; }
 #list li button { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; width: 100%; min-height: 38px; padding: 7px 0; border-bottom: 1px solid var(--hair); }
 #list em { font-style: normal; color: var(--dim); font-size: 14px; }
-#list li button:hover, .rides button:hover, #gates button:hover { background: linear-gradient(90deg, transparent, var(--soft) 12px calc(100% - 12px), transparent); }
+#list li button:hover, .rides button:hover, :is(#gates, #halts) button:hover { background: linear-gradient(90deg, transparent, var(--soft) 12px calc(100% - 12px), transparent); }
 #list li .on { color: var(--gold); border-color: var(--gold); }
 #list .avoid .on { color: var(--warn); border-color: var(--warn); }
 #list .more { color: var(--dim); font-size: 14px; min-height: 36px; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--hair); }
@@ -308,23 +311,21 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 #sources a { color: inherit; }
 
 /* A low window has no room for the whole key above what is chosen: the signs of the lifts say what they are by themselves. */
-@media (min-width: 761px) {
-  /* The two switches of the key share a line. */
-  #key { width: 560px; max-width: 55vw; display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
-  #part, #legend, #gates { flex: none; width: 100%; }
-  #part { width: max-content; }
-  #layers { margin: 0; }
-  [data-suit=true] #legend { order: 1; } [data-suit=true] #gates { order: 2; }
-  [data-suit=false] #layers { margin-top: 8px; }
+/* With advice switched on the key has a row more: both switches share the first one, their signs and words speak for themselves. */
+@media (max-height: 960px) and (min-width: 761px) {
+  [data-suit=true] #key { display: flex; flex-wrap: wrap; width: 560px; }
+  [data-suit=true] .row { order: 1; width: 100%; }
+  [data-suit=true] :is(#colours, #shown) { order: 0; width: auto; }
+  [data-suit=true] #shown > span { display: none; }
 }
 @media (max-height: 880px) and (min-width: 761px) {
-  #legend li:has(.ride) { display: none; }
+  #rides { display: none; }
 }
 @media (max-height: 820px) and (min-width: 761px) {
   #key { top: 116px; }
   header:has(#message:not(:empty)) ~ #key { top: 140px; }
-  #gates button { min-height: 26px; }
-  #part { margin-bottom: 6px; }
+  #key { row-gap: 2px; }
+  #part { margin-bottom: 4px; }
   .big b { font-size: 60px; }
   .profile { height: 50px; }
 }
@@ -374,7 +375,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #live .lines a { display: inline-flex; align-items: center; min-height: 32px; }
   #live summary { min-height: 44px; }
   #live .close, #live .go a { min-width: 44px; min-height: 44px; }
-  #gates button, .rides button, .go button { min-height: 44px; }
+  .rides button, .go button { min-height: 44px; }
   #more { display: none; }
   #scene { display: flex; flex-direction: column; }
   [data-mode=route] #run { order: 2; }
@@ -383,9 +384,13 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #bar, #mode, #run, #list { position: static; width: auto; margin: 0 var(--edge); }
   /* The key falls apart: its switches stay with the picture, the rest goes below the list. */
   #key { display: contents; }
-  #key > * { order: 3; margin: 8px var(--edge) 0; }
-  #key > #colours { margin-top: 26px; }
-  #key > #layers { order: -2; margin-top: 12px; text-shadow: none; }
+  #key > * { order: 3; margin: 6px var(--edge) 0; }
+  .row { --name: 52px; --row: 32px; color: var(--dim); font-size: 14px; }
+  :lang(en) .row { --name: 64px; }
+  .row:has(#gates, #halts) { --row: 44px; }
+  :is(#colours, #shown) > span { line-height: 42px; }
+  #key > #colours, [data-suit=false] #colours + .row { margin-top: 26px; }
+  #key > #shown { order: -2; margin-top: 12px; text-shadow: none; }
   #layers button { min-height: 38px; }
   #bar { max-width: none; margin-top: 12px; justify-content: flex-start; gap: 10px; }
   #lang { position: absolute; top: 14px; right: 18px; }

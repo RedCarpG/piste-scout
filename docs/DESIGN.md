@@ -89,7 +89,8 @@ By night everything built takes the same moonlight as the trees. On the printed 
 - A camera opens a small window beside its sign, never over it. It stays with the sign while the mountain moves; the cross, Escape or a click on the mountain closes it. A stop opens the same window with its timetable; on a phone that one always hangs below its sign, because it is tall. There is no other window of this kind.
 - A place where lifts and pistes meet is a small ring in ink. Those with a lift station always show, meetings of pistes only from near; a ring gives way to letters, stops, cameras and, on a phone, numbers. Chosen, it opens its name, and the list beside the mountain becomes two: what leads there, what leaves from there. An entrance answers in the same way.
 - Letting go of a choice, on an empty place or in a list, never moves the camera. Only "Whole resort" brings the first view back.
-- Nothing is pinned to the edge of the picture. A place far outside the map (Nice) is named in the window of the stop that serves it. While its kind is switched on, every stop of the part that is shown is also in the key, below the entrances: choosing it there opens its window and brings it into the picture.
+- Nothing is pinned to the edge of the picture. A place far outside the map (Nice) is named in the window of the stop that serves it. The key is a table: a quiet word on the left (pistes, lifts, start, stops, show), its signs on the right, all beginning on one line, one kind to a row.
+- While its kind is switched on, every stop of the part that is shown is also in the key, below the entrances: choosing it there opens its window and brings it into the picture.
 - Panels over the picture are glass (`--glass`) with a hairline and a soft shadow. They never get a solid fill: the mountain is the page.
 
 ## Controls
