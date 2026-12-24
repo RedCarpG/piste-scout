@@ -277,7 +277,7 @@ void main(){
   // Half a line's width further at both ends, for the round end.
   c.xy+=(vec2(-q.y,q.x)*e.x+q*e.z)*wide/px*c.w; c.z-=.0012*c.w; gl_Position=c; x=e.x; t=e.y; end=abs(e.z);
 }`, `
-in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows,reach,feather,ticks,time,flow,dir,ink,beads,spark; uniform vec3 mist; out vec4 o;
+in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows,reach,feather,ticks,time,flow,dir,ink,beads,spark,space; uniform vec3 mist; out vec4 o;
 void main(){
   float m=max(fwidth(t),1e-3),off=length(vec2(x,max(end,max(cut.x-t,t-cut.y)/(wide*m))));
   if(off>1.) discard;
@@ -293,8 +293,11 @@ void main(){
   if(flow>0.){
     // The further in, the further apart: from near the snow itself shows the piste, and a few arrowheads are enough to tell which way is down.
     // Their spacing stays about the same on the screen. It can only double or halve, so every second arrowhead fades in or out as the view moves, and none appears at once.
-    float sp=max(13.,wide*3.4)*(1.+1.6*smoothstep(3.4,9.,wide)+2.4*smoothstep(9.,30.,wide)),lg=log2(m*sp*1.5),s=exp2(floor(lg)),at=(t*dir-(1.-abs(x))*wide*m*1.1)/s-time,q=fract(at),v=smoothstep(.42,.5,q)*(1.-smoothstep(.9,.98,q));
-    v*=mix(1.,1.-smoothstep(.1,.9,lg-floor(lg)),mod(floor(at),2.))*(1.-.25*smoothstep(4.,12.,wide)-.25*smoothstep(24.,60.,wide));
+    // Arrowheads stand a fixed distance apart on the ground (space, a power of two in metres, about 20 px in the whole view), so coming nearer never puts more of them into the picture.
+    // Only from further away than the whole view, and at the far end of it, do they go by the screen instead: there the spacing doubles, and every second one fades out first.
+    float lg=log2(m*19.5),far_=exp2(floor(lg)),s=max(far_,space),at=(t*dir-(1.-abs(x))*wide*m*1.1)/s-time*space/s,q=fract(at),d=q*s/m,len=min(max(wide*2.6,7.),.56*s/m),v=smoothstep(0.,.12*len+.5,d)*(1.-smoothstep(.84*len,len,d));
+    if(far_>=space)v*=mix(1.,1.-smoothstep(.1,.9,lg-floor(lg)),mod(floor(at),2.));
+    v*=1.-.4*smoothstep(24.,60.,wide);
     // On dark ground the arrowheads are light; on snow and paper light would be lost, so there they are the deeper tone and the track is fuller.
     c=mix(c,ink>0.?c*.5:mix(c,vec3(1.,.98,.92),.82),min(1.,v*smoothstep(.5,.95,q)*(ink>0.?.9:.7)*flow)); a*=mix((ink>0.?mix(.85,.6,min(flow,1.)):mix(.62,.26,min(flow,1.)))*(1.-.6*smoothstep(12.,36.,wide)),1.,v);
   }
@@ -720,6 +723,24 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     const { u } = P.glow;
     gl.uniform3f(u.col, ...colour.map((v) => v * strength)); gl.uniform1f(u.size, size * scale()); gl.uniform1f(u.to, to); gl.uniform1f(u.from, from); gl.drawArrays(gl.POINTS, o.first, o.count);
   }
+  /** How far apart arrowheads stand on the ground, in metres: what 20 to 40 px are in the middle of the whole view, as a power of two. Found once for a size of the picture. */
+  let spaced = '', space_ = 64;
+  function spacing(h) {
+    const key = `${canvas.clientWidth}x${h}x${runs.size}`;
+    if (key !== spaced) { spaced = key; space_ = 2 ** Math.ceil(Math.log2((19.5 * scale() * home().far * 2) / (eye.lens[1] * h))); }
+    return space_;
+  }
+  /** For ?fps: how many arrowheads are in the picture, counted the way the shader spaces them. */
+  function arrowheads(open, h) {
+    let n = 0;
+    for (const [, o] of open) for (let i = 1; i < o.path.length; i++) {
+      const a = o.path[i - 1], b = o.path[i], p = project(a), q = project(b), k = h / canvas.clientHeight;
+      if (p[2] <= 0 || q[2] <= 0 || q[0] < 0 || q[0] > canvas.clientWidth || q[1] < 0 || q[1] > canvas.clientHeight) continue;
+      const metres = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), px = Math.hypot(q[0] - p[0], q[1] - p[1]) * k;
+      if (px > 0.01) { n += metres / Math.max(2 ** Math.floor(Math.log2((metres / px) * 19.5)), space_); }
+    }
+    return Math.round(n);
+  }
   /** All that stands still: the ground, and what stands and lies on it. */
   function world(storm, h) {
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
@@ -781,7 +802,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     if (gusts && !sky && dress !== 2 && (style.snow?.depth?.[1] ?? 1) > 0) { air_.blow(share(storm, closeup(), h), clock, gusts, phone() || slow ? 0.5 : 1); moving = true; }
 
     const { GOLD, WARN, PALE, LIFT, HERE, NIGHT, MIST } = TONES[dress], GRADES = SIGNS[+(dress > 0)];
-    const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); gl.uniform3f(P.line.u.mist, ...MIST); };
+    const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); gl.uniform1f(P.line.u.space, spacing(h)); gl.uniform3f(P.line.u.mist, ...MIST); };
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
     // What is not asked about steps back: everything but the route, or the other parts of the resort.
     const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : !inside(id) ? 0.3 : style.loud && !style.loud.has(id) ? style.hush : 1);
@@ -792,6 +813,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     for (const [id, r] of runs) if (!isOpen(id)) stroke(r, dark(id) || !style.grades ? PALE : colourOf(id), 0.62 * soft(id), 1.1, { dots: 7 });
     // As on a printed map: first a dark edge under everything that is open, then the colours, so crossings stay clean. The best on top.
     const open = [...runs].filter(([id]) => isOpen(id)).sort(([a], [b]) => (look_(a) === 'good') - (look_(b) === 'good'));
+    if (gauge) heads = arrowheads(open, h);
     // By night the pistes that suit are lit, and their light falls on the snow beside them.
     if (dress === 0 && !style.grades && !style.route && !style.place) { gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX); for (const [id, r] of open) if (look_(id) === 'good') glow(r, GOLD, 0.42 * soft(id), phone() ? 30 : 52); gl.blendEquation(gl.FUNC_ADD); line(); }
     const best = (id) => style.grades || look_(id) === 'good';
@@ -996,7 +1018,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   const fluent = () => moving && !calm && visible && !still.matches && !document.hidden && window.__clock === undefined;
   // ?fps in the address shows how fast the map is painted, to find out why it stutters on one computer and not on another.
   const gauge = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(Object.assign(document.createElement('output'), { style: 'position:fixed;left:8px;bottom:8px;z-index:99;padding:4px 8px;border-radius:6px;background:#000c;color:#fff;font:12px/1.4 monospace;pointer-events:none;white-space:pre' })) : null;
-  let shown = 0, painted = 0, spent = 0, since = performance.now();
+  let shown = 0, painted = 0, spent = 0, since = performance.now(), heads = 0;
   setInterval(() => { if (!fluent() && moving && visible && !still.matches && !document.hidden && window.__clock === undefined && (!(slow || calm) || ++beat % 2) && !dirty) { timed = true; dirty = true; next(); } }, 80);
   if ('__clock' in window) window.__kick = kick;
   function tick(now) {
@@ -1004,7 +1026,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     if (!canvas.clientWidth) return;
     if (gauge) {
       shown++;
-      if (now - since > 1000) { gauge.textContent = `${shown} frames/s  ${painted} painted/s  ${painted ? (spent / painted).toFixed(1) : '-'} ms each\n${fluent() ? 'every ' + (every + (phone() ? 1 : 0)) : moving ? 'clock' : 'still'}${slow ? '  slow' : ''}  ${canvas.width}x${canvas.height}`; shown = painted = spent = 0; since = now; }
+      if (now - since > 1000) { gauge.textContent = `${shown} frames/s  ${painted} painted/s  ${painted ? (spent / painted).toFixed(1) : '-'} ms each\n${fluent() ? 'every ' + (every + (phone() ? 1 : 0)) : moving ? 'clock' : 'still'}${slow ? '  slow' : ''}  ${canvas.width}x${canvas.height}  ${heads} arrowheads`; shown = painted = spent = 0; since = now; }
       if (!frame) frame = requestAnimationFrame(tick);
     }
     if (dirty) { dirty = false; const t = performance.now(); paint(now); if (gauge) { gl.finish(); painted++; spent += performance.now() - t; } }
