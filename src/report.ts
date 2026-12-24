@@ -8,6 +8,7 @@ import { crowdText, fitText } from './text.ts';
 import { entranceLifts } from './route.ts';
 import { noticeText, notices } from './notices.ts';
 import { sky } from './sky.ts';
+import { transit } from './transit.ts';
 import type { Lang } from './text.ts';
 import type { Difficulty, Grooming, OpenState, PisteStatus, Resort, Snapshot, Sourced, TerrainFile, TerrainPiste } from './types.ts';
 
@@ -71,6 +72,8 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     resort: { id: r.id, name: r.name, website: r.website, bulletins: s.detail.ok ? [] : r.bulletins ?? [], view: r.view, baseM: r.baseM, summitM: r.summitM },
     rider,
     cameras: r.cameras,
+    /** The ski bus of the next days, and the stops on the map. */
+    transit: transit(r.id, lang),
     /** Steps and words for the row of figures. */
     grades: grades(s.summary.ok ? s.summary.data : null, s.avalanche.ok ? s.avalanche.data : null, s.weather.ok ? s.weather.data.filter((h) => { const t = new Date(h.time).getTime(); return t >= Date.now() && t < Date.now() + 86_400_000; }) : [], crowds[0]!.level),
     summary: { origin: origin(s.summary), data: s.summary.ok ? s.summary.data : null },

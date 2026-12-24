@@ -43,6 +43,8 @@ export interface Camera {
   at: readonly [number, number] | null;
   /** The place that its name or picture points to, not the camera itself. */
   roughly: boolean;
+  /** What its own page lets people turn: 'round' for all the way round, 'wide' for a panorama; null when its page does not say. */
+  turns: 'round' | 'wide' | null;
 }
 
 export interface Lift { name: string; type: string | null; state: OpenState }
