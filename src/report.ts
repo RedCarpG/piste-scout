@@ -7,7 +7,7 @@ import { matchLifts, matchPistes } from './match.ts';
 import { crowdText, fitText } from './text.ts';
 import { placeOfLifts, places } from './places.ts';
 import { entranceLifts } from './route.ts';
-import { noticeText, notices } from './notices.ts';
+import { NOTICE, noticeText, notices } from './notices.ts';
 import { gust, sky } from './sky.ts';
 import { transit } from './transit.ts';
 import type { Lang } from './text.ts';
@@ -82,6 +82,8 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     weather: { origin: origin(s.weather), data: s.weather.ok ? s.weather.data : null },
     /** What falls this hour, or null. */
     sky: sky(s.weather, r.baseM, r.summitM), gustKmh: gust(s.weather),
+    /** Gusts from here on are marked: high lifts may stop. */
+    gustLimitKmh: NOTICE.gustKmh,
     detail: origin(s.detail),
     /** Without a report: the pistes of the map, all with state `unknown`. */
     pistes: s.detail.ok ? pisteRows(r, s, terrain, rider, lang) : mapRows(terrain, rider, lang),

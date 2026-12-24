@@ -106,6 +106,8 @@ There are four kinds, and a new control must be one of them.
 
 "About" and the language are plain words at the end of the top bar, quieter than the controls. "About" opens the only window that covers the page: what this is, its data and its author. It closes with ×, Escape or a click beside it.
 
+The six figures under the map are buttons with a small arrow. Choosing one brings it to the top of the window and shows its details below; the chosen one has a faint fill and a gold line. Choosing it again, or ×, shows the main points of today instead, and the page stays where it is. On a phone the details themselves come to the top, with a switch of the six signs above them. Details only show what the sources say, with source and time at the end; a name that is on the map leads there.
+
 A row in a list is a button over its whole width.
 
 Sizes: 34 px high with a mouse; at least 44 px for a finger (38 px inside a switch that has its own panel around it).
