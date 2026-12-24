@@ -37,15 +37,13 @@ On the mountain:
 
 | Line | Width | Notes |
 |---|---|---|
-| Open piste, by day | One stroke of a loaded brush: its width breathes, its rim is darker, and it lifts to a point at both ends. A soft shadow in place of an edge. 5.75 m on the ground for pistes that suit or are graded (never under 2.3 px, 2.5 on a phone), about half for the rest | Each look draws its lines the way its picture is made; only colour and meaning are shared |
-| Open piste, by night | Light: a soft pool 9 m wide that falls on the snow and fades towards both ends, with a bright thread in it | A black piste cannot be light, so its pool is pale |
-| Open piste, on the map | Ink: a crisp line, 3.5 m on the ground (never under 1.7 px; 1 px for the rest), with the paper kept clear around it so contours stop short | The lift is the map-maker's sign: a fine line with short strokes across it |
+| Open piste | A faint track, 12.5 m wide on the ground for pistes that suit or are graded (never under 3.2 px) and 8 m for the rest (2.2 px), the same on a phone. Bright arrowheads run down it, one place further every second | Borrowed from the guide line of a racing game: the light shows which way is down. No solid colour. A soft shadow sets it on the ground; by night the light of the pistes that suit also falls on the snow. The track fades as the view comes near, where the snow itself shows the piste. On a small screen the arrowheads shrink to moving dashes |
 | What to avoid | a soft-edged line over its piste, only along the flat or steep part | |
-| Lift | 0.75 px, straight, with a round station at both ends and a soft shadow | A cable: always thinner than a piste |
+| Lift | A fine cable, 0.75 px, with a round station at both ends and a soft shadow; on the printed map the map-maker's sign, a fine line with short strokes across it | From near, the lift itself appears as small models at real size: stations, pylons where the map has them, cabins or chairs going up on one side and down on the other at the pace of a real lift. A closed lift stands still |
 | Closed | 1.1 px, dotted | |
 | Chosen, pointed at, the route | a firm line with an edge: 2.6 px with a white edge, drawn on over a second (pointed at: at once); the route 3 px | |
 
-Soft for the many, firm for the one: what is only there steps into the picture, what was asked about stands on it. Importance is shown by strength of colour and the fine line, not by making everything wide.
+Motion: about twelve pictures a second and only while the map is in sight; none when the system asks for reduced motion, where the arrowheads stand still.
 
 Lines far behind what is looked at fade towards the air of the look, as the mountain does.
 
