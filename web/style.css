@@ -166,6 +166,16 @@ a { color: var(--dim); }
 #tags .gate { gap: 7px; color: var(--name); }
 #tags .gate.bare { padding: 0; }
 #tags .ride { flex: none; margin: 0; filter: drop-shadow(0 0 3px var(--veil)) drop-shadow(0 0 2px var(--veil)); }
+/* A small window beside a camera on the map. */
+#live { position: absolute; z-index: 4; left: 0; top: 0; width: 340px; max-width: calc(100% - 16px); padding: 12px 14px 10px; border-radius: 10px; background: var(--glass); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px rgb(from var(--drop) r g b / .4); }
+#live h2 { display: flex; align-items: center; gap: 8px; font: 500 17px/1.3 Jost, system-ui, sans-serif; }
+#live .ride { flex: none; background: var(--cam); }
+#live .close { min-width: 34px; min-height: 34px; margin: -6px -8px -4px auto; border-radius: 7px; text-align: center; font-size: 20px; color: var(--choice); }
+#live .close:hover { color: var(--ink); background: var(--soft); }
+#live .sub { font-size: 14px; line-height: 1.45; margin-top: 4px; }
+#live .go { margin: 2px 0; }
+#live .go a { display: inline-flex; align-items: center; min-height: 34px; color: var(--ink); text-underline-offset: 4px; text-decoration-color: var(--dim); }
+#live .shot { margin-top: 8px; }
 #run h2 .pin, #run h2 .ride { margin-right: 10px; vertical-align: -2px; }
 #run h2 .ride { width: 24px; height: 24px; vertical-align: -4px; }
 .rides button { display: flex; align-items: center; gap: 9px; min-height: 34px; pointer-events: auto; }
@@ -176,7 +186,7 @@ a { color: var(--dim); }
 #tags :is(.over:not(.bare), .on) .ride { filter: none; background: var(--on-sign, var(--lift)); }
 #tags :is(.over:not(.bare), .on) .ride.camera { background: var(--on-sign, var(--cam)); }
 #tags span.camera:not(.on, .over) { color: var(--name-cam); }
-#tags .ride.camera, #run .ride.camera { background: var(--cam); }
+#tags .ride.camera { background: var(--cam); }
 #cams[aria-pressed=true] { background-color: var(--soft); box-shadow: inset 0 -2px var(--cam); }
 
 #stats { min-height: var(--stats); display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; align-items: center; gap: 16px 24px; padding: 12px var(--edge); border-block: 1px solid var(--line); }
@@ -280,6 +290,8 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #tags span.on { height: 24px; padding: 0 8px; font-size: 13px; }
   #tags .bare, #tags .gate.bare { padding: 0; }
   #list li button { min-height: 48px; }
+  #live { width: 300px; }
+  #live .close, #live .go a { min-width: 44px; min-height: 44px; }
   #gates button, .rides button, .go button { min-height: 44px; }
   #more { display: none; }
   #scene { display: flex; flex-direction: column; }
