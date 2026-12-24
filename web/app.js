@@ -729,7 +729,7 @@ const DEMOS = {
   mixed: (r) => ({ snowCm: 1, rainMm: 1.4, lineM: Math.round((r.baseM + r.summitM) / 200) * 100, gustKmh: 25 }),
   drizzle: () => ({ snowCm: 0, rainMm: 0.5, lineM: null, gustKmh: 15 }),
   rain: () => ({ snowCm: 0, rainMm: 8, lineM: null, gustKmh: 40 }),
-  wind: () => null,
+  wind: () => null, dusk: () => null,
 };
 const wanted = new URLSearchParams(location.search).get('weather'), demo = Object.hasOwn(DEMOS, wanted ?? '') ? DEMOS[wanted] : null;
 let shown = null;
@@ -752,8 +752,8 @@ async function load() {
       if (!sameRider) opened = new Set();
       picked = (spot && (spot.gate === undefined ? { ...spot, place: d.places.find((p) => p.id === spot.place.id) } : { ...spot, place: d.entrances[spot.gate] })) || (same && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || (same ? null : first());
       const o = d.summary.origin;
-      if (demo) { d.sky = demo(d.resort); d.gustKmh = d.sky?.gustKmh ?? 75; d.windFromDeg = 315; }
-      mountain?.weather(d.sky && { ...d.sky, cloudM: d.resort.summitM }, d.gustKmh, d.windFromDeg);
+      if (demo) { d.sky = demo(d.resort); d.gustKmh = d.sky?.gustKmh ?? (wanted === 'wind' ? 75 : 0); d.windFromDeg = 315; }
+      mountain?.weather(d.sky && { ...d.sky, cloudM: d.resort.summitM }, d.gustKmh, d.windFromDeg, demo ? +(wanted === 'dusk') : null);
       $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
       if (demo) $('when').append(el('span', 'demo', T.demo, el('small', '', ...[...Object.keys(DEMOS), ''].map((k) => { const a = el('a', k === wanted ? 'on' : '', T.demos[k]); a.href = k ? `?weather=${k}` : './'; return a; }))));
       else {

@@ -4,14 +4,15 @@
 /**
  * For the shaders of the mountain, the trees and the sky. storm: how bad it is from 0 to 1, the height below which it rains, the height of the clouds, and the distance the camera looks from; metres.
  * look: 0 for night, 1 for day, 2 for the printed map.
+ * dusk: how low the sun stands, from 0 to 1; only by day.
  * sky(y): the colour of the sky at a height of view. air(colour, place, distance): what is left of a colour through the air.
  * wet(place): 1 where it rains, over a wide and uneven band as on a real mountain.
  */
-export const AIR = `uniform vec4 storm; uniform int look;
+export const AIR = `uniform vec4 storm; uniform int look; uniform float dusk;
 #define GREY (look==0?vec3(.128,.152,.196):look==1?vec3(.64,.68,.74):vec3(.84,.83,.80))
 vec3 sky(float y){
   if(look==2) return mix(vec3(.945,.93,.885),GREY,storm.x*.6);
-  if(look==1) return mix(mix(vec3(.74,.84,.96),vec3(.33,.55,.86),smoothstep(-.02,.42,y)),mix(GREY,vec3(.52,.57,.64),smoothstep(.0,.5,y)),storm.x);
+  if(look==1) return mix(mix(mix(vec3(.74,.84,.96),vec3(1.,.79,.62),dusk),mix(vec3(.33,.55,.86),vec3(.36,.45,.74),dusk),smoothstep(-.02,mix(.42,.30,dusk),y)),mix(GREY,vec3(.52,.57,.64),smoothstep(.0,.5,y)),storm.x);
   return mix(mix(vec3(.040,.062,.110),vec3(.008,.013,.028),smoothstep(-.02,.42,y)),mix(GREY,vec3(.062,.076,.106),smoothstep(.0,.5,y)),storm.x); }
 float wet(vec3 w){ return storm.x<=0.?0.:smoothstep(110.,-110.,w.y-storm.y+45.*sin(w.x*.0061+1.9*sin(w.z*.0043))+28.*sin(w.z*.017+w.x*.011)); }
 vec3 air(vec3 c,vec3 w,float d){

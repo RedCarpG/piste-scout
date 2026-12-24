@@ -6,17 +6,22 @@ import { AIR } from './weather.js';
 
 const FAR = 'float gone(vec3 p){ return max(smoothstep(.28,.487,length(p.xz)/side),smoothstep(.9,1.7,distance(p,eye)/side)*.8); }';
 // Twice for each lamp: a wide pool that brightens the snow it falls on, and a small bright point with its halo.
+// Part 2: the lit windows of a house from afar, where the house itself is too small to see. Part 3: the air above a village, which carries its light, more of it while snow or rain falls.
 const LAMP = [`
 layout(location=0) in vec4 at; layout(location=1) in vec2 how; uniform mat4 m; uniform vec3 eye,right,up; uniform float side,unit; uniform highp int part; ${FINER} ${FAR} out vec2 q; out float a; flat out float size;
 void main(){
   // how: the reach of the light in metres, and its strength.
   q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 p=at.xyz; p.y+=at.w*fineness(p,eye); float d=distance(p,eye),pixel=unit*d; vec3 w; a=how.y*(1.-gone(p));
-  if(part==0){ size=how.x; w=p+vec3(q.x,0,q.y)*size+vec3(0,1.5,0); a*=smoothstep(1.2,5.,size/pixel); }
+  if(part==3){ size=how.x; vec3 to=normalize(eye-p); w=p+vec3(0,size*.22,0)+(right*q.x+up*q.y*.62)*size+to*size*.6; a*=smoothstep(3.,14.,size/pixel)*smoothstep(3.,11.,d/size); }
+  else if(part==2){ p.y+=how.x; size=max(2.6,1.35*pixel); w=p+(right*q.x+up*q.y)*size; a*=smoothstep(500.,1500.,d)*clamp(pow(2.6/size,.55),.45,1.); }
+  else if(part==0){ size=how.x; w=p+vec3(q.x,0,q.y)*size+vec3(0,1.5,0); a*=smoothstep(1.2,5.,size/pixel); }
   else { p.y+=how.x>40.?7.:6.; float real=how.x*.16; size=max(real,1.5*pixel); w=p+(right*q.x+up*q.y)*size; a*=clamp(pow(real/size,.9),.34,1.); }
   // A little towards the camera, so the ground does not cut it.
-  w+=normalize(eye-w)*min(d*.1,part==0?14.:4.); gl_Position=a>.004?m*vec4(w,1):vec4(2,2,2,1); }`, `
+  if(part<3) w+=normalize(eye-w)*min(d*.1,part==0?14.:part==1?4.:18.); gl_Position=a>.004?m*vec4(w,1):vec4(2,2,2,1); }`, `
 in vec2 q; in float a; flat in float size; uniform highp int part; out vec4 o; ${AIR}
-void main(){ float r=length(q); if(r>1.) discard; float g=part==0?pow(1.-r*r,2.)*.95:exp(-r*r*7.)*.42+exp(-r*r*70.)*.7; o=vec4((part==0?vec3(1.,.66,.31)*.5:vec3(1.,.80,.56))*g*(1.-r)*a*(1.-.5*storm.x),1); }`];
+void main(){ float r=length(q); if(r>1.) discard; if(part==3){ o=vec4(vec3(1.,.74,.46)*pow(1.-r*r,2.5)*a*(1.+1.1*storm.x),1); return; }
+  if(part==2){ o=vec4(vec3(1.,.84,.62)*exp(-r*r*3.5)*(1.-r)*1.25*a*(1.-.5*storm.x),1); return; }
+  float g=part==0?pow(1.-r*r,2.)*.95:exp(-r*r*7.)*.42+exp(-r*r*70.)*.7; o=vec4((part==0?vec3(1.,.66,.31)*.5:vec3(1.,.80,.56))*g*(1.-r)*a*(1.-.5*storm.x),1); }`];
 
 /** Everything repeats after this many seconds, like the clock of the mountain. */
 const LOOP = 64;
@@ -90,6 +95,28 @@ export function slopes(h, n, step, most, [w, no, e, so], bare) {
   return all;
 }
 
+/** How low the sun stands, from 0 by day and by night to 1 when it is about to rise or has just set, for the warm light on the mountain. */
+export function lowSun(lon, lat, at = Date.now()) {
+  const rad = Math.PI / 180, days = at / 86_400_000 - 10_957.5, g = (357.529 + 0.98560028 * days) * rad, l = (280.459 + 0.98564736 * days + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, e = 23.439 * rad;
+  const turn = (280.46062 + 360.98564737 * days + lon) * rad - Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), low = Math.sin(e) * Math.sin(l), height = Math.asin(Math.sin(lat * rad) * low + Math.cos(lat * rad) * Math.sqrt(1 - low * low) * Math.cos(turn)) / rad;
+  const part = (a, b) => Math.min(1, Math.max(0, (height - a) / (b - a))); return part(12, 2) * part(-7, -3);
+}
+/** Light on the ground of a village: how bright each place is, from 0 to 255, in rows of n over the finer ground. all: [x, z, strength, reach in metres]; box: west, north, east, south. */
+export function shine(all, n, [w, no, e, so]) {
+  const sum = new Float32Array(n * n), dx = (e - w) / n, dz = (so - no) / n;
+  for (const [x, z, much, reach] of all) {
+    const a = (x - w) / dx - 0.5, b = (z - no) / dz - 0.5, ra = (2.6 * reach) / dx, rb = (2.6 * reach) / dz;
+    for (let j = Math.max(0, Math.ceil(b - rb)); j <= Math.min(n - 1, b + rb); j++) for (let i = Math.max(0, Math.ceil(a - ra)); i <= Math.min(n - 1, a + ra); i++) sum[j * n + i] += much * Math.exp(-(((i - a) * dx) ** 2 + ((j - b) * dz) ** 2) / (reach * reach));
+  }
+  return Uint8Array.from(sum, (v) => Math.round(255 * (1 - Math.exp(-v))));
+}
+/** Houses that stand together, [x, z, how much light rises from them from 0 to 1, how wide in metres], for the glow in the air above. rooms: [x, z, strength]. */
+export function villages(rooms, square = 260) {
+  const all = new Map();
+  for (const [x, z, much] of rooms) { const k = `${Math.floor(x / square)},${Math.floor(z / square)}`, v = all.get(k) ?? all.set(k, [0, 0, 0]).get(k); v[0] += x * much; v[1] += z * much; v[2] += much; }
+  return [...all.values()].filter((v) => v[2] > 1.2).map(([x, z, much]) => [x / much, z / much, 1 - Math.exp(-much / 7), square * (0.75 + 0.5 * (1 - Math.exp(-much / 9)))]);
+}
+
 export function createAir(gl, program) {
   const P = { lamp: program(LAMP), blown: program(BLOWN), drift: program(DRIFT) }, sets = {};
   /** list: one row of numbers for each instance; parts: how many of them go to each input. */
@@ -102,6 +129,8 @@ export function createAir(gl, program) {
   return {
     /** all: [x, height of the coarse ground, z, how far the finer ground lies above it, reach, strength]. */
     lamps(all) { set('lamps', all, [4, 2]); },
+    /** rooms: like lamps, but the height of the light above the ground instead of its reach; villages: like lamps. */
+    town(rooms, villages) { set('rooms', rooms, [4, 2]); set('villages', villages, [4, 2]); },
     ridges(all, each) {
       let n = 1; const next = () => (n = (n * 16807) % 2147483647) / 2147483647;
       // In turns, so that a smaller number of them still covers every ridge.
@@ -119,6 +148,7 @@ export function createAir(gl, program) {
       // The pool multiplies what lies there, so lit snow shines and a dark wood stays dark.
       gl.blendFunc(gl.DST_COLOR, gl.ONE); gl.uniform1i(u.part, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sets.lamps.count); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sets.lamps.count);
       gl.blendFunc(gl.ONE, gl.ONE); gl.uniform1i(u.part, 1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sets.lamps.count);
+      for (const [part, name] of [[2, 'rooms'], [3, 'villages']]) if (sets[name]?.count) { gl.uniform1i(u.part, part); gl.bindVertexArray(sets[name].vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sets[name].count); }
       gl.depthMask(true); gl.disable(gl.BLEND);
     },
     /** to: as from heading. part: how much of it is drawn. Off the ridges, and in long streaks over the open slopes. */

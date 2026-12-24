@@ -8,7 +8,7 @@ export const FINER = `uniform float closeup; float fineness(vec3 p,vec3 e){ retu
 /** Light on what stands on the ground, the same as on the trees. */
 const LIGHT = `
 vec3 night(vec3 paint,float lit){ return paint*mix(vec3(.13,.18,.29),vec3(.92,1.05,1.25),lit); }
-vec3 day(vec3 paint,float lit){ return paint*mix(vec3(.50,.60,.84),vec3(1.06,1.02,.95),lit); }
+vec3 day(vec3 paint,float lit){ return paint*mix(mix(vec3(.50,.60,.84),vec3(.44,.50,.78),dusk),mix(vec3(1.06,1.02,.95),vec3(.92,.80,.76),dusk),lit); }
 vec3 far_(vec3 c,vec3 w,float d,float up){
   c=mix(c,look==1?vec3(.74,.83,.95):vec3(.057,.085,.14),(look==1?.55:.42)*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   c=air(c*(1.-.3*wet(w)),w,d); return mix(c,sky(up),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8)); }
@@ -44,7 +44,7 @@ void main(){
     if(look==1){ c=day(paint,smoothstep(.0,.7,lit))*shade; c=mix(c,mix(vec3(.16,.20,.28),vec3(.42,.54,.70),smoothstep(.3,1.,f.y)),pane*fade*.85); }
     else { c=night(paint*.62,pow(lit,1.1))*shade; c=mix(c,vec3(.03,.045,.08),pane*fade*.7);
       // Some rooms are lit. Pale, not the gold of the pistes that suit; far away only their mean is left.
-      c+=vec3(.92,.80,.62)*(pane*on*fade*(.60+.40*fract(who*13.))+.085*(1.-fade)*step(kind,.1)); }
+      c+=vec3(.92,.80,.62)*(pane*on*fade*(.72+.42*fract(who*13.))+.085*(1.-fade)*step(kind,.1)); }
   }
   if(look==0) c*=.86;
   o=vec4(far_(c,w,d,(w.y-eye.y)/d),1);
@@ -173,6 +173,8 @@ export function createScene(gl, program, { houses, roads }, ground) {
   }
   gl.bindVertexArray(null); blocks.houses.clear(); blocks.roads.clear();
   return {
+    /** [x, z, how many windows are lit there, from 0 to 1, by its size], the middle of every house. */
+    rooms: houses.map(([, tall, ...f]) => { let area = 0; const n = f.length, mid = [0, 0]; for (let i = 0; i < n; i += 2) { area += f[i] * f[(i + 3) % n] - f[(i + 2) % n] * f[i + 1]; mid[0] += (2 * f[i]) / n; mid[1] += (2 * f[i + 1]) / n; } return [...mid, Math.min(1, 0.22 + (Math.abs(area) / 2) * tall / 9000), tall]; }),
     /** [x, z], beside the road, left and right in turn. */
     lamps: lamps.map(([x, z, s, n, wide]) => [x + n[0] * wide * s, z + n[1] * wide * s]),
     /** seen(middle, radius): how near a block is, or Infinity when it is not in the picture. gone: from where on houses are too small to see. */

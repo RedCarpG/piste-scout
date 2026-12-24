@@ -1,7 +1,7 @@
 // The mountain at night: real terrain, contour lines, and pistes drawn by how well they suit the rider.
 // Plain WebGL 2. The mountain is only drawn when something changed.
 
-import { blowing, createAir, crests, heading, slopes } from './air.js';
+import { blowing, createAir, crests, heading, lowSun, shine, slopes, villages } from './air.js';
 import { createScene, FINER, readScene } from './scene.js';
 import { AIR, createWeather, strength } from './weather.js';
 
@@ -78,7 +78,7 @@ async function readDetail(url) {
 const TERRAIN = [`
 layout(location=0) in vec3 p; uniform mat4 m; out vec3 w;
 void main(){ w=p; gl_Position=m*vec4(p,1); }`, `
-in vec3 w; uniform vec3 eye,moon; uniform float side,cell,low; uniform int part; uniform highp sampler2D heights,ground; uniform sampler2D mask; uniform vec4 inset,depth; uniform float fresh; out vec4 o; ${AIR} ${FINER}
+in vec3 w; uniform vec3 eye,moon; uniform float side,cell,low; uniform int part; uniform highp sampler2D heights,ground; uniform sampler2D mask,glow; uniform vec4 inset,depth; uniform float fresh; out vec4 o; ${AIR} ${FINER}
 // heights: the whole mountain, and how deep each point lies in the shadow of a ridge. ground: the finer grid around the pistes, and the trees on it.
 vec2 at(ivec2 q){ return texelFetch(heights,clamp(q,ivec2(0),ivec2(${N - 1})),0).rg; }
 int L=0; // which of the smaller copies of the finer grid fits the size of a pixel here
@@ -179,16 +179,18 @@ void main(){
   } else if(look==1){
     // A painted ski map by day: warm sun, blue shadow, grey rock, dark green wood.
     float sun=smoothstep(.04,.72,lit);
-    vec3 snow=mix(vec3(.47,.60,.86),vec3(1.,.985,.95),sun)*(1.+.14*bend);
+    // Shortly after sunrise and before sunset the heights glow, the valley lies in blue shade already and the shadows are deeper.
+    float high=smoothstep(low+150.,low+1100.,w.y),warm=dusk*(1.-storm.x); sun*=mix(1.,mix(.35,1.,high),warm);
+    vec3 snow=mix(mix(vec3(.47,.60,.86),vec3(.40,.47,.76),warm),mix(vec3(1.,.985,.95),vec3(1.,.80,.64),warm),sun)*(1.+.14*bend);
     snow=mix(snow,snow*vec3(1.05,1.035,1.01)+.012,run)*(1.+.055*strip)*mix(vec3(1),vec3(.80,.87,.96),bank*.8);
-    vec3 rock=mix(vec3(.27,.29,.36),vec3(.63,.59,.55),sun)*(.8+.4*noise(w.xz*.05));
+    vec3 rock=mix(vec3(.27,.29,.36),mix(vec3(.63,.59,.55),vec3(.72,.50,.39),warm),sun)*(.8+.4*noise(w.xz*.05));
     c=mix(snow,rock,max(steep*.8,bare*.9));
-    c=mix(c,mix(vec3(.25,.28,.37),mix(vec3(.60,.57,.55),vec3(.70,.61,.52),hue),sun)*(1.+.36*clamp(crack,-1.2,1.)),ston);
+    c=mix(c,mix(vec3(.25,.28,.37),mix(vec3(.60,.57,.55),vec3(.70,.61,.52),hue)*mix(vec3(1),vec3(1.12,.84,.70),warm),sun)*(1.+.36*clamp(crack,-1.2,1.)),ston);
     c=mix(c,mix(vec3(.40,.42,.47),vec3(.84,.87,.92),smoothstep(.45,.8,noise(w.xz*.21)*.6+noise(w.xz*.9)*.4))*mix(.72,1.,sun),road);
     c=mix(c,mix(vec3(.07,.16,.19),vec3(.26,.40,.28),sun),wood*.92);
     c=mix(c,vec3(.30,.42,.66),max(iso(l.x,20.,0.)*.05,iso(l.x,100.,.2)*.13));
     c=mix(c,c*vec3(.55,.62,.70),wet(w));
-    c=mix(c,vec3(.74,.83,.95),.55*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
+    c=mix(c,mix(vec3(.74,.83,.95),vec3(.66,.68,.86),warm),.55*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   } else {
     // A printed map: paper, soft grey relief, brown contours, pale green wood. No single trees.
     float sh=smoothstep(-.25,.9,dot(n,moon))*(1.-.25*dark);
@@ -199,6 +201,8 @@ void main(){
     c*=1.-.12*wet(w);
     c=mix(c,vec3(.58,.37,.20),max(iso(l.x,20.,0.)*.26,iso(l.x,100.,.2)*.62));
   }
+  // Light of a village on the snow around it: strongest on open snow, little on wood and rock.
+  if(look==0&&fine>0.){ float g=texture(glow,(w.xz-inset.xy)/(inset.z*(vec2(textureSize(ground,0))-1.))).r; if(g>.004) c+=vec3(1.,.72,.44)*pow(g,1.4)*mix(.62,1.,smoothstep(700.,3200.,d))*(.10+.95*dot(c,vec3(.3,.55,.15)))*(1.-.6*wood)*fine; }
   // Single crystals flash where they happen to face the light. Each is about a pixel, whatever the distance, and goes out as the camera moves on.
   if(look<2&&d<2600.&&storm.x<=0.){
     float grid=exp2(ceil(log2(max(dot_,.02)*3.))); vec2 u=w.xz/grid,cell_=floor(u); float who=hash(cell_+grid*17.),turn=hash(cell_*1.7+31.);
@@ -352,7 +356,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let dress = 0, scene = null, mask = null, tiles = null, known_ = null, gear = null, near = false, moving = false, calm = true, clock = 0, timed = false, before = null, kept = false, air_ = null, lamps = null, lit = null, gusts = 0, blows = heading(null), loose = {};
+  let dress = 0, scene = null, mask = null, tiles = null, known_ = null, gear = null, near = false, moving = false, calm = true, clock = 0, timed = false, before = null, kept = false, air_ = null, lamps = null, lit = null, shone = null, gusts = 0, evening = null, dusk = 0, blows = heading(null), loose = {};
   let surface, lines, squares = [], signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
   const start = () => { P = { terrain: program(TERRAIN), split: program(SPLIT(TERRAIN)), closer: program(SPLIT(CLOSER)), stars: program(STARS), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; before = null; air_ = createAir(gl, program); loose = {}; };
   start();
@@ -472,7 +476,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     let all = (tall_ / 6) ** 2;
     for (let i = 0; i < 12; i++) { let n = 0; for (const { p, near } of found) n += p.count * share(all, near); if (n <= limit) break; all *= Math.max(0.5, limit / n); }
     const { u } = P.trees;
-    gl.useProgram(P.trees.p); gl.uniform1i(u.look, dress); gl.uniform1f(u.closeup, closeup()); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm);
+    gl.useProgram(P.trees.p); gl.uniform1i(u.look, dress); gl.uniform1f(u.closeup, closeup()); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.dusk, dusk);
     for (const { p, near } of found.sort((a, b) => a.near - b.near)) {
       const tiers = tall_ / near > 24 ? 3 : 1;
       gl.uniform3f(u.corner, ...p.corner); gl.uniform3f(u.span, ...p.span); gl.uniform1f(u.total, p.count); gl.uniform1f(u.tiers, tiers);
@@ -591,7 +595,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     near = !!gear && camera.far < gone;
     if (!near) return;
     ride(window.__clock ?? (still.matches ? 0 : performance.now() / 1000));
-    gl.useProgram(P.gear.p); gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.gone, gone * 1.6); gl.uniform4f(u.storm, ...storm);
+    gl.useProgram(P.gear.p); gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.gone, gone * 1.6); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.dusk, dusk);
     for (const g of [gear.fixed, gear.riding]) { gl.bindVertexArray(g.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, g.count); }
   }
   function build() {
@@ -760,11 +764,12 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     // The printed map shows wood as a colour, not as trees.
     if (patches.length && dress !== 2) wood(storm);
     const fineTo = closeup(), depth = style.snow?.depth ?? [200, 200, 0, 1];
-    const textures = [heights, ground_, mask];
+    if (!dress) lightUp();
+    const textures = [heights, ground_, mask, shone];
     const ground = ({ p, u }) => {
       gl.useProgram(p); gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.cell, relief.step);
-      [u.heights, u.ground, u.mask].forEach((at, i) => { gl.uniform1i(at, i); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, textures[i]); }); gl.activeTexture(gl.TEXTURE0);
-      gl.uniform1f(u.low, low); gl.uniform4f(u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0); gl.uniform3f(u.moon, ...moonlight()); gl.uniform4f(u.depth, ...depth); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.closeup, fineTo);
+      [u.heights, u.ground, u.mask, u.glow].forEach((at, i) => { gl.uniform1i(at, i); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, textures[i]); }); gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1f(u.low, low); gl.uniform4f(u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0); gl.uniform3f(u.moon, ...moonlight()); gl.uniform4f(u.depth, ...depth); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.dusk, dusk); gl.uniform1f(u.closeup, fineTo);
     };
     if (fineTo) {
       ground(P.closer); gl.uniform1i(P.closer.u.part, 1); gl.uniform1i(P.closer.u.every, coarse); gl.bindVertexArray(tiles.vao);
@@ -774,21 +779,29 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     gl.bindVertexArray(surface);
     for (const { q } of squares.map((q) => ({ q, d: seen(q.middle, q.radius) })).filter(({ q, d }) => d < Infinity && !covered(q, fineTo)).sort((a, b) => a.d - b.d)) gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_INT, q.first);
     if (scene) {
-      const set = (u) => { gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform4f(u.depth, ...depth); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.closeup, fineTo); };
+      const set = (u) => { gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform4f(u.depth, ...depth); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.dusk, dusk); gl.uniform1f(u.closeup, fineTo); };
       // Roads lie on the ground, a little towards the camera, so they come before what stands beside them.
       const pixel = 2 / (eye.lens[1] * h);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); scene.draw('roads', seen, 5 / pixel, set); gl.depthMask(true); gl.disable(gl.BLEND);
       scene.draw('houses', seen, 6 / pixel, set);
     }
-    gl.useProgram(P.stars.p); gl.uniform1i(P.stars.u.look, dress); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.uniform4f(P.stars.u.storm, ...storm); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (!dress) { lightUp(); air_.light(share(storm, fineTo, h)); }
+    gl.useProgram(P.stars.p); gl.uniform1i(P.stars.u.look, dress); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.uniform4f(P.stars.u.storm, ...storm); gl.uniform1f(P.stars.u.dusk, dusk); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!dress) { air_.light(share(storm, fineTo, h)); }
   }
   /** What the lamps and the blown snow need to know of the mountain. */
-  const share = (storm, fineTo, h) => (u) => { gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.right, ...eye.x); gl.uniform3f(u.up, ...eye.y); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.unit, 2 / (eye.lens[1] * h)); gl.uniform1f(u.closeup, fineTo); gl.uniform4f(u.storm, ...storm); };
+  const share = (storm, fineTo, h) => (u) => { gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.right, ...eye.x); gl.uniform3f(u.up, ...eye.y); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.unit, 2 / (eye.lens[1] * h)); gl.uniform1f(u.closeup, fineTo); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.dusk, dusk); };
   /** Street lamps, and brighter ones at both ends of every lift that runs. */
   function lightUp() {
     if (lamps && lit === style) return;
-    lamps ??= (scene?.lamps ?? []).map(([x, z]) => [x, relief.ground(x, z), z, gap(x, z), 16, 0.8]); lit = style;
+    if (!lamps) {
+      const on = ([x, z], ...rest) => [x, relief.ground(x, z), z, detail ? gap(x, z) : 0, ...rest], street = scene?.lamps ?? [], rooms = scene?.rooms ?? [], n = 512;
+      lamps = street.map((p) => on(p, 16, 0.8));
+      air_.town(rooms.map((r) => on(r, Math.min(r[3] * 0.55, 14), 0.35 + 0.65 * r[2])), villages(rooms).map((v) => on(v, v[3], 0.2 * v[2])));
+      gl.deleteTexture(shone); shone = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shone);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n, n, 0, gl.RED, gl.UNSIGNED_BYTE, shine([...street.map(([x, z]) => [x, z, 0.55, 26]), ...rooms.map(([x, z, much]) => [x, z, 0.9 * much, 48])], n, inset()));
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    }
+    lit = style;
     const ends = [...lifts].filter(([id]) => style.lifts.get(id)).flatMap(([, o]) => [o.path[0], o.path.at(-1)]).map(([x, , z]) => [x, relief.ground(x, z), z, detail ? gap(x, z) : 0, 48, 1]);
     air_.lamps([...lamps, ...ends]);
   }
@@ -797,8 +810,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     eye = look({ ...camera, above: clear() }); clock = window.__clock ?? (still.matches ? 0 : (performance.now() / 1000) % 64); moving = false;
     const storm = [strength(sky), sky ? (sky.rainMm ? sky.lineM ?? 1e5 : -1e5) : 0, sky?.cloudM ?? 0, camera.far];
+    dusk = dress === 1 ? evening ?? Math.round(lowSun(...terrain.pistes[0].line[0], Date.now()) * 50) / 50 : 0;
     // While the camera rests, the mountain is drawn once and kept; each picture then only adds what moves on it.
-    const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, base, drop, dress, closeup(), patches.length, most(), style, detail, scene, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
+    const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, base, drop, dress, closeup(), patches.length, most(), style, detail, scene, dusk, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
     if (!same) kept = false;
     before = now_;
     falling ??= createWeather(gl, program);
@@ -1181,7 +1195,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     onPick(id);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { buffers = []; gear = null; start(); surface = lines = undefined; heights = ground_ = mask = null; patches = []; scene = tiles = known_ = null; if (relief) { build(); kick(); } });
+  canvas.addEventListener('webglcontextrestored', () => { buffers = []; gear = null; start(); surface = lines = undefined; heights = ground_ = mask = null; patches = []; scene = tiles = known_ = shone = lamps = null; if (relief) { build(); kick(); } });
   const resized = new ResizeObserver(() => { measure(); kick(); });
   for (const e of [canvas, ...panels]) resized.observe(e);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
@@ -1219,8 +1233,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     /** 'night', 'day' or 'map': how the mountain and the lines are painted. */
     look(name) { dress = Math.max(0, LOOKS.indexOf(name)); kick(); },
     /** What falls, as in src/sky.ts, with `cloudM`, the height of the clouds; null for nothing. */
-    /** what: what falls, or null; gustKmh: gusts at the top; fromDeg: where the wind comes from; null when unknown. */
-    weather(what, gustKmh = null, fromDeg = null) { sky = what; gusts = blowing(gustKmh); blows = heading(fromDeg); if (air_ && relief) loosen(); kick(); },
+    /** what: what falls, or null; gustKmh: gusts at the top; fromDeg: where the wind comes from; null when unknown. low: how low the sun stands, from 0 to 1, instead of by the clock. */
+    weather(what, gustKmh = null, fromDeg = null, low = null) { sky = what; evening = low; gusts = blowing(gustKmh); blows = heading(fromDeg); if (air_ && relief) loosen(); kick(); },
     /** Lets the canvas be larger than its picture, which stays as large as in a canvas `height` pixels tall and stands `down` pixels lower: more of the mountain shows, and nothing moves. 0 for the usual. */
     stretch(height, down = 0) { base = height; drop = down; kick(); },
     /** To be called when panels over the picture come or go. */
