@@ -293,8 +293,8 @@ void main(){
   if(flow>0.){
     // The further in, the further apart: from near the snow itself shows the piste, and a few arrowheads are enough to tell which way is down.
     // Their spacing stays about the same on the screen. It can only double or halve, so every second arrowhead fades in or out as the view moves, and none appears at once.
-    float sp=max(13.,wide*3.4)*(1.+3.2*smoothstep(7.,30.,wide)),lg=log2(m*sp*1.5),s=exp2(floor(lg)),at=(t*dir-(1.-abs(x))*wide*m*1.1)/s-time,q=fract(at),v=smoothstep(.42,.5,q)*(1.-smoothstep(.9,.98,q));
-    v*=mix(1.,1.-smoothstep(.1,.9,lg-floor(lg)),mod(floor(at),2.))*(1.-.5*smoothstep(24.,60.,wide));
+    float sp=max(13.,wide*3.4)*(1.+1.6*smoothstep(3.4,9.,wide)+2.4*smoothstep(9.,30.,wide)),lg=log2(m*sp*1.5),s=exp2(floor(lg)),at=(t*dir-(1.-abs(x))*wide*m*1.1)/s-time,q=fract(at),v=smoothstep(.42,.5,q)*(1.-smoothstep(.9,.98,q));
+    v*=mix(1.,1.-smoothstep(.1,.9,lg-floor(lg)),mod(floor(at),2.))*(1.-.25*smoothstep(4.,12.,wide)-.25*smoothstep(24.,60.,wide));
     // On dark ground the arrowheads are light; on snow and paper light would be lost, so there they are the deeper tone and the track is fuller.
     c=mix(c,ink>0.?c*.5:mix(c,vec3(1.,.98,.92),.82),min(1.,v*smoothstep(.5,.95,q)*(ink>0.?.9:.7)*flow)); a*=mix((ink>0.?mix(.85,.6,min(flow,1.)):mix(.62,.26,min(flow,1.)))*(1.-.6*smoothstep(12.,36.,wide)),1.,v);
   }
