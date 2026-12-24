@@ -151,13 +151,13 @@ function unwatch() {
   document.dispatchEvent(new CustomEvent('camera-closed'));
   mountain?.show(drawing());
 }
-/** Keeps the window beside its sign while the mountain moves: on the side where it covers least, and the same side for as long as it fits there. */
+/** Keeps the window beside its sign while the mountain moves: on the side where it covers least, and the same side for as long as it fits there. On a phone it may reach below the picture. */
 function beside() {
   const box = $('live'), all = $('tags').getBoundingClientRect(), sign = [...$('tags').children].find((e) => e.dataset.key?.startsWith(`camera:${live}|`) && !e.classList.contains('off'))?.getBoundingClientRect();
-  const w = box.offsetWidth, h = box.offsetHeight, gap = 10, edge = 8, s = sign ? { l: sign.left - all.left, r: sign.right - all.left, t: sign.top - all.top, b: sign.bottom - all.top } : null;
+  const w = box.offsetWidth, h = box.offsetHeight, gap = 10, edge = 8, low = small.matches ? $('scene').offsetHeight : all.height, s = sign ? { l: sign.left - all.left, r: sign.right - all.left, t: sign.top - all.top, b: sign.bottom - all.top } : null;
   if (!s) { if (!side) box.style.translate = `${Math.round((all.width - w) / 2)}px ${Math.round(Math.max(edge, (all.height - h) / 2))}px`; return; }
   const middle = [(s.l + s.r - w) / 2, (s.t + s.b - h) / 2], at = { right: [s.r + gap, middle[1]], left: [s.l - gap - w, middle[1]], below: [middle[0], s.b + gap], above: [middle[0], s.t - gap - h] };
-  const inside = ([x, y]) => [Math.min(Math.max(edge, x), all.width - w - edge), Math.min(Math.max(edge, y), Math.max(edge, all.height - h - edge))];
+  const inside = ([x, y]) => [Math.min(Math.max(edge, x), all.width - w - edge), Math.min(Math.max(edge, y), Math.max(edge, low - h - edge))];
   const over = ([x, y], [l, t, r, b]) => Math.max(0, Math.min(x + w, r) - Math.max(x, l)) * Math.max(0, Math.min(y + h, b) - Math.max(y, t));
   const panels = ['#key', '#list', '#bar', '#mode', '#run', '#scene > header'].map((q) => { const p = document.querySelector(q).getBoundingClientRect(); return [p.left - all.left, p.top - all.top, p.right - all.left, p.bottom - all.top]; });
   // Covering its own sign is worst.
