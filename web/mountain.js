@@ -284,7 +284,7 @@ void main(){
   // flow: how strongly it is lit. dir: which way is down.
   if(flow>0.){
     float sp=max(13.,wide*3.4),s=exp2(ceil(log2(m*sp))),q=fract((t*dir-(1.-abs(x))*wide*m*1.1)/s-time),v=smoothstep(.42,.5,q)*(1.-smoothstep(.9,.98,q));
-    c=mix(c,mix(c,vec3(1.,.98,.92),.82),v*smoothstep(.5,.95,q)*.7*flow); a*=mix(mix(.62,.26,flow)*(1.-.6*smoothstep(12.,36.,wide)),1.,v);
+    c=mix(c,mix(c,vec3(1.,.98,.92),.82),min(1.,v*smoothstep(.5,.95,q)*.7*flow)); a*=mix(mix(.62,.26,min(flow,1.))*(1.-.6*smoothstep(12.,36.,wide)),1.,v);
   }
   // Lines far behind what is looked at fade into the air, like the mountain under them.
   float k=smoothstep(reach*1.05,reach*2.3,deep); c=mix(c,mix(mist,c,.45),k); a*=1.-.3*k;
@@ -539,7 +539,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   function ride(seconds) {
     const data = [];
     for (const { id, o, ride } of gear.all) {
-      const gap = ride === 'cabin' ? 70 : ride === 'chair' ? 45 : 30, pace = ride === 'cabin' ? 5 : ride === 'chair' ? 3.5 : 3, moved = style.lifts.get(id) ? (seconds * pace) % gap : 0, rises = o.path.at(-1)[1] > o.path[0][1];
+      const gap = ride === 'cabin' ? 70 : ride === 'chair' ? 45 : 30, pace = ride === 'cabin' ? 5 : ride === 'chair' ? 3.5 : 3, moved = style.lifts.get(id) && chosen.ids.includes(id) ? (seconds * pace) % gap : 0, rises = o.path.at(-1)[1] > o.path[0][1];
       for (const side of [1, -1]) for (let d = moved; d < o.span - 8; d += gap) {
         if (d < 8) continue;
         const { at, along } = onCable(o, (side > 0) === rises ? d : o.span - d), x = at[0] - along[1] * 2.6 * side, z = at[2] + along[0] * 2.6 * side;
@@ -555,7 +555,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     const { u } = P.gear, pixel = 2 / (eye.lens[1] * canvas.clientHeight), gone = 2.5 / (0.6 * pixel);
     near = !!gear && camera.far < gone;
     if (!near) return;
-    ride(window.__clock ?? (still.matches ? 0 : performance.now() / 1000)); moving = true;
+    ride(window.__clock ?? (still.matches ? 0 : performance.now() / 1000));
     gl.useProgram(P.gear.p); gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.gone, gone * 1.6); gl.uniform4f(u.storm, ...storm);
     for (const g of [gear.fixed, gear.riding]) { gl.bindVertexArray(g.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, g.count); }
   }
@@ -682,11 +682,11 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   /** Fewer pixels while it moves, on computers that would stutter otherwise. */
   const scale = () => (slow && late ? 1 : Math.min(2, devicePixelRatio || 1));
   /** metres: half the width on the ground. dots, arrows: about how many pixels apart. */
-  function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0, feather = 0, add = false, full = false, ticks = 0, flow = 0 } = {}) {
+  function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0, feather = 0, add = false, full = false, ticks = 0, flow = 0, live = false } = {}) {
     const { u } = P.line, k = scale(), slim = phone() && metres && !full ? 0.55 : 1; // the firm lines of pistes, not lifts, are thinner on a phone
     gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * slim); gl.uniform1f(u.extra, extra * k * (phone() ? 0.6 : 1));
     gl.uniform1f(u.metres, (metres * slim * eye.lens[1] * canvas.height) / 2); gl.uniform1f(u.feather, feather); gl.uniform1f(u.ticks, ticks * k);
-    gl.uniform1f(u.flow, flow); gl.uniform1f(u.dir, o.path.at(-1)[1] > o.path[0][1] ? -1 : 1); gl.uniform1f(u.time, clock);
+    gl.uniform1f(u.flow, flow); gl.uniform1f(u.dir, o.path.at(-1)[1] > o.path[0][1] ? -1 : 1); gl.uniform1f(u.time, live ? clock : 0);
     if (add) gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     // Faint where a ridge hides it, so a piste never seems to end.
     if (behind) { gl.disable(gl.DEPTH_TEST); gl.uniform4f(u.col, ...colour, behind); gl.drawArrays(gl.TRIANGLE_STRIP, o.first, o.count); gl.enable(gl.DEPTH_TEST); }
@@ -763,7 +763,6 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     if (!dress) for (const [id, r] of open) if (best(id)) stroke(r, dark(id) ? PALE : colourOf(id), 0.3 * soft(id), 4.5, { metres: HALF * 2, feather: 0.75, add: true, full: true });
     for (const [id, r] of open) stroke(r, dark(id) && !dress ? EDGE : NIGHT, (dress ? 0.22 : 0.5) * soft(id), thin(id), { ...shape(id), extra: 2, feather: 0.75 });
     for (const [id, r] of open) stroke(r, colourOf(id), soft(id), thin(id), { ...shape(id), flow: best(id) ? 1 : 0.4, feather: 0.2, behind: 0.15 * soft(id) });
-    moving ||= open.length > 0;
     for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 1.7, { metres: HALF * 0.6, feather: 0.35, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }
     // A lift is a cable: thin and straight, with a soft shadow in place of an edge. On the printed map it is the map-maker's sign, a fine line with strokes across it.
     for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); if (dress === 2) { stroke(l, PAPER, 0.8 * dim, 0.6, { extra: near ? 1.2 : 3.6 }); stroke(l, LIFT, dim, 0.6, { extra: near ? 0 : 2.4, ticks: near ? 0 : 9, behind: 0.3 * dim }); } else { stroke(l, NIGHT, 0.3 * dim, 0.75, { extra: 2.2, feather: 0.8 }); stroke(l, LIFT, (near ? 0.7 : 1) * dim, near ? 0.5 : 0.75, { behind: 0.3 * dim }); } }
@@ -779,9 +778,19 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       for (const p of style.route) stroke(lineOf(p.id), lifts.has(p.id) ? LIFT : GOLD, 1, lifts.has(p.id) ? 2.2 : 3, { metres: lifts.has(p.id) ? 0 : HALF, arrows: lifts.has(p.id) ? 0 : 56, cut: cut(p), behind: 0.5 });
     }
     const wide = { metres: lift ? 0 : HALF }, cutAt = (r) => [-1, r.length * drawn + 0.1];
-    for (const r of picked) stroke(r, NIGHT, 0.7, 2.6, { ...wide, extra: 3.2, cut: cutAt(r) });
-    for (const r of picked) stroke(r, EDGE, 1, 2.6, { ...wide, extra: 1.7, cut: cutAt(r), behind: 0.35 });
-    for (const r of picked) stroke(r, on, 1, 2.6, { ...wide, arrows: lift ? 0 : 56, cut: cutAt(r), behind: 0.3 });
+    // Only what was chosen moves: on a piste the arrowheads run down, on a lift its cabins ride (from near). Everything else holds still.
+    moving = picked.length > 0 && (!lift || near);
+    if (lift) {
+      for (const r of picked) stroke(r, NIGHT, 0.7, 2.6, { ...wide, extra: 3.2, cut: cutAt(r) });
+      for (const r of picked) stroke(r, EDGE, 1, 2.6, { ...wide, extra: 1.7, cut: cutAt(r), behind: 0.35 });
+      for (const r of picked) stroke(r, on, 1, 2.6, { ...wide, cut: cutAt(r), behind: 0.3 });
+    } else {
+      const band = { metres: HALF * 1.5, full: true };
+      for (const r of picked) stroke(r, NIGHT, dress ? 0.35 : 0.7, 4, { ...band, extra: 2.6, feather: 0.7, cut: cutAt(r) });
+      if (dark(first)) for (const r of picked) stroke(r, EDGE, 0.9, 4, { ...band, extra: 1.3, cut: cutAt(r) });
+      for (const r of picked) stroke(r, on, 0.45, 4, { ...band, feather: 0.15, cut: cutAt(r), behind: 0.3 });
+      for (const r of picked) stroke(r, on, 1, 4, { ...band, flow: 1.5, live: true, feather: 0.15, cut: cutAt(r) });
+    }
     gl.useProgram(P.dot.p); gl.uniformMatrix4fv(P.dot.u.m, false, eye.m); gl.uniform1f(P.dot.u.from, -1); gl.uniform1f(P.dot.u.to, 1e9); gl.uniform3f(P.dot.u.col, ...LIFT);
     for (const [id, l] of lifts) if (style.lifts.get(id)) {
       const big = id === pointed || chosen.ids.includes(id);
