@@ -127,6 +127,7 @@ Every control answers in the same four ways.
 
 - Changes take 120 ms; names on the mountain fade over 220 ms; the camera flies for about a second. Nothing bounces. With "reduce motion" set, everything changes at once.
 - Nothing jumps or flashes. Whatever changes more than its own button (whose map it is, board and level, colours, look, part, language, resort, signs) goes through `smoothly()` in `web/app.js`: the old picture, mountain included, fades into the new one in 320 ms, and blocks that move slide there. What is chosen stays chosen and the camera stays where it is. A word like "Loading" shows only when something takes longer than 600 ms.
+- A piste is drawn from the side with length and height to the same scale (`hill()` in `web/app.js`), so a steep one looks steep and a gentle one flat; without room for its height the drawing gets narrower, never flatter. The ground below is shaded in the colour of the text, the stronger the steeper, full at 60%: no piste colours, which mean difficulty. The thick stretch is the steepest 50 m. A route of several kilometres would be a flat line, so its heights are drawn taller by a whole number that is written beside it.
 - A switch stands next to what it changes. "All pistes / For me" is the first line of the key, and board, level and colours open right beside and below it.
 - A choice shows at once in the control; the mountain follows.
 - What cannot be used is absent, not grey.

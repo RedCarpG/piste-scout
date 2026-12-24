@@ -152,14 +152,20 @@ a { color: var(--dim); }
 .sub .avoid, .facts .bad dd { color: var(--warn); }
 .big { display: flex; align-items: baseline; gap: 12px; margin-top: 6px; }
 .big b { font: 300 92px/1 Jost, system-ui, sans-serif; letter-spacing: -.02em; white-space: nowrap; }
-.profile { display: block; width: 100%; height: 74px; margin-top: 10px; overflow: visible; }
-.profile path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; stroke-width: 4; }
-.profile .area { fill: rgb(from var(--plain) r g b / .12); }
+/* Length and height share one scale: --long is how many times longer than high, --tall the most height there is room for. */
+.hill { --tall: 150px; width: min(100%, var(--tall) * var(--long)); margin-top: 12px; }
+.profile { display: block; width: 100%; aspect-ratio: var(--long); overflow: visible; }
+.profile path:not(.area) { fill: none; }
+.profile path { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; stroke-width: 4; }
+.profile .area { stroke: none; }
+.profile stop { stop-color: var(--ink); }
+.shades { display: flex; gap: 14px; margin-top: 4px; color: var(--dim); font-size: 13px; }
+.shades i { display: inline-block; width: 84px; height: 9px; margin: 0 7px; border-radius: 2px; background: linear-gradient(90deg, rgb(from var(--ink) r g b / .06), rgb(from var(--ink) r g b / .6)); }
 .profile .ground { stroke: var(--dim); stroke-width: 1.5; }
-.profile .steep { stroke: var(--good); }
-.profile .steep.plain { stroke: var(--plain); }
+.profile .steep { stroke: var(--ink); stroke-width: 5; }
+.profile .way { stroke: var(--good); stroke-width: 2.5; }
 .profile .bad { stroke: var(--avoid); }
-.ends { display: flex; justify-content: space-between; color: var(--dim); font-size: 14px; margin-top: 4px; }
+.ends { display: flex; justify-content: space-between; gap: 10px; width: max(100%, 112px); white-space: nowrap; color: var(--dim); font-size: 14px; margin-top: 4px; }
 .facts { display: flex; gap: 30px; margin-top: 10px; }
 .facts dt { color: var(--dim); font-size: 14px; }
 .facts dd { font-size: 20px; line-height: 1.3; }
@@ -410,13 +416,20 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 #live, #detail { animation: appear .2s ease-out; }
 @media (prefers-reduced-motion: reduce) { #live, #detail { animation: none; } }
 
+/* The drawing stands beside the number instead of below it, where the window is not very high. */
+@media (max-height: 1100px) and (min-width: 761px) {
+  .figure { display: flex; align-items: flex-end; gap: 24px; margin-top: 6px; }
+  .figure .big { flex: none; flex-direction: column; gap: 0; margin: 0; }
+  .big b { font-size: 68px; }
+  .hill { --tall: 110px; flex: 0 1 calc(var(--tall) * var(--long)); margin: 0; }
+}
 /* A low window has no room for the whole key above what is chosen: the signs of the lifts say what they are by themselves. */
 @media (max-height: 960px) and (min-width: 761px) {
   #key { display: flex; flex-wrap: wrap; }
   #who, .row { width: 100%; }
   .row:is(:has(#gates), :has(#halts)) { width: auto; }
   .big b { font-size: 60px; }
-  .profile { height: 50px; }
+  .hill { --tall: 72px; }
 }
 @media (max-height: 880px) and (min-width: 761px) {
   #rides { display: none; }
@@ -426,8 +439,9 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   header:has(#message:not(:empty)) ~ #key { top: 140px; }
   #key { row-gap: 2px; }
   #part, #who { margin-bottom: 4px; }
-  .profile { height: 36px; }
-  [data-suit=true][data-mode=pistes] .profile, [data-suit=true][data-mode=pistes] .ends { display: none; }
+  .hill { --tall: 48px; }
+  .shades { display: none; }
+  [data-suit=true] .big b { font-size: 44px; }
 }
 @media (max-width: 1400px) and (min-width: 761px) and (orientation: landscape) {
   #when .demo { display: block; }
