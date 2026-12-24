@@ -39,14 +39,15 @@ for (const f of code) {
 }
 
 await mkdir(new URL('status/', out), { recursive: true });
-await Promise.all(RESORTS.map(async (r) => {
+// Places in one valley share a report, which is asked for once.
+await Promise.all([...new Map(RESORTS.map((r) => [r.openpiste, r])).values()].map(async (r) => {
   try {
     const res = await fetch(url(r.openpiste), { headers: { 'user-agent': 'piste-scout/0.1', accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = await res.json() as unknown;
     parse(body);
     await writeFile(new URL(`status/${r.openpiste}.json`, out), JSON.stringify({ at: Date.now(), body }));
-    console.log(`${r.id}: saved`);
-  } catch (e) { console.log(`${r.id}: no piste list from open-piste (${e instanceof Error ? e.message : String(e)}), the page asks LiftRadar`); }
+    console.log(`${r.openpiste}: saved`);
+  } catch (e) { console.log(`${r.openpiste}: no piste list from open-piste (${e instanceof Error ? e.message : String(e)}), the page asks LiftRadar`); }
 }));
 console.log(`${done.size} modules, ${RESORTS.length} resorts`);

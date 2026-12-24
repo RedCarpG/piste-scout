@@ -405,7 +405,7 @@ main h2 { font: inherit; font-size: 17px; font-weight: 500; margin-bottom: 16px;
 #detail summary::after { content: ""; width: 6px; height: 6px; border: solid var(--dim); border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; }
 #detail [open] > summary::after { rotate: -135deg; translate: 0 2px; }
 .depths { max-width: 820px; }
-.depths li { display: grid; grid-template-columns: 150px 1fr 190px; gap: 18px; align-items: center; min-height: 40px; color: var(--dim); }
+.depths li { display: grid; grid-template-columns: 210px 1fr 190px; gap: 18px; align-items: center; min-height: 40px; color: var(--dim); }
 .depths .here { color: var(--ink); font-weight: 500; }
 .depths .pair { display: grid; gap: 2px; }
 .depths i { height: 7px; border-radius: 0 4px 4px 0; background: var(--plain); }
@@ -641,3 +641,6 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 [data-look=map] #tags span:not(.on, .over, .gate) { font-style: italic; }
 [data-look=map] .number:not(.lift, .ok) { --tone: #8a4300; }
 :is([data-look=day], [data-look=map]) .grade.black { background: #10141d; border-color: #10141d; }
+/* The valley that a ski area belongs to, after its name in lists. */
+small.of { color: var(--dim); font-size: 13px; white-space: pre; }
+@media (max-width: 760px) { #resorts small.of { display: block; line-height: 1.2; white-space: normal; } }

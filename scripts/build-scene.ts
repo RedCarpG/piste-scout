@@ -82,6 +82,16 @@ for (const r of todo) {
     const i0 = Math.max(0, Math.ceil((a - by - x0) / cell)), i1 = Math.min(w - 1, Math.floor((c + by - x0) / cell)), j0 = Math.max(0, Math.ceil((b - by - z0) / cell)), j1 = Math.min(h - 1, Math.floor((d + by - z0) / cell));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) each(j * w + i, x0 + i * cell, z0 + j * cell);
   };
+  /** Calls back for the points of the grid inside a shape, row by row: rock faces are so large that asking `inside` for each point takes many minutes. */
+  const covered = (rings: P[][], each: (o: number) => void) => {
+    let top = Infinity, low = -Infinity; for (const [, z] of rings[0]!) { top = Math.min(top, z); low = Math.max(low, z); }
+    for (let j = Math.max(0, Math.ceil((top - z0) / cell)); j <= Math.min(h - 1, Math.floor((low - z0) / cell)); j++) {
+      const z = z0 + j * cell, cuts: number[] = [];
+      for (const r of rings) for (let i = 0, k = r.length - 1; i < r.length; k = i++) { const [a, b] = r[i]!, [c, d] = r[k]!; if (b > z !== d > z) cuts.push(((c - a) * (z - b)) / (d - b) + a); }
+      cuts.sort((a, b) => a - b);
+      for (let c = 0; c + 1 < cuts.length; c += 2) for (let i = Math.max(0, Math.ceil((cuts[c]! - x0) / cell)); i < w && x0 + i * cell < cuts[c + 1]!; i++) each(j * w + i);
+    }
+  };
   /** How far inside a shape each point lies, in metres; outside it is negative. */
   const fill = (into: Float32Array, rings: P[][], mark?: (o: number) => void) => {
     const box = rings[0]!, gap = new Map<number, number>();
@@ -128,7 +138,7 @@ for (const r of todo) {
   // Rock: the areas on the map, softened at the edge; scree counts for less, it lies under the snow sooner.
   for (const l of lands) if (near(l.bbox)) {
     const v = ({ bare_rock: 255, rock: 255, cliff: 255, stone: 200, scree: 120, shingle: 90 } as Record<string, number>)[l.class as string]; if (!v) continue;
-    for (const rings of shape(l)) cells(rings[0]!, 0, (o, x, z) => { if (inside(rings, x, z)) rock[o] = Math.max(rock[o]!, v); });
+    for (const rings of shape(l)) covered(rings, (o) => { rock[o] = Math.max(rock[o]!, v); });
     if (l.class === 'cliff') for (const line of lines(l.geometry)) { const c = line.map(f.place); for (let i = 1; i < c.length; i++) { const a = c[i - 1]!, b = c[i]!, dx = b[0] - a[0], dz = b[1] - a[1]; cells([a, b], 9, (o, x, z) => { const s = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - a[0] - s * dx, z - a[1] - s * dz) < 9) rock[o] = 255; }); } }
   }
 

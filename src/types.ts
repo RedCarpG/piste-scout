@@ -19,6 +19,8 @@ export interface Resort {
   cameras: Camera[];
   liftradar: string;
   openpiste: string;
+  /** One of several places that share a single report, such as the ski areas of a valley: the name of the whole, and the sectors of open-piste's report that are this place. */
+  shared?: { name: string; sectors: string[] };
   /** Ski area names in OpenSkiData. */
   areas: string[];
   /** School holiday zone the resort is in. */

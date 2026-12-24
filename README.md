@@ -19,8 +19,8 @@ Isola 2000, beginner ski (open-piste, reported 23 Dec, 06:01)
 
 ![Isola 2000 at night: real terrain, suitable pistes in gold](docs/dashboard.jpg)
 
-**Status: early.** A command-line tool and a local dashboard for four resorts in the southern French Alps: Isola 2000,
-Valberg, Auron and Serre Chevalier. Alerts sent to your phone and piste previews in first person are planned.
+**Status: early.** A command-line tool and a local dashboard for eight places in the French Alps: Isola 2000,
+Valberg, Auron and Serre Chevalier in the south, and in the valley of Chamonix Brévent-Flégère, Grands Montets, Balme and Les Houches. Alerts sent to your phone and piste previews in first person are planned.
 
 ## Use it
 
@@ -49,7 +49,7 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 
 - **Not live.** The sources read the resorts a few times a day. A lift that just stopped still shows as open. Every line says when its data was reported or read.
 - **Crowds are a rough guess.** No public source gives queue lengths. The estimate adds points for school holidays, weekday, weather and running lifts (`src/crowd.ts`). The points are provisional. Foreign holidays are not included. After a day out, `crowd <resort> --log busy` notes how it really was, so the points can be corrected.
-- **Cameras are links.** A camera on the map opens a small window beside it, with a link to the resort's own live picture. It says which views are panoramas or go all the way round; those are turned on the resort's page. On the map most stand only roughly in their place, which the page says; three have no sign because nothing tells where they are. On a phone they are off until you switch them on below the picture. No resort here clearly allows showing them on other pages, so none are copied or embedded, and the crowd estimate does not use them.
+- **Cameras are links.** A camera on the map opens a small window beside it, with a link to the resort's own live picture. It says which views are panoramas or go all the way round; those are turned on the resort's page. On the map most stand only roughly in their place, which the page says; four have no sign because nothing tells where they are. On a phone they are off until you switch them on below the picture. No resort here clearly allows showing them on other pages, so none are copied or embedded, and the crowd estimate does not use them.
 - **Buses and trains are copied timetables, not live.** Each resort shows its stops on the map and in the key. A stop opens a small window with the ski bus from Nice (Isola 2000, Auron, Valberg) on each of the next seven days, where to get on, the last hour to book and the regular lines with links. Times were read from the operators' leaflets for the winter of 2026-27 on 24 December 2026 (`src/transit.ts`) and have to be renewed every season. Changes, full buses and closed roads are not shown.
 - **The six figures open.** Choosing one shows its details below the map: each lift with its planned hours, each piste, snow depth at all resorts, the forecast by the hour for up to four days, the avalanche bulletin by height, or crowds for seven days with the cameras. Hours of lifts are what the resort plans, as open-piste passes them on; where only LiftRadar has a list there are none.
 - **Not a safety tool.** The avalanche level is repeated from the official bulletin. Always follow the resort's signs and staff.
@@ -60,6 +60,7 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 - **Summer terrain.** Slopes are measured on bare ground, without snow.
 - **"Good" is about the piste itself.** The way there may lead over a harder one; see "Route".
 - **Some pistes are not matched** to the map. They are listed as `unknown` instead of guessed.
+- **Chamonix is four places**, as no piste joins them. They share one report: lifts and pistes are counted for each, but the snow depths are those of the whole valley and say little about one place. Which lift belongs where only open-piste says, so without it no list is shown. Planards and La Poya, two small slopes in the valley, and the off-piste run from the Aiguille du Midi are left out.
 - **Auron** currently publishes no report that the sources can read. The dashboard shows how its pistes suit you, but not which are open.
 
 ### Routes
