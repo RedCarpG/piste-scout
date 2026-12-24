@@ -73,15 +73,39 @@ void main(){
   o=vec4(mix(vec3(.86,.91,1.),vec3(.66,.74,.86),rain),a*soft*min(1.,room*40.));
 }`];
 
+// The kept picture, put back with its depths.
 const COPY = [VEIL[0], `
 uniform highp sampler2D scene,depth; out vec4 o; void main(){ ivec2 at=ivec2(gl_FragCoord.xy); o=vec4(texelFetch(scene,at,0).rgb,1); gl_FragDepth=texelFetch(depth,at,0).r; }`];
+// Before it is kept: outside the finer ground the mountain is only known roughly, so there it goes out of focus and into thin haze:
+// the more, the further out, and the larger its rough points are in the picture. What is drawn afterwards, pistes, names and signs, stays sharp.
+const SOFT = [VEIL[0], `
+${WORLD} uniform highp sampler2D scene; uniform int look; uniform vec4 inset; uniform float cell,unit,most; out vec4 o;
+float rough(float z,vec2 p){ if(z>=1.) return -1.; vec3 w=eye+(ahead+right*(p.x+lens.z)/lens.x+up*(p.y+lens.w)/lens.y)*away(z); vec2 e=max(inset.xy-w.xz,w.xz-inset.zw); return max(0.,length(max(e,0.))+min(0.,max(e.x,e.y))+200.); }
+void main(){
+  ivec2 at=ivec2(gl_FragCoord.xy); vec2 size=vec2(textureSize(scene,0)),uv=gl_FragCoord.xy/size; float z=texelFetch(depth,at,0).r; vec3 c=texelFetch(scene,at,0).rgb;
+  float out_=rough(z,uv*2.-1.),d=away(z); bool open_=out_<0.;
+  // The sky takes part along the skyline of rough mountains, or their edge would stay sharp.
+  if(open_) for(int i=0;i<4;i++){ vec2 q=uv+vec2(float(i&1)*2.-1.,i<2?-2.5:-1.)*most*.5/size; float y=texture(depth,q).r; if(y<1.){ float e=rough(y,q*2.-1.); if(e>out_){ out_=e; d=away(y); } } }
+  if(out_>0.&&look<2){
+    float k=smoothstep(0.,900.,out_),reach=clamp(k*cell*1.1/(unit*d)+k*most*.22,0.,most);
+    if(reach>.6){
+      vec3 sum=c; float n=1.,lod=max(0.,log2(reach*.42));
+      for(int i=0;i<12;i++){ float a=float(i)*2.39996,l=sqrt((float(i)+.7)/12.)*reach; vec2 q=uv+vec2(cos(a),sin(a))*l/size; float y=texture(depth,q).r;
+        // Nothing sharp in front may bleed into it.
+        float w=y<1.&&away(y)<d*.8&&rough(y,q*2.-1.)<out_*.5?0.:1.; sum+=textureLod(scene,q,lod).rgb*w; n+=w; }
+      c=sum/n;
+    }
+  }
+  if(!open_) c=mix(c,look==0?vec3(.045,.067,.115):look==1?vec3(.75,.84,.95):vec3(.945,.93,.885),smoothstep(100.,3200.,out_)*(look==2?.6:.42));
+  o=vec4(c,1);
+}`];
 
 /** program: compiles a pair of shaders. Made again when the graphics card was lost. */
 export function createWeather(gl, program) {
   const veil = program(VEIL), fall = program(FALL), MOST = 42_000;
   const seeds = gl.createVertexArray(), buffer = gl.createBuffer(), data = new Float32Array(MOST * 4).map(() => Math.random());
   gl.bindVertexArray(seeds); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 1); gl.bindVertexArray(null);
-  const copy = program(COPY), empty = gl.createVertexArray(), raw = gl.createFramebuffer(), flat = gl.createFramebuffer(), rest = gl.createFramebuffer();
+  const copy = program(COPY), soft = program(SOFT), softened = gl.createFramebuffer(), empty = gl.createVertexArray(), raw = gl.createFramebuffer(), flat = gl.createFramebuffer(), rest = gl.createFramebuffer();
   let width = 0, height = 0, held = [], scene, depth, still = null, rested, last = 0, time = 0, before = null;
   const seen = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], fallen = { snow: [0, 0, 0], rain: [0, 0, 0] };
 
@@ -90,11 +114,17 @@ export function createWeather(gl, program) {
     for (const [kind, o] of held) gl[`delete${kind}`](o);
     width = w; height = h;
     const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), store = (format, at) => { const b = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, b); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, b); return b; };
-    const picture = (format, at) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); gl.framebufferTexture2D(gl.FRAMEBUFFER, at, gl.TEXTURE_2D, t, 0); return t; };
+    const picture = (format, at, levels = 1) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, levels, format, w, h); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); gl.framebufferTexture2D(gl.FRAMEBUFFER, at, gl.TEXTURE_2D, t, 0); return t; };
     gl.activeTexture(gl.TEXTURE2);
     gl.bindFramebuffer(gl.FRAMEBUFFER, raw); const a = store(gl.RGBA8, gl.COLOR_ATTACHMENT0), b = store(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, flat); scene = picture(gl.RGBA8, gl.COLOR_ATTACHMENT0); depth = picture(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
-    still = null; rested = () => { gl.activeTexture(gl.TEXTURE2); gl.bindFramebuffer(gl.FRAMEBUFFER, rest); still = [picture(gl.RGBA8, gl.COLOR_ATTACHMENT0), picture(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT)]; held.push(...still.map((t) => ['Texture', t])); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); };
+    still = null; rested = () => {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, softened); const done = picture(gl.RGBA8, gl.COLOR_ATTACHMENT0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, rest); still = [done, picture(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT), picture(gl.RGBA8, gl.COLOR_ATTACHMENT0, Math.min(5, Math.floor(Math.log2(Math.min(w, h))) + 1))];
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      held.push(...still.map((t) => ['Texture', t])); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+    };
     held = [['Renderbuffer', a], ['Renderbuffer', b], ['Texture', scene], ['Texture', depth]];
     gl.activeTexture(gl.TEXTURE0);
   }
@@ -106,13 +136,23 @@ export function createWeather(gl, program) {
   return {
     /** From here on the mountain is drawn into the picture. */
     open(w, h) { size(w, h); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, raw); },
-    /** Ends what open began, and keeps the picture for as long as nothing in it changes. */
-    keep() { if (!still) rested(); settle(rest); },
+    /**
+     * Ends what open began, and keeps the picture for as long as nothing in it changes.
+     * inset: the corners of the finer ground, west, north, east and south in metres; cell: between the points outside it; most: the widest blur in pixels.
+     */
+    keep(eye, look, inset, cell, most) {
+      if (!still) rested(); settle(rest);
+      const { p, u } = soft; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, softened); gl.useProgram(p);
+      gl.uniform1i(u.scene, 2); gl.uniform1i(u.depth, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, still[1]); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, still[2]); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0);
+      gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.right, ...eye.x); gl.uniform3f(u.up, ...eye.y); gl.uniform3f(u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(u.lens, ...eye.lens); gl.uniform2f(u.ends, ...eye.ends);
+      gl.uniform1i(u.look, look); gl.uniform4f(u.inset, ...inset); gl.uniform1f(u.cell, cell); gl.uniform1f(u.unit, 2 / (eye.lens[1] * height)); gl.uniform1f(u.most, most);
+      gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
     /** Puts the kept picture, with its depths, under what is drawn next: on the screen, or in the picture that snow and rain fall over. */
     bring(falls) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, falls ? raw : null); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
       gl.useProgram(copy.p); gl.uniform1i(copy.u.scene, 2); gl.uniform1i(copy.u.depth, 3);
-      still.forEach((t, i) => { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.activeTexture(gl.TEXTURE0);
+      for (const i of [0, 1]) { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, still[i]); } gl.activeTexture(gl.TEXTURE0);
       gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
     },
     close() { settle(flat); },

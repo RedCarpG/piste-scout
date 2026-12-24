@@ -1,0 +1,99 @@
+// Light and fine snow around the mountain: warm light from lamps and lift stations by night, and snow blown off the ridges when the forecast has wind.
+// The light stands still and belongs to the kept picture. The blown snow moves and is drawn over it.
+
+import { FINER } from './scene.js';
+import { AIR } from './weather.js';
+
+const FAR = 'float gone(vec3 p){ return max(smoothstep(.28,.487,length(p.xz)/side),smoothstep(.9,1.7,distance(p,eye)/side)*.8); }';
+// Twice for each lamp: a wide pool that brightens the snow it falls on, and a small bright point with its halo.
+const LAMP = [`
+layout(location=0) in vec4 at; layout(location=1) in vec2 how; uniform mat4 m; uniform vec3 eye,right,up; uniform float side,unit; uniform highp int part; ${FINER} ${FAR} out vec2 q; out float a; flat out float size;
+void main(){
+  // how: the reach of the light in metres, and its strength.
+  q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 p=at.xyz; p.y+=at.w*fineness(p,eye); float d=distance(p,eye),pixel=unit*d; vec3 w; a=how.y*(1.-gone(p));
+  if(part==0){ size=how.x; w=p+vec3(q.x,0,q.y)*size+vec3(0,1.5,0); a*=smoothstep(1.2,5.,size/pixel); }
+  else { p.y+=how.x>40.?7.:6.; float real=how.x*.16; size=max(real,1.5*pixel); w=p+(right*q.x+up*q.y)*size; a*=clamp(pow(real/size,.9),.34,1.); }
+  // A little towards the camera, so the ground does not cut it.
+  w+=normalize(eye-w)*min(d*.1,part==0?14.:4.); gl_Position=a>.004?m*vec4(w,1):vec4(2,2,2,1); }`, `
+in vec2 q; in float a; flat in float size; uniform highp int part; out vec4 o; ${AIR}
+void main(){ float r=length(q); if(r>1.) discard; float g=part==0?pow(1.-r*r,2.)*.95:exp(-r*r*7.)*.42+exp(-r*r*70.)*.7; o=vec4((part==0?vec3(1.,.66,.31)*.5:vec3(1.,.80,.56))*g*(1.-r)*a*(1.-.5*storm.x),1); }`];
+
+/** Everything repeats after this many seconds, like the clock of the mountain. */
+const LOOP = 64;
+// Snow off a ridge: soft veils, and grains in them that catch the light.
+const BLOWN = [`
+layout(location=0) in vec4 home; layout(location=1) in vec4 s; uniform mat4 m; uniform vec3 eye; uniform vec2 wind; uniform float side,unit,time,force; ${FAR} out vec2 q; out float a,near; flat out float grain,seed;
+void main(){
+  q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; grain=step(.5,fract(s.w*7.3)); seed=s.z;
+  float turns=8.+floor(s.y*6.),age=fract(time*turns/${LOOP}.+s.x),swing=6.2832*(time*(1.+floor(s.w*3.))/${LOOP}.+home.x*.0013+home.z*.0009);
+  vec3 blow=vec3(wind.x,0,wind.y),cross_=vec3(-wind.y,0,wind.x); float way=age*mix(70.,210.,force)*(.5+.8*s.y);
+  vec3 p=home.xyz+cross_*((s.z-.5)*36.+age*12.*sin(swing+s.x*9.))+blow*way+vec3(0,4.+(grain>.5?16.*s.w:30.)*age-34.*age*age*(.6+.8*s.x)+3.*sin(swing*2.+s.y*20.)*age,0);
+  float d=distance(p,eye),pixel=unit*d,real=grain>.5?.28:mix(7.,34.,sqrt(age)),size=max(real,(grain>.5?.65:1.)*pixel);
+  // It comes in gusts, not everywhere at once.
+  float gust=.35+.65*smoothstep(-.5,.9,sin(swing)); near=d;
+  a=home.w*force*gust*smoothstep(0.,.05,age)*pow(1.-age,1.5)*(1.-gone(p))*smoothstep(40.,260.,d)*(grain>.5?min(1.,real/size*2.)*smoothstep(5200.,2000.,d):.42*min(1.,real/size));
+  vec3 to=normalize(eye-p),long_=normalize(blow+vec3(0,.05,0)),wide=normalize(cross(to,long_)+vec3(0,1e-4,0));
+  p+=long_*q.x*size*(grain>.5?3.5:2.1)+wide*q.y*size; gl_Position=a>.004?m*vec4(p,1):vec4(2,2,2,1); }`, `
+in vec2 q; in float a,near; flat in float grain,seed; out vec4 o; ${AIR}
+float hash(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+float noise(vec2 p){ vec2 i=floor(p),f=p-i; f*=f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
+void main(){
+  float r=dot(q,q); if(r>1.) discard; float g=(1.-r)*(1.-r);
+  if(grain<.5) g*=.35+1.1*noise(q*vec2(1.6,2.4)+seed*90.);
+  o=vec4(look==1?vec3(1.,.995,.98):grain>.5?vec3(.80,.88,1.):vec3(.50,.60,.78),min(1.,g*a)); }`];
+
+/** Below this gust in km/h no snow is carried off the ridges, and from `full` on it is as much as it gets. Provisional. */
+export const BLOWS = { from: 25, full: 75 };
+export const blowing = (gustKmh) => (gustKmh === null || gustKmh === undefined ? 0 : Math.min(1, Math.max(0, (gustKmh - BLOWS.from) / (BLOWS.full - BLOWS.from))));
+/** Where the wind blows to, east and south. The forecast that is read has only its speed, so this is drawn, not known: from the north-west, as the mistral. */
+const WIND = [0.82, 0.57];
+
+/** The sharpest crests across the wind, at most one in each square of 60 m: [x, height, z, how sharp from 0 to 1]. h: heights in rows of n points, `step` metres apart; box: only between these places, west, north, east and south. */
+export function crests(h, n, step, most, box = [-Infinity, -Infinity, Infinity, Infinity]) {
+  const reach = Math.max(2, Math.round(70 / step)), [dx, dz] = WIND.map((v) => Math.round(v * reach)), all = new Map(), rows = [], [w, no, e, so] = box.map((v) => Math.min(n - 1 - reach, Math.max(reach, Math.round(v / step + (n - 1) / 2))));
+  for (let j = no; j <= so; j += 8) for (let i = w; i <= e; i += 8) rows.push(h[j * n + i]);
+  rows.sort((a, b) => a - b); const from = rows[Math.floor(rows.length * 0.55)], top = rows.at(-1), square = Math.round(60 / step);
+  for (let j = no; j <= so; j++) for (let i = w; i <= e; i++) {
+    const y = h[j * n + i]; if (y < from) continue;
+    const a = y - h[(j - dz) * n + i - dx], b = y - h[(j + dz) * n + i + dx]; if (a < 3 || b < 12) continue;
+    const score = Math.min(a, 40) + Math.min(b, 60) + 45 * ((y - from) / (top - from)), key = Math.floor(j / square) * n + Math.floor(i / square);
+    if (score > (all.get(key)?.score ?? 45)) all.set(key, { score, i, j, y });
+  }
+  return [...all.values()].sort((a, b) => b.score - a.score).slice(0, most).map(({ score, i, j, y }) => [(i - (n - 1) / 2) * step, y, (j - (n - 1) / 2) * step, Math.min(1, 0.35 + (score - 45) / 90)]);
+}
+
+export function createAir(gl, program) {
+  const P = { lamp: program(LAMP), blown: program(BLOWN) }, sets = {};
+  /** list: one row of numbers for each instance; parts: how many of them go to each input. */
+  function set(name, list, parts) {
+    const s = sets[name] ??= { vao: gl.createVertexArray(), buffer: gl.createBuffer() }, wide = parts.reduce((a, b) => a + b, 0) * 4;
+    gl.bindVertexArray(s.vao); gl.bindBuffer(gl.ARRAY_BUFFER, s.buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list.flat()), gl.STATIC_DRAW);
+    parts.forEach((size, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, wide, parts.slice(0, i).reduce((a, b) => a + b, 0) * 4); gl.vertexAttribDivisor(i, 1); });
+    gl.bindVertexArray(null); s.count = list.length;
+  }
+  return {
+    /** all: [x, height of the coarse ground, z, how far the finer ground lies above it, reach, strength]. */
+    lamps(all) { set('lamps', all, [4, 2]); },
+    ridges(all, each) {
+      let n = 1; const next = () => (n = (n * 16807) % 2147483647) / 2147483647;
+      // In turns, so that a smaller number of them still covers every ridge.
+      set('blown', Array.from({ length: each }, () => all.map((r) => [...r, next(), next(), next(), next()])).flat(), [4, 4]);
+    },
+    /** share: puts in what the mountain shares. Only adds light, so nothing gets darker. */
+    light(share) {
+      if (!sets.lamps?.count) return;
+      const { p, u } = P.lamp; gl.useProgram(p); share(u);
+      gl.enable(gl.BLEND); gl.depthMask(false); gl.bindVertexArray(sets.lamps.vao);
+      // The pool multiplies what lies there, so lit snow shines and a dark wood stays dark.
+      gl.blendFunc(gl.DST_COLOR, gl.ONE); gl.uniform1i(u.part, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sets.lamps.count); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sets.lamps.count);
+      gl.blendFunc(gl.ONE, gl.ONE); gl.uniform1i(u.part, 1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sets.lamps.count);
+      gl.depthMask(true); gl.disable(gl.BLEND);
+    },
+    blow(share, seconds, force, part) {
+      if (!sets.blown?.count) return;
+      const { p, u } = P.blown; gl.useProgram(p); share(u); gl.uniform2f(u.wind, ...WIND); gl.uniform1f(u.time, seconds % LOOP); gl.uniform1f(u.force, force);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(sets.blown.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(sets.blown.count * part)); gl.depthMask(true); gl.disable(gl.BLEND);
+    },
+  };
+}

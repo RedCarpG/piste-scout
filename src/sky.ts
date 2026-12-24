@@ -13,14 +13,17 @@ export interface Sky {
   gustKmh: number | null;
 }
 
+/** The forecast for the running hour. Amounts are sums over the hour before the time they carry. */
+const running = (weather: Sourced<Hour[]>, now: number) => (!weather.ok || weather.stale ? undefined : weather.data.find((x) => { const t = new Date(x.time).getTime(); return now < t && t <= now + 3_600_000; }));
+/** Gusts at the top in the running hour, km/h, or null when unknown. */
+export const gust = (weather: Sourced<Hour[]>, now = Date.now()): number | null => running(weather, now)?.gustKmh ?? null;
+
 /**
  * The forecast is for the top of the resort; what falls at the base follows from the freezing level.
  * Null when there is no usable forecast for this hour or nothing falls.
  */
 export function sky(weather: Sourced<Hour[]>, baseM: number, summitM: number, now = Date.now()): Sky | null {
-  if (!weather.ok || weather.stale) return null;
-  // Amounts are sums over the hour before the time they carry.
-  const h = weather.data.find((x) => { const t = new Date(x.time).getTime(); return now < t && t <= now + 3_600_000; });
+  const h = running(weather, now);
   const snow = h?.snowfallCm ?? 0, rain = h?.rainMm ?? 0;
   if (!h || (snow < 0.1 && rain < 0.1)) return null;
   // Open-Meteo counts 7 cm of snow for 10 mm of water.
