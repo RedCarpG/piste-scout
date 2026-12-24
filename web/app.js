@@ -73,11 +73,15 @@ const S = {
   stops: Object(saved.stops),
   /** 'night', 'day' or 'map'; null follows the computer: day when it is set to light, else night. */
   look: ['night', 'day', 'map'].includes(saved.look) ? saved.look : null,
+  /** Panels put away at the side of the window. */
+  noKey: saved.noKey === true, noList: saved.noList === true,
   lang: one(['zh', 'en'], saved.lang, defaults.lang, navigator.language.startsWith('zh') ? 'zh' : 'en'),
 };
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, topic = null, reports = new Map(), opened = new Set();
 let mountain = null;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens')); } catch (e) { console.warn(e); }
+/** Whether only the mountain is shown, and whether something chosen since then says what it is. See only(). */
+let bare = false, told = false;
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens')); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -163,7 +167,7 @@ function chrome() {
   choices('suit', [[false, T.everything], [true, T.mine]], S.suit, (v) => { S.suit = v; load(); });
   $('rider').hidden = $('colours').hidden = !S.suit;
   $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文'; $('about-open').textContent = T.about.open; dress();
-  $('hint').textContent = matchMedia('(hover: hover)').matches ? T.hint : T.hintTouch; $('more').textContent = `${T.more} ↓`; $('all').textContent = T.all; for (const e of document.querySelectorAll('[data-word]')) e.textContent = T[e.dataset.word];
+  $('hint').textContent = matchMedia('(hover: hover)').matches ? T.hint : T.hintTouch; $('more').textContent = `${T.more} ↓`; $('all').textContent = T.all; panels(); for (const e of document.querySelectorAll('[data-word]')) e.textContent = T[e.dataset.word];
   for (const [id, name] of [['in', T.zoomIn], ['out', T.zoomOut], ['left', T.turnLeft], ['right', T.turnRight]]) { $(id).setAttribute('aria-label', name); $(id).title = name; }
   $('mountain').setAttribute('aria-label', T.mountain(resorts.find((r) => r.id === S.resort).name));
 }
@@ -354,12 +358,12 @@ function timetable() {
 /** Keeps the window beside its sign while the mountain moves: on the side where it covers least, and the same side for as long as it fits there. On a phone it may reach below the picture. */
 function beside() {
   const box = $('live'), all = $('tags').getBoundingClientRect(), sign = [...$('tags').children].find((e) => e.dataset.key?.startsWith(`${live}|`) && !e.classList.contains('off'))?.getBoundingClientRect();
-  const w = box.offsetWidth, h = box.offsetHeight, gap = 10, edge = 8, low = small.matches ? $('scene').offsetHeight : all.height, s = sign ? { l: sign.left - all.left, r: sign.right - all.left, t: sign.top - all.top, b: sign.bottom - all.top } : null;
+  const w = box.offsetWidth, h = box.offsetHeight, gap = 10, edge = 8, low = small.matches && !bare ? $('scene').offsetHeight : all.height, s = sign ? { l: sign.left - all.left, r: sign.right - all.left, t: sign.top - all.top, b: sign.bottom - all.top } : null;
   if (!s) { if (!side) box.style.translate = `${Math.round((all.width - w) / 2)}px ${Math.round(Math.max(edge, (all.height - h) / 2))}px`; return; }
   const middle = [(s.l + s.r - w) / 2, (s.t + s.b - h) / 2], at = { right: [s.r + gap, middle[1]], left: [s.l - gap - w, middle[1]], below: [middle[0], s.b + gap], above: [middle[0], s.t - gap - h] };
   const inside = ([x, y]) => [Math.min(Math.max(edge, x), all.width - w - edge), Math.min(Math.max(edge, y), Math.max(edge, low - h - edge))];
   const over = ([x, y], [l, t, r, b]) => Math.max(0, Math.min(x + w, r) - Math.max(x, l)) * Math.max(0, Math.min(y + h, b) - Math.max(y, t));
-  const panels = ['#key', '#list', '#bar', '#mode', '#run', '#scene > header'].map((q) => { const p = document.querySelector(q).getBoundingClientRect(); return [p.left - all.left, p.top - all.top, p.right - all.left, p.bottom - all.top]; });
+  const panels = ['#key', '#list', '#bar', '#mode', '#run', '#scene > header'].map((q) => document.querySelector(q)).filter((e) => !e.inert).map((e) => { const p = e.getBoundingClientRect(); return [p.left - all.left, p.top - all.top, p.right - all.left, p.bottom - all.top]; });
   // Covering its own sign is worst.
   const cost = (k) => { const p = inside(at[k]); return over(p, [s.l, s.t, s.r, s.b]) * 50 + panels.reduce((a, r) => a + over(p, r), 0); };
   // The timetable is tall: on a phone it leaves the mountain above its sign free.
@@ -371,7 +375,11 @@ const signs = new MutationObserver(beside), size = new ResizeObserver(beside);
 /** The key starts below the last line of the head, however many there are. */
 const head = document.querySelector('#scene > header'), makeRoom = () => $('scene').style.setProperty('--head', `${head.offsetTop + head.offsetHeight}px`);
 new ResizeObserver(makeRoom).observe(head);
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) unwatch(); });
+addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || $('about').open) return;
+  if (e.key === 'Escape') { if (live !== null) unwatch(); else if (bare) only(false); }
+  else if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !e.target.closest?.('input, textarea, select, .picklist')) only(!bare);
+});
 document.addEventListener('show-camera', (e) => {
   const i = data?.cameras.findIndex((c) => c.name === e.detail?.name) ?? -1;
   if (i < 0) return;
@@ -590,7 +598,7 @@ function snowNow() {
   return { depth: base === null ? null : [base, top, data.resort.baseM, data.resort.summitM], fresh: age < 2 || !!data.sky?.snowCm };
 }
 const small = matchMedia('(max-width: 760px)');
-small.addEventListener('change', () => { if (data) { chrome(); legend(); list(); mountain?.show(drawing()); } });
+small.addEventListener('change', () => { if (bare) only(false); if (data) { chrome(); legend(); list(); mountain?.show(drawing()); } });
 /** On a phone the map has room for numbers, not for names: these pistes carry the same number there and in the list. The longest ones, in the order of the list. */
 const numbered = () => (small.matches && S.mode === 'pistes' ? (S.suit ? of('good') : choice().filter((p) => p.runs.length)).toSorted((a, b) => reachOf(b) - reachOf(a)).slice(0, 9).sort((a, b) => (S.suit ? 0 : rankOf(a) - rankOf(b)) || a.name.localeCompare(b.name)) : []);
 const rankOf = (p) => [...GRADES, 'noGrade'].indexOf(gradeOf(p));
@@ -650,6 +658,58 @@ function lines() {
 }
 function recolour() { keep(); smoothly(() => { chrome(); legend(); mountain?.show(drawing()); }); }
 const keep = () => localStorage.setItem('piste-scout', JSON.stringify(S));
+// Panels can be put away: the key and the list each by a handle at the side of the window, or everything at once, which leaves the mountain.
+/** Puts away what is not wanted. `inert` takes it from the pointer, the keyboard and the reader; the style fades it, and names on the mountain may use its place. */
+function panels() {
+  const folds = !small.matches, noKey = folds && S.noKey, noList = folds && S.noList;
+  const away = { key: bare || noKey, mode: bare || noList, list: bare || noList, 'fold-key': bare, 'fold-list': bare, run: bare && !told, bar: bare, resort: bare, message: bare, hint: bare, moves: bare, more: bare, stats: bare };
+  for (const [id, off] of Object.entries(away)) $(id).inert = off;
+  document.querySelector('main').inert = $('sources').inert = bare;
+  Object.assign(document.body.dataset, { bare, nokey: noKey, nolist: noList });
+  for (const [id, off, name] of [['fold-key', S.noKey, T.foldKey], ['fold-list', S.noList, T.foldList]]) { $(id).textContent = off ? name : ''; $(id).title = off ? T.unhide(name) : T.hide(name); $(id).setAttribute('aria-label', $(id).title); $(id).setAttribute('aria-expanded', !off); }
+  $('bare').replaceChildren(el('span', '', bare ? T.panels : T.bare)); $('bare').title = `${bare ? T.panels : T.bare} (H)`; $('bare').setAttribute('aria-label', bare ? T.panels : T.bare);
+  mountain?.cleared();
+}
+/** With the panels away, what is chosen on the mountain still says what it is, in a small panel. */
+function answer(id) {
+  if (!bare) return;
+  const now = !!id && !/^(camera|halt):/.test(id);
+  if (now === told) return;
+  told = now; panels();
+}
+let curtain = [], opening = 0;
+/**
+ * Only the mountain, or everything again. The canvas grows over the whole window and the picture keeps its size, so more of the mountain is uncovered instead of the picture jumping.
+ * Where the picture is only the upper part of the page, on a phone, it glides to the middle.
+ */
+function only(on) {
+  if (!mountain || !data || on === bare) return;
+  unwatch();
+  const scene = $('scene');
+  if (on && scene.getBoundingClientRect().bottom < 200) scrollTo(0, 0);
+  const mine = ++opening, ms = calm.matches ? 0 : 320, knob = $('bare').getBoundingClientRect(), covers = [$('mountain'), $('tags'), $('lens')];
+  // The usual place and height of the picture, which the page keeps meanwhile.
+  document.body.classList.remove('wide');
+  const usual = $('mountain').getBoundingClientRect(), top = usual.top, height = usual.height;
+  document.body.classList.add('wide');
+  const full = $('mountain').clientHeight, portrait = innerWidth < 1100 && innerHeight > innerWidth, middle = small.matches ? full / 2 - height * 0.56 : portrait ? full / 2 - height * 0.3 : 0;
+  bare = on; told = false; panels();
+  const [a, b] = on ? [top, middle] : [curtain.length ? middle : top, top], shut = `inset(0 0 ${Math.max(0, full - height - top)}px 0)`;
+  for (const x of curtain) x.cancel();
+  const how = { duration: ms, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' }, t = [{ clipPath: shut }, { clipPath: 'inset(0)' }];
+  curtain = covers.map((e) => e.animate(on ? t : t.toReversed(), how));
+  const end = $('bare').getBoundingClientRect();
+  $('tools').animate({ translate: [`${Math.round(knob.right - end.right)}px ${Math.round(knob.top - end.top)}px`, '0 0'] }, { ...how, fill: 'none' });
+  const started = performance.now(), ease = (k) => k * k * (3 - 2 * k);
+  const step = () => {
+    if (mine !== opening) return;
+    const k = ms ? Math.min(1, (performance.now() - started) / ms) : 1;
+    if (k === 1 && !on) { document.body.classList.remove('wide'); for (const x of curtain) x.cancel(); curtain = []; mountain.stretch(0); } else mountain.stretch(height, a + (b - a) * ease(k));
+    if (k === 0 || k === 1) { mountain.cleared(); mountain.now(); }
+    if (k < 1) requestAnimationFrame(step);
+  };
+  mountain.stretch(height, a); mountain.now(); step();
+}
 function pick(p, move = true) {
   // Something picked in another part of the resort takes the page there.
   if (p?.runs.length && !here(p)) { S.part[S.resort] = data.parts[p.runs[0]]; keep(); legend(); }
@@ -719,5 +779,7 @@ $('lang').onclick = () => { S.lang = S.lang === 'zh' ? 'en' : 'zh'; load(); };
 $('all').onclick = () => mountain?.home(); $('in').onclick = () => mountain?.zoom(0.7); $('out').onclick = () => mountain?.zoom(1.43); $('left').onclick = () => mountain?.turn(-30); $('right').onclick = () => mountain?.turn(30);
 $('mountain').addEventListener('turned', () => { $('hint').hidden = true; }, { once: true });
 $('more').onclick = () => glide($('stats'));
-if (!mountain) $('camera').hidden = $('key').hidden = true;
+$('bare').onclick = () => only(!bare);
+$('fold-key').onclick = () => { S.noKey = !S.noKey; keep(); panels(); }; $('fold-list').onclick = () => { S.noList = !S.noList; keep(); panels(); };
+if (!mountain) $('camera').hidden = $('key').hidden = $('fold-key').hidden = true;
 load();
