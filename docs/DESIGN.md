@@ -52,6 +52,7 @@ On the page: one hairline (`--hair`, 1 px) for every divider and panel edge. No 
 - Spacing in steps of 4 px. The edge of the page is 40 px, 18 px on a phone.
 - Corners: 10 px for a panel, 7 px for what sits inside one, half the height for names and numbers. Nothing else is rounded.
 - Type: Jost. 13 px names on the mountain (11.5 on a phone), 14 px secondary, 15 px body, 17 to 25 px headings, 34 px figures, 46 and 92 px for the one name and the one number that matter. Weight 300 for the large sizes, 400 for text, 500 to 600 for what is on or chosen. Numbers have equal widths.
+- A camera opens a small window beside its sign, never over it. It stays with the sign while the mountain moves; the cross, Escape or a click on the mountain closes it. It is the only window of this kind.
 - Panels over the picture are glass (`--glass`) with a hairline and a soft shadow. They never get a solid fill: the mountain is the page.
 
 ## Controls
