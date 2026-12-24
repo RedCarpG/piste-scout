@@ -1081,7 +1081,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     if (timed) last = 0;
     else {
       const took = now - last; last = now;
-      late = took < 250 ? late * 0.8 + took * 0.2 : late && 1;
+      // One long picture is a hitch (a resort arriving, a look changed, a piste chosen), not a slow computer: each counts for 60 ms at most and
+      // only about half a second of them in a row says slow. A phone that painted 80 pictures a second was found slow three times over by its hitches.
+      late = took < 250 ? late * 0.9 + Math.min(took, 60) * 0.1 : late && 1;
       // A computer found slow gets another try after a while, twice: one bad moment must not cost it the trees and the fine ground for the whole visit.
       if (late > 36 && !slow) { slow = true; if (tries++ < 2) setTimeout(() => { slow = false; late = 0; last = 0; kick(); }, 20_000 * tries); }
     }
