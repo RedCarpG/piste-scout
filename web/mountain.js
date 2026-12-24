@@ -1,6 +1,7 @@
 // The mountain at night: real terrain, contour lines, and pistes drawn by how well they suit the rider.
 // Plain WebGL 2. The mountain is only drawn when something changed.
 
+import { createScene, FINER, readScene } from './scene.js';
 import { AIR, createWeather, strength } from './weather.js';
 
 const N = 1000, EARTH = 6378137, RAD = Math.PI / 180;
@@ -75,7 +76,7 @@ async function readDetail(url) {
 const TERRAIN = [`
 layout(location=0) in vec3 p; uniform mat4 m; out vec3 w;
 void main(){ w=p; gl_Position=m*vec4(p,1); }`, `
-in vec3 w; uniform vec3 eye,moon; uniform float side,cell,low; uniform highp sampler2D heights,ground; uniform vec4 inset,depth; uniform float fresh; out vec4 o; ${AIR}
+in vec3 w; uniform vec3 eye,moon; uniform float side,cell,low; uniform int part; uniform highp sampler2D heights,ground; uniform sampler2D mask; uniform vec4 inset,depth; uniform float fresh; out vec4 o; ${AIR} ${FINER}
 // heights: the whole mountain, and how deep each point lies in the shadow of a ridge. ground: the finer grid around the pistes, and the trees on it.
 vec2 at(ivec2 q){ return texelFetch(heights,clamp(q,ivec2(0),ivec2(${N - 1})),0).rg; }
 int L=0; // which of the smaller copies of the finer grid fits the size of a pixel here
@@ -94,13 +95,28 @@ vec3 land(vec2 g,float cell,bool fine){
 }
 float hash(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 float noise(vec2 p){ vec2 i=floor(p),f=p-i; f*=f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
+// Noise in space with its slope: x is the value, yzw the slope.
+float hash3(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
+vec4 rough(vec3 x){
+  vec3 i=floor(x),f=x-i,u=f*f*f*(f*(f*6.-15.)+10.),t=30.*f*f*(f*(f-2.)+1.); vec2 e=vec2(1,0);
+  float a=hash3(i),b=hash3(i+e.xyy),c=hash3(i+e.yxy),d=hash3(i+e.yyx),g=hash3(i+e.xxy),h=hash3(i+e.yxx),k=hash3(i+e.xyx),l=hash3(i+1.);
+  float k1=b-a,k2=c-a,k3=d-a,k4=a-b-c+g,k5=a-c-d+h,k6=a-b-d+k,k7=-a+b+c+d-g-h-k+l;
+  return vec4(a+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z,t*(vec3(k1,k2,k3)+u.yzx*vec3(k4,k5,k6)+u.zxy*vec3(k6,k4,k5)+k7*u.yzx*u.zxy)); }
 float iso(float h,float d,float px){ float f=h/d,k=max(fwidth(f),1e-5); return (1.-smoothstep(px*.5,px*.5+1.,abs(fract(f-.5)-.5)/k))*smoothstep(.42,.16,k); }
 void main(){
+#ifdef SPLIT
+  // Close by, the mesh of the finer grid takes over from the coarse one. Where both are drawn they lie on each other.
+  { vec2 a=(w.xz-inset.xy)/inset.z,e=min(a,vec2(textureSize(ground,0))-1.-a)*inset.z; float k=smoothstep(0.,150.,min(e.x,e.y))*fineness(w,eye); if(part==0?k>.05:k<.004) discard; }
+#endif
   vec2 g=(w.xz+side*.5)/cell; vec3 v=w-eye; float d=length(v); v/=d;
   // The finer grid fades in over its outer 150 metres.
   float fine=0.,unit=inset.z; vec2 p=vec2(0);
   if(inset.z>0.){ p=(w.xz-inset.xy)/inset.z; vec2 e=min(p,vec2(textureSize(ground,0))-1.-p)*inset.z; fine=smoothstep(0.,150.,min(e.x,e.y)); }
-  vec2 px=max(abs(dFdx(p)),abs(dFdy(p))); L=int(clamp(floor(log2(max(max(px.x,px.y),1e-3))+.5),0.,4.)); float half_=exp2(float(L)); p=(p+.5)/half_-.5; unit*=half_;
+  vec2 px=max(abs(dFdx(p)),abs(dFdy(p))); float dot_=max(px.x,px.y)*inset.z;
+  // What lies here: how far inside a piste and a paved place, in metres; rock; groomed.
+  vec4 what=inset.z>0.?textureLod(mask,(p+.5)/vec2(textureSize(ground,0)),clamp(log2(max(max(px.x,px.y),1e-3)),0.,4.)):vec4(0); float edge=max(.9,dot_),in_=(what.r*255.-128.)*.25;
+  float run=smoothstep(-edge,edge,in_)*fine*step(.004,what.r),road=smoothstep(-edge,edge,(what.g*255.-128.)*.25)*fine*step(.004,what.g);
+  L=int(clamp(floor(log2(max(max(px.x,px.y),1e-3))+.5),0.,4.)); float half_=exp2(float(L)); p=(p+.5)/half_-.5; unit*=half_;
   vec3 l=fine<1.?land(g,cell,false):vec3(0); if(fine>0.) l=mix(l,land(p,unit,true),fine);
   vec2 s=l.yz;
   // Ridges a little lighter, gullies a little darker: what a soft sky does.
@@ -108,26 +124,45 @@ void main(){
   float dark=smoothstep(1.,24.,shade(g)),wood=0.; vec3 tree=vec3(0);
   if(fine>0.){
     vec2 c=blend(p),to=normalize(moon.xz); float rise=moon.y/length(moon.xz),short_=0.;
-    for(int i=1;i<6;i++){ float far=float(i)*max(unit*1.1,4.5); vec2 h=blend(p+to*far/unit); short_=max(short_,smoothstep(0.,3.,h.r+h.g-l.x-c.g-far*rise)); }
+    for(int i=1;i<6;i++){ float far=float(i)*max(unit*1.1,4.5); vec2 h=blend(p+to*far/unit); short_=max(short_,smoothstep(0.,3.,h.r+abs(h.g)-l.x-max(0.,c.g)-far*rise)); }
     dark=max(dark,short_*.75*fine);
-    wood=smoothstep(1.,4.,c.g)*fine;
+    // Close up the snow shows between the trees, which stand there themselves.
+    wood=smoothstep(1.,4.,c.g)*fine*(1.-run)*(look<2?mix(.42,1.,smoothstep(700.,2600.,d)):1.);
     if(wood>0.){
       vec2 k=vec2(1,0); vec2 r=vec2(dot(blend(p+k.xy)-blend(p-k.xy),vec2(1,.6)),dot(blend(p+k.yx)-blend(p-k.yx),vec2(1,.6)))/(2.*unit);
       vec3 m=normalize(vec3(-r.x,1.,-r.y)); tree=mix(vec3(.026,.046,.074),mix(vec3(.190,.262,.345),vec3(.330,.415,.520),fresh),pow(max(0.,dot(m,moon)),1.3))*(1.-.45*dark);
     }
   }
   // Wind marks on the snow, only close up. They are drawn, not measured.
-  float close=smoothstep(4200.,1300.,d);
-  if(close>0.){ vec2 u=mat2(.8,.6,-.6,.8)*w.xz*vec2(.030,.075); float e=.35; float n0=noise(u)+.5*noise(u*2.7),nx=noise(u+vec2(e,0))+.5*noise((u+vec2(e,0))*2.7),ny=noise(u+vec2(0,e))+.5*noise((u+vec2(0,e))*2.7); s+=vec2(nx-n0,ny-n0)*mix(.20,.10,fine)*close; }
+  float close=smoothstep(4200.,1300.,d),tilt=length(s); vec2 bare_=s;
+  if(close*(1.-run)>0.){ vec2 u=mat2(.8,.6,-.6,.8)*w.xz*vec2(.030,.075); float e=.35; float n0=noise(u)+.5*noise(u*2.7),nx=noise(u+vec2(e,0))+.5*noise((u+vec2(e,0))*2.7),ny=noise(u+vec2(0,e))+.5*noise((u+vec2(0,e))*2.7); s+=vec2(nx-n0,ny-n0)*mix(.20,.10,fine)*close*(1.-run); }
   vec3 n=normalize(vec3(-s.x,1.,-s.y));
   float lit=max(0.,dot(n,moon))*(1.-.55*dark),steep=smoothstep(.80,.60,n.y);
+  // Rock stands out where snow cannot lie: on steep ground, and sooner where the map says that it is rock. Close up it breaks into faces, and snow stays on its ledges.
+  float ston=0.,crack=0.,hue=0.; float cliff=smoothstep(mix(.92,.62,what.b*fine),mix(1.30,.98,what.b*fine),tilt)*(1.-run)*(1.-wood);
+  if(cliff>.01&&fine>0.&&look<2){
+    vec3 a=vec3(w.x,l.x,w.z),m=normalize(vec3(-bare_.x,1.,-bare_.y)),t=vec3(0); float sum=0.,amp=1.,f=.045,pm=max(dot_,.02);
+    // Every step half as large. Steps smaller than a pixel are left out.
+    for(int i=0;i<5;i++){ float seen_=amp*smoothstep(.9,.25,f*pm); if(seen_<=.01) break; vec4 r=rough(a*vec3(1.,.62,1.)*f+float(i)*7.3); float e=r.x*2.-1.; sum+=(1.-2.*abs(e))*seen_; t-=sign(e)*r.yzw*vec3(1.,.62,1.)*seen_*(1.-.12*float(i)); amp*=.62; f*=2.13; }
+    vec3 k=normalize(m+.62*(t-m*dot(t,m))*vec3(1.,.8,1.)*-1.); crack=sum; hue=rough(vec3(0,l.x*.09,0)+a*.012).x;
+    float ledge=smoothstep(.60,.80,k.y+.07*sum),near=smoothstep(5200.,2600.,d);
+    ston=cliff*mix(1.,1.-.92*ledge,near)*fine; n=normalize(mix(n,k,near*cliff*fine)); lit=max(0.,dot(n,moon))*(1.-.55*dark);
+  }
+  steep=mix(steep,0.,fine);
   vec3 c=mix(vec3(.040,.063,.112),vec3(.470,.565,.715),pow(lit,1.7)); c+=vec3(.012,.018,.032)*n.y; c*=mix(1.,.55,steep); c*=1.+.38*bend; c*=1.+.45*smoothstep(7000.,2500.,d);
   // Snow as deep as reported: depth is cm at the base and at the top, and their heights. In between it is interpolated; where it is thin, and first where it is steep, the ground shows.
   float cm=max(0.,mix(depth.x,depth.y,min(1.2,(l.x-depth.z)/(depth.w-depth.z))));
   float patchy=.5,bare=0.;
   if(cm<130.) { patchy=noise(w.xz*.011)*.6+noise(w.xz*.047)*.4; bare=1.-smoothstep(6.,30.,cm*mix(1.,.28,smoothstep(.90,.62,n.y))+(patchy-.5)*34.*smoothstep(130.,40.,cm)); }
+  bare*=1.-.85*run;
   c=mix(c*(1.12+.08*fresh),vec3(.072,.070,.078)*(.45+1.5*lit)*(.75+.5*patchy),bare*.9);
-  c+=vec3(.055,.080,.121)*pow(1.-max(0.,dot(n,-v)),4.);
+  c+=vec3(.055,.080,.121)*pow(1.-max(0.,dot(n,-v)),4.)*(1.-ston);
+  // A prepared piste: smooth and a little brighter, in strips as wide as the machine that made it, with a low bank along its edge.
+  float bank=(1.-smoothstep(0.,1.8,abs(in_+.6)))*smoothstep(2.2,.8,dot_)*fine*step(.004,what.r),strip=0.;
+  if(run>0.&&in_<30.5){ float q=in_/5.6,z=abs(fract(q)-.5)*5.6; strip=((mod(floor(q),2.)*2.-1.)*.5-1.3*smoothstep(2.35,2.75,z))*smoothstep(3.6,1.2,dot_)+.55*sin(in_*4.2)*smoothstep(.62,.25,dot_); strip*=what.a*run; }
+  c=mix(c,c*1.10+vec3(.012,.016,.022),run); c*=1.+.08*strip-.20*bank;
+  vec3 stone=mix(vec3(.105,.112,.135),vec3(.150,.142,.140),hue)*(.30+2.1*pow(lit,1.25))*(1.+.42*clamp(crack,-1.2,1.)); c=mix(c,stone,ston);
+  vec3 tar=mix(vec3(.10,.115,.15),vec3(.30,.35,.44),smoothstep(.45,.8,noise(w.xz*.21)*.6+noise(w.xz*.9)*.4))*(.45+.75*lit); c=mix(c,tar,road);
   c=mix(c,vec3(.56,.68,.88),max(iso(l.x,20.,0.)*.075,iso(l.x,100.,.2)*.22)*(1.-.4*steep));
   c=mix(c*(1.+.22*fine),tree*(1.+.3*close),wood*.88);
   c*=1.-.36*wet(w.y);
@@ -142,8 +177,11 @@ void main(){
     // A painted ski map by day: warm sun, blue shadow, grey rock, dark green wood.
     float sun=smoothstep(.04,.72,lit);
     vec3 snow=mix(vec3(.47,.60,.86),vec3(1.,.985,.95),sun)*(1.+.14*bend);
+    snow=mix(snow,snow*vec3(1.05,1.035,1.01)+.012,run)*(1.+.055*strip)*mix(vec3(1),vec3(.80,.87,.96),bank*.8);
     vec3 rock=mix(vec3(.27,.29,.36),vec3(.63,.59,.55),sun)*(.8+.4*noise(w.xz*.05));
     c=mix(snow,rock,max(steep*.8,bare*.9));
+    c=mix(c,mix(vec3(.25,.28,.37),mix(vec3(.60,.57,.55),vec3(.70,.61,.52),hue),sun)*(1.+.36*clamp(crack,-1.2,1.)),ston);
+    c=mix(c,mix(vec3(.40,.42,.47),vec3(.84,.87,.92),smoothstep(.45,.8,noise(w.xz*.21)*.6+noise(w.xz*.9)*.4))*mix(.72,1.,sun),road);
     c=mix(c,mix(vec3(.07,.16,.19),vec3(.26,.40,.28),sun),wood*.92);
     c=mix(c,vec3(.30,.42,.66),max(iso(l.x,20.,0.)*.05,iso(l.x,100.,.2)*.13));
     c*=1.-.25*wet(w.y);
@@ -152,22 +190,36 @@ void main(){
     // A printed map: paper, soft grey relief, brown contours, pale green wood. No single trees.
     float sh=smoothstep(-.25,.9,dot(n,moon))*(1.-.25*dark);
     c=vec3(.955,.94,.895)*mix(.70,1.05,sh);
-    c=mix(c,vec3(.74,.73,.75)*mix(.62,1.02,sh),steep*.55);
+    c=mix(c,vec3(.74,.73,.75)*mix(.62,1.02,sh),max(steep*.55,cliff*fine*.6));
+    c=mix(c,vec3(1.,.995,.975)*mix(.80,1.04,sh),run*.75); c*=1.-.16*bank; c=mix(c,vec3(.90,.87,.80),road*.8);
     c=mix(c,vec3(.78,.87,.70)*mix(.80,1.03,sh),wood*.85);
     c=mix(c,vec3(.58,.37,.20),max(iso(l.x,20.,0.)*.26,iso(l.x,100.,.2)*.62));
   }
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);
   o=vec4(mix(air(c,w,d),sky(v.y),far),1.);
 }`];
+// The finer grid as a mesh, a patch at a time, only near the camera. Each point moves from the coarse surface to its own height as the camera comes closer.
+const CLOSER = [`
+layout(location=0) in vec2 at; uniform mat4 m; uniform vec3 eye; uniform vec2 corner; uniform vec4 inset; uniform float side,cell; uniform int every; uniform highp sampler2D heights,ground; ${FINER} out vec3 w;
+float h(ivec2 q){ return texelFetch(heights,min(q*every,ivec2(${N - 1})),0).r; }
+void main(){
+  ivec2 size=textureSize(ground,0),q=min(ivec2(corner+at+.5),size-1); vec2 p=inset.xy+vec2(q)*inset.z;
+  vec2 u=(p+side*.5)/cell/float(every),b=floor(u),f=u-b; ivec2 i=ivec2(b); float x=h(i+ivec2(1,0)),y=h(i+ivec2(0,1)),z;
+  if(f.x+f.y<1.){ float o=h(i); z=o+f.x*(x-o)+f.y*(y-o); } else { float o=h(i+1); z=o+(1.-f.x)*(y-o)+(1.-f.y)*(x-o); }
+  float fine=texelFetch(ground,q,0).r; vec2 e=min(vec2(q),vec2(size-1-q))*inset.z;
+  w=vec3(p.x,z,p.y); w.y+=(fine-z)*smoothstep(0.,150.,min(e.x,e.y))*fineness(w,eye); gl_Position=m*vec4(w,1); }`, TERRAIN[1]];
+const SPLIT = ([vertex, fragment]) => [vertex, `\n#define SPLIT\n${fragment}`];
 /** Trees per side of one patch, in points of the finer grid. A patch is drawn or left out as a whole. */
 const PATCH = 96;
+/** Points per side of one square of the coarse surface. */
+const SQUARE = 32;
 // One tree: a spire of one or three tiers, each two sides wide, turned towards the camera. Its height is the measured one, at the scale of the mountain.
 // `keep`: with distance the later trees of a patch shrink away; the ground below has the colour of the wood.
 const TREES = [`
-layout(location=0) in vec4 at; layout(location=1) in vec2 tree;
-uniform mat4 m; uniform vec3 eye,moon,right,corner,span; uniform float tiers,total,most,gone,side,low,fresh; out vec3 c; ${AIR}
+layout(location=0) in vec4 at; layout(location=1) in vec2 tree; layout(location=2) in float gap;
+uniform mat4 m; uniform vec3 eye,moon,right,corner,span; uniform float tiers,total,most,gone,side,low,fresh; out vec3 c; ${AIR} ${FINER}
 void main(){
-  vec3 p=corner+at.xyz*span; float h=tree.x*63.75,d=distance(p,eye),rank=float(gl_InstanceID)/total,keep=min(1.,most/(d*d));
+  vec3 p=corner+at.xyz*span; p.y+=gap*.0625*fineness(p,eye); float h=tree.x*63.75,d=distance(p,eye),rank=float(gl_InstanceID)/total,keep=min(1.,most/(d*d));
   h*=clamp((keep-rank)*6./max(keep,.01),0.,1.)*smoothstep(gone,gone*.8,d);
   int v=gl_VertexID%6; float tier=float(gl_VertexID/6),from=tier*.27,to=tier+1.<tiers?from+.5:1.,r=h*(.2-.05*tier)+.25*step(.1,h);
   bool tip=v==2||v==5; float x=tip||v==1||v==3?0.:v==0?-1.:1.,near=v==1||v==3?1.:0.;
@@ -222,9 +274,10 @@ void main(){ float r=length(gl_PointCoord-.5)*size,R=size*.5; o=vec4(mix(col,vec
 
 /**
  * onPick(id): a piste, lift or entrance was clicked; null for a place with nothing there. panels: elements over the picture that names must keep clear of.
+ * lens: an element over the canvas and under the names; its --close goes from 0 far away to 1 close up.
  * Throws when the browser has no WebGL 2.
  */
-export function createMountain(canvas, tags, onPick, panels = []) {
+export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
   if (!gl) throw new Error('WebGL 2 is not available');
   const still = matchMedia('(prefers-reduced-motion: reduce)'), phone = () => innerWidth <= 760, tall = () => innerWidth < 1100 && innerHeight > innerWidth;
@@ -245,9 +298,9 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let dress = 0;
-  let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
-  const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), trees: program(TREES), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; };
+  let dress = 0, scene = null, mask = null, tiles = null, known_ = null;
+  let surface, lines, squares = [], signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
+  const start = () => { P = { terrain: program(TERRAIN), split: program(SPLIT(TERRAIN)), closer: program(SPLIT(CLOSER)), stars: program(STARS), trees: program(TREES), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; };
   start();
 
   function upload(target, data) { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); }
@@ -278,6 +331,25 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     if (a + b < 1) { const o = at(0, 0); return o + a * (p - o) + b * (q - o); }
     const o = at(1, 1); return o + (1 - a) * (q - o) + (1 - b) * (p - o);
   }
+  /** The finer height of the ground, between its points. */
+  function fine(x, z) {
+    const { cell, w, h, pairs } = detail, u = clamp((x - detail.x) / cell, 0, w - 1.001), v = clamp((z - detail.z) / cell, 0, h - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, p = 2 * (j * w + i), q = p + 2 * w;
+    return (pairs[p] * (1 - a) + pairs[p + 2] * a) * (1 - b) + (pairs[q] * (1 - a) + pairs[q + 2] * a) * b;
+  }
+  /** How far it lies above the surface drawn from afar; nothing at the edge of the finer grid. */
+  function gap(x, z) {
+    const e = Math.min(x - detail.x, z - detail.z, detail.x + (detail.w - 1) * detail.cell - x, detail.z + (detail.h - 1) * detail.cell - z), t = clamp(e / 150, 0, 1);
+    return t && (fine(x, z) - drawn(x, z)) * t * t * (3 - 2 * t);
+  }
+  /** Marks what was measured on top of a house as a house, so that no trees grow there: below 0 in the finer grid. */
+  function clearHouses(houses) {
+    const { x, z, cell, w, h, pairs } = detail;
+    for (const [, , ...flat] of houses) {
+      let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < flat.length; i += 2) { a = Math.min(a, flat[i]); c = Math.max(c, flat[i]); b = Math.min(b, flat[i + 1]); d = Math.max(d, flat[i + 1]); }
+      const more = cell * 0.8, near = (px, pz) => { let on = false; for (let i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) { const [p, q, r, s] = [flat[i], flat[i + 1], flat[j], flat[j + 1]], l = (r - p) ** 2 + (s - q) ** 2 || 1, t = clamp(((px - p) * (r - p) + (pz - q) * (s - q)) / l, 0, 1); if (Math.hypot(px - p - t * (r - p), pz - q - t * (s - q)) < more) return true; if (q > pz !== s > pz && px < ((r - p) * (pz - q)) / (s - q) + p) on = !on; } return on; };
+      for (let j = Math.max(0, Math.ceil((b - more - z) / cell)); j <= Math.min(h - 1, (d + more - z) / cell); j++) for (let i = Math.max(0, Math.ceil((a - more - x) / cell)); i <= Math.min(w - 1, (c + more - x) / cell); i++) { const o = 2 * (j * w + i) + 1; if (pairs[o] > 0 && near(x + i * cell, z + j * cell)) pairs[o] = -pairs[o]; }
+    }
+  }
   /** Trees where the canopy was measured, with the measured height, a few patches at a time so that the picture keeps moving. The tops come first in each patch, so they are the ones left from afar. */
   function plant() {
     for (const p of patches) { gl.deleteVertexArray(p.vao); gl.deleteBuffer(p.buffer); }
@@ -302,15 +374,16 @@ export function createMountain(canvas, tags, onPick, panels = []) {
       if (!found.length) return;
       found.sort((p, q) => p.order - q.order);
       let y0 = Infinity, y1 = -Infinity; for (const { y } of found) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-      const corner = [x + (a - 0.5) * cell, y0, z + (b - 0.5) * cell], span = [size, Math.max(1, y1 - y0), size], data = new Uint16Array(found.length * 5), { step, side } = relief;
+      const corner = [x + (a - 0.5) * cell, y0, z + (b - 0.5) * cell], span = [size, Math.max(1, y1 - y0), size], data = new Uint16Array(found.length * 6), { step, side } = relief;
       found.forEach(({ px, pz, y, t, tint }, k) => {
         const o = Math.round((pz + side / 2) / step) * N + Math.round((px + side / 2) / step);
-        data.set([(px - corner[0]) / span[0], (y - y0) / span[1], (pz - corner[2]) / span[2], clamp((dark[o] - t) / 20, 0, 1)].map((v) => Math.round(clamp(v, 0, 1) * 65535)), k * 5);
-        data[k * 5 + 4] = Math.round(Math.min(255, t * 4)) | (Math.round(tint * 255) << 8);
+        data.set([(px - corner[0]) / span[0], (y - y0) / span[1], (pz - corner[2]) / span[2], clamp((dark[o] - t) / 20, 0, 1)].map((v) => Math.round(clamp(v, 0, 1) * 65535)), k * 6);
+        data[k * 6 + 4] = Math.round(Math.min(255, t * 4)) | (Math.round(tint * 255) << 8); data[k * 6 + 5] = Math.round(clamp(gap(px, pz), -2000, 2000) * 16);
       });
       const vao = gl.createVertexArray(), buffer = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, true, 10, 0); gl.vertexAttribDivisor(0, 1);
-      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, true, 10, 8); gl.vertexAttribDivisor(1, 1);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, true, 12, 0); gl.vertexAttribDivisor(0, 1);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, true, 12, 8); gl.vertexAttribDivisor(1, 1);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.SHORT, false, 12, 10); gl.vertexAttribDivisor(2, 1);
       patches.push({ vao, buffer, corner, span, count: found.length, middle: corner.map((v, i) => v + span[i] / 2), radius: Math.hypot(...span) / 2 + 30 });
     };
     const some = () => {
@@ -321,32 +394,80 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     };
     some();
   }
+  /** How near something round is, or Infinity when it is not in the picture. */
+  function seen(middle, r) {
+    const { x, y, z, lens: [fx, fy, ox, oy] } = eye, v = sub(middle, eye.at), d = -dot(v, z);
+    return d < -r || Math.abs(fx * dot(v, x) - ox * d) > d + r * (fx + 1.1) || Math.abs(fy * dot(v, y) - oy * d) > d + r * (fy + 1.1) ? Infinity : Math.max(1, Math.hypot(...v) - r);
+  }
+  /** Up to this distance from the camera the ground is drawn with its finer heights; 0 while everything is further away, and on computers that would stutter. */
+  const closeup = () => { const most = phone() ? 2000 : 3000; return detail && !slow && camera.far < most * 1.25 ? Math.min(most, 700 + camera.far * 1.2) : 0; };
+  /** True where the finer mesh alone is seen, so that the coarse surface below it need not be drawn. */
+  const covered = ({ middle: [x, y, z], radius: r }, near) => near > 0 && Math.hypot(x - eye.at[0], y - eye.at[1], z - eye.at[2]) + r < near * 0.88 && Math.min(x - detail.x, z - detail.z, detail.x + (detail.w - 1) * detail.cell - x, detail.z + (detail.h - 1) * detail.cell - z) > r + 150;
   /** At most this many trees in one picture. */
   const most = () => (phone() ? 25_000 : 80_000) / (slow ? 3 : 1);
   function wood(storm) {
-    const { x, y, z, lens: [fx, fy, ox, oy] } = eye, seen = [];
+    const { x, lens: [, fy] } = eye, found = [];
     // Trees thin out with the square of the distance, as the ground they stand on gets smaller. All of them where a tall one is 6 pixels high, none below 3.
     const pixel = 2 / (fy * canvas.clientHeight * Math.min(2, devicePixelRatio || 1)), tall_ = 15 / pixel, gone = tall_ / 3;
     for (const p of patches) {
-      const v = sub(p.middle, eye.at), d = -dot(v, z), r = p.radius, near = Math.max(1, Math.hypot(...v) - r);
-      if (near > gone || d < -r || Math.abs(fx * dot(v, x) - ox * d) > d + r * (fx + 1.1) || Math.abs(fy * dot(v, y) - oy * d) > d + r * (fy + 1.1)) continue;
-      seen.push({ p, near });
+      const near = seen(p.middle, p.radius);
+      if (near <= gone) found.push({ p, near });
     }
-    if (!seen.length) return;
+    if (!found.length) return;
     const share = (all, near) => Math.min(1, all / near ** 2), limit = most();
     let all = (tall_ / 6) ** 2;
-    for (let i = 0; i < 12; i++) { let n = 0; for (const { p, near } of seen) n += p.count * share(all, near); if (n <= limit) break; all *= Math.max(0.5, limit / n); }
+    for (let i = 0; i < 12; i++) { let n = 0; for (const { p, near } of found) n += p.count * share(all, near); if (n <= limit) break; all *= Math.max(0.5, limit / n); }
     const { u } = P.trees;
-    gl.useProgram(P.trees.p); gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm);
-    for (const { p, near } of seen.sort((a, b) => a.near - b.near)) {
+    gl.useProgram(P.trees.p); gl.uniform1i(u.look, dress); gl.uniform1f(u.closeup, closeup()); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform3f(u.right, ...x); gl.uniform1f(u.most, all); gl.uniform1f(u.gone, gone); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm);
+    for (const { p, near } of found.sort((a, b) => a.near - b.near)) {
       const tiers = tall_ / near > 24 ? 3 : 1;
       gl.uniform3f(u.corner, ...p.corner); gl.uniform3f(u.span, ...p.span); gl.uniform1f(u.total, p.count); gl.uniform1f(u.tiers, tiers);
       gl.bindVertexArray(p.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6 * tiers, Math.ceil(p.count * share(all, near)));
     }
   }
+  /** Where the mountain is known in heavy snow: a small picture, white along the open pistes and lifts, or all of them while none is open. */
+  function known() {
+    if (known_?.style === style && known_.relief === relief) return known_.picture;
+    const size = 256, step = relief.side / size, reach = 700, out = new Uint8Array(size * size), open = [...[...runs].filter(([id]) => (style.runs.get(id)?.look ?? 'closed') !== 'closed'), ...[...lifts].filter(([id]) => style.lifts.get(id))].map(([, o]) => o);
+    for (const { path } of open.length ? open : [...runs.values()]) for (let i = 0; i < path.length; i += 5) {
+      const u = (path[i][0] / relief.side + 0.5) * size - 0.5, v = (path[i][2] / relief.side + 0.5) * size - 0.5, r = reach / step;
+      for (let b = Math.max(0, Math.ceil(v - r)); b <= Math.min(size - 1, v + r); b++) for (let a = Math.max(0, Math.ceil(u - r)); a <= Math.min(size - 1, u + r); a++) { const k = 255 * (1 - Math.hypot(a - u, b - v) / r), o = b * size + a; if (k > out[o]) out[o] = k; }
+    }
+    gl.deleteTexture(known_?.picture ?? null);
+    const picture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, picture); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE, out); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    known_ = { style, relief, picture }; return picture;
+  }
+  /** What lies and stands on the ground, and the patches of its finer mesh. */
+  function layOut() {
+    scene?.free(); scene = null; gl.deleteTexture(mask); mask = null;
+    for (const o of tiles?.held ?? []) gl.deleteBuffer(o);
+    if (tiles) gl.deleteVertexArray(tiles.vao);
+    tiles = null;
+    if (!detail) return;
+    const { w, h, x, z, cell, pairs } = detail;
+    if (detail.scene) {
+      mask = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, mask); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, detail.scene.mask); gl.generateMipmap(gl.TEXTURE_2D);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      scene = createScene(gl, program, detail.scene, { fine, gap });
+    }
+    // A phone takes every second point where they are close together.
+    const skip = phone() && cell < 6 ? 2 : 1, n = PATCH / skip, points = new Float32Array((n + 1) ** 2 * 2), corners = new Uint16Array(n * n * 6), list = [];
+    for (let j = 0, o = 0; j <= n; j++) for (let i = 0; i <= n; i++) { points[o++] = i * skip; points[o++] = j * skip; }
+    for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; for (const v of [a, b, a + 1, a + 1, b, b + 1]) corners[o++] = v; }
+    for (let j = 0; j < h - 1; j += PATCH) for (let i = 0; i < w - 1; i += PATCH) {
+      let low_ = Infinity, high = -Infinity; for (let b = j; b < Math.min(h, j + PATCH + 1); b += 4) for (let a = i; a < Math.min(w, i + PATCH + 1); a += 4) { const v = pairs[2 * (b * w + a)]; low_ = Math.min(low_, v); high = Math.max(high, v); }
+      list.push({ corner: [i, j], middle: [x + (i + PATCH / 2) * cell, (low_ + high) / 2, z + (j + PATCH / 2) * cell], radius: Math.hypot(PATCH * cell * 0.71, (high - low_) / 2) + 30 });
+    }
+    const vao = gl.createVertexArray(), held_ = [gl.createBuffer(), gl.createBuffer()];
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, held_[0]); gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, held_[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, corners, gl.STATIC_DRAW); gl.bindVertexArray(null);
+    tiles = { vao, held: held_, list, count: corners.length };
+  }
   /** Puts the finer grid on the graphics card, or an empty one while there is none. */
   function refine() {
-    plant();
+    layOut(); plant();
     gl.deleteTexture(ground_); ground_ = detail ? texture(detail.w, detail.h, detail.pairs) : texture(1, 1, new Float32Array(2));
     if (!detail) return;
     // Smaller copies, each point the mean of four: seen from afar the fine one would flicker.
@@ -367,8 +488,13 @@ export function createMountain(canvas, tags, onPick, panels = []) {
       const a = i * skip, b = j * skip, k = b * N + a;
       points[o++] = a * step - side / 2; points[o++] = h[k]; points[o++] = b * step - side / 2;
     }
-    for (let j = 0, o = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; corners[o++] = a; corners[o++] = a + n; corners[o++] = a + 1; corners[o++] = a + 1; corners[o++] = a + n; corners[o++] = a + n + 1; }
-    triangles = corners.length;
+    // In squares, so that those outside the picture can be left out.
+    squares = [];
+    for (let b = 0, o = 0; b < n - 1; b += SQUARE) for (let a = 0; a < n - 1; a += SQUARE) {
+      const first = o, i1 = Math.min(n - 1, a + SQUARE), j1 = Math.min(n - 1, b + SQUARE); let y0 = Infinity, y1 = -Infinity;
+      for (let j = b; j < j1; j++) for (let i = a; i < i1; i++) { const k = j * n + i, y = points[3 * k + 1]; y0 = Math.min(y0, y); y1 = Math.max(y1, y); corners[o++] = k; corners[o++] = k + n; corners[o++] = k + 1; corners[o++] = k + 1; corners[o++] = k + n; corners[o++] = k + n + 1; }
+      const wide = SQUARE * skip * step; squares.push({ first: first * 4, count: o - first, middle: [a * skip * step - side / 2 + wide / 2, (y0 + y1) / 2, b * skip * step - side / 2 + wide / 2], radius: Math.hypot(wide * 0.71, (y1 - y0) / 2 + 40) });
+    }
     surface = gl.createVertexArray(); gl.bindVertexArray(surface); upload(gl.ARRAY_BUFFER, points);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     upload(gl.ELEMENT_ARRAY_BUFFER, corners);
@@ -498,9 +624,27 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     // Trees first: what they cover, the costlier ground does not have to draw.
     // The printed map shows wood as a colour, not as trees.
     if (patches.length && dress !== 2) wood(storm);
-    gl.useProgram(P.terrain.p); gl.uniform1i(P.terrain.u.look, dress); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); gl.uniform1i(P.terrain.u.ground, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ground_); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(P.terrain.u.low, low); gl.uniform4f(P.terrain.u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0);
-    gl.uniform3f(P.terrain.u.moon, ...moonlight()); gl.uniform4f(P.terrain.u.depth, ...(style.snow?.depth ?? [200, 200, 0, 1])); gl.uniform1f(P.terrain.u.fresh, +!!style.snow?.fresh); gl.uniform4f(P.terrain.u.storm, ...storm);
-    gl.bindVertexArray(surface); gl.drawElements(gl.TRIANGLES, triangles, gl.UNSIGNED_INT, 0);
+    const near = closeup(), depth = style.snow?.depth ?? [200, 200, 0, 1];
+    const textures = [heights, ground_, mask];
+    const ground = ({ p, u }) => {
+      gl.useProgram(p); gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.cell, relief.step);
+      [u.heights, u.ground, u.mask].forEach((at, i) => { gl.uniform1i(at, i); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, textures[i]); }); gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1f(u.low, low); gl.uniform4f(u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0); gl.uniform3f(u.moon, ...moonlight()); gl.uniform4f(u.depth, ...depth); gl.uniform1f(u.fresh, +!!style.snow?.fresh); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.closeup, near);
+    };
+    if (near) {
+      ground(P.closer); gl.uniform1i(P.closer.u.part, 1); gl.uniform1i(P.closer.u.every, coarse); gl.bindVertexArray(tiles.vao);
+      for (const t of tiles.list.map((t) => ({ t, d: seen(t.middle, t.radius) })).filter(({ d }) => d < near).sort((a, b) => a.d - b.d)) { gl.uniform2f(P.closer.u.corner, ...t.t.corner); gl.drawElements(gl.TRIANGLES, tiles.count, gl.UNSIGNED_SHORT, 0); }
+    }
+    ground(near ? P.split : P.terrain); if (near) gl.uniform1i(P.split.u.part, 0);
+    gl.bindVertexArray(surface);
+    for (const { q } of squares.map((q) => ({ q, d: seen(q.middle, q.radius) })).filter(({ q, d }) => d < Infinity && !covered(q, near)).sort((a, b) => a.d - b.d)) gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_INT, q.first);
+    if (scene) {
+      const set = (u) => { gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.low, low); gl.uniform4f(u.depth, ...depth); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.closeup, near); };
+      // Roads lie on the ground, a little towards the camera, so they come before what stands beside them.
+      const pixel = 2 / (eye.lens[1] * h);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); scene.draw('roads', seen, 5 / pixel, set); gl.depthMask(true); gl.disable(gl.BLEND);
+      scene.draw('houses', seen, 6 / pixel, set);
+    }
     gl.useProgram(P.stars.p); gl.uniform1i(P.stars.u.look, dress); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.uniform4f(P.stars.u.storm, ...storm); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     const { GOLD, WARN, PALE, LIFT, NIGHT, MIST } = TONES[dress];
@@ -543,6 +687,8 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     }
     gl.depthMask(true);
     if (sky) falling.close();
+    // Close up the picture is framed like a model on a table: darker corners, and out of focus at the top and bottom.
+    lens?.style.setProperty('--close', dress === 2 ? 0 : clamp((5200 - camera.far) / 2600, 0, 1).toFixed(2));
     names();
     return t < 1;
   }
@@ -665,7 +811,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     if (!canvas.clientWidth) return;
     if (dirty) { dirty = false; paint(now); }
     if (!sky || !falling) return;
-    falling.draw(now, sky, eye, camera.far, (phone() ? 18_000 : 42_000) * few);
+    falling.draw(now, sky, eye, camera.far, (phone() ? 18_000 : 42_000) * few, { known: known(), wide: relief.side, look: dress });
     if (still.matches || !visible) return;
     // Fewer of them where the pictures come too slowly.
     const gap = now - aired; aired = now; pace = gap < 250 ? pace * 0.95 + gap * 0.05 : 0;
@@ -738,7 +884,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     const turn = (((to.from ?? camera.from) - camera.from + 540) % 360 + 360) % 360 - 180;
     flight = { start: { ...camera }, to: { ...camera, ...to, from: camera.from + turn }, at: performance.now(), ms }; kick();
   }
-  const reach = (far) => clamp(far, 1500, relief.side);
+  const reach = (far) => clamp(far, 500, relief.side);
   const fingers = new Map();
   let moved = 0, pinch = null, grip = null, turning = false, slack = false;
   const point = (id) => { if (id !== pointed) { pointed = id; canvas.style.cursor = id ? 'pointer' : ''; kick(); } };
@@ -792,7 +938,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     onPick(id);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { buffers = []; start(); surface = lines = undefined; heights = ground_ = null; patches = []; if (relief) { build(); kick(); } });
+  canvas.addEventListener('webglcontextrestored', () => { buffers = []; start(); surface = lines = undefined; heights = ground_ = mask = null; patches = []; scene = tiles = known_ = null; if (relief) { build(); kick(); } });
   const resized = new ResizeObserver(() => { measure(); kick(); });
   for (const e of [canvas, ...panels]) resized.observe(e);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
@@ -804,7 +950,11 @@ export function createMountain(canvas, tags, onPick, panels = []) {
       relief = r; terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
       pointed = null; held = new Map(); build(); measure(); camera = home(); kick();
       // The mountain is there already; the finer part follows when it has arrived.
-      readDetail(`terrain/${t.resort}.detail.gz`).then((d) => { if (d && terrain === t) { detail = d; refine(); kick(); } }, (e) => console.warn(e));
+      readDetail(`terrain/${t.resort}.detail.gz`).then(async (d) => {
+        if (!d) return;
+        d.scene = await readScene(`terrain/${t.resort}.scene.gz`, d.w, d.h).catch((e) => { console.warn(e); return null; });
+        if (terrain === t) { detail = d; if (d.scene) clearHouses(d.scene.houses); refine(); kick(); }
+      }, (e) => console.warn(e));
     },
     /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
     show(next) { style = next; kick(); },

@@ -19,10 +19,13 @@
     "check": "npm run typecheck && npm test",
     "terrain": "node scripts/build-terrain.ts",
     "relief": "node scripts/build-relief.ts",
-    "detail": "node scripts/build-detail.ts"
+    "detail": "node scripts/build-detail.ts",
+    "scene": "node scripts/build-scene.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "hyparquet": "^1.35.3",
+    "hyparquet-compressors": "^1.1.5",
     "sharp": "^0.35.6",
     "typescript": "^5.8.0"
   }

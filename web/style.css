@@ -7,7 +7,7 @@
   --good: #ffcf87; --plain: #9ebdee; --avoid: #ff8f7d; --lift: #ccadff; --cam: #a9e2ff; --shut: #7f97be;
   --glass: #0d1626b8; --plate: #0b1322e0; --hair: #9fb7e024; --soft: #ffffff14; --lit: #a9c3f02e; --lit-ink: #f3f6fb; --lit-edge: #b9d0f552; --choice: #a9b8cf; --ring: #ffffff66; --drop: #03060c99;
   --name: #e3ebf7; --name-good: #ffdca6; --name-shut: #93a3ba; --name-avoid: #ffb6aa; --name-lift: #dccaff; --name-cam: #cfeeff; --rim: #060a12c0;
-  --halo: 0 0 2px #060a12, 0 0 5px #060a12, 0 0 12px #060a12e0, 0 1px 1px #060a12; --edge: 40px; --stats: 128px; color-scheme: dark; }
+  --halo: 0 0 2px #060a12, 0 0 5px #060a12, 0 0 12px #060a12e0, 0 1px 1px #060a12; --corner: #02040a90; --edge: 40px; --stats: 128px; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
 body { margin: 0; color: var(--ink); font: 400 15px/1.6 Jost, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%; }
@@ -26,6 +26,12 @@ a { color: var(--dim); }
 #scene { position: relative; height: calc(100svh - var(--stats)); min-height: 640px; overflow: hidden; }
 #mountain { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #mountain:active { cursor: grabbing; }
+/* Close up the mountain looks like a model on a table: corners a little darker, the top and bottom out of focus. --close is set by mountain.js. Names and signs lie above and stay sharp. */
+#lens { --close: 0; position: absolute; inset: 0; pointer-events: none; opacity: var(--close); background: radial-gradient(ellipse 78% 82% at 50% 52%, transparent 52%, var(--corner) 118%); }
+#lens i { display: block; position: absolute; left: 0; right: 0; height: 20%; backdrop-filter: blur(3px); mask: linear-gradient(#000 20%, transparent); }
+#lens i:first-child { top: 0; }
+#lens i:last-child { bottom: 0; height: 17%; mask: linear-gradient(0deg, #000 20%, transparent); }
+#lens[style*="--close: 0.00"] { display: none; }
 /* Darkens the picture behind the words only. */
 #scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; --v: var(--veil); background: linear-gradient(90deg, rgb(from var(--v) r g b / .93), rgb(from var(--v) r g b / .83) min(24%, 340px), rgb(from var(--v) r g b / 0) min(42%, 620px)), linear-gradient(270deg, rgb(from var(--v) r g b / .93), rgb(from var(--v) r g b / .83) min(18%, 260px), rgb(from var(--v) r g b / 0) min(32%, 470px)), linear-gradient(0deg, rgb(from var(--v) r g b / .6), rgb(from var(--v) r g b / 0) 30%); }
 #scene > header, #run, #list, #camera { position: absolute; z-index: 2; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
@@ -275,7 +281,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 @media (max-width: 760px) {
   :root { --edge: 18px; --picture: min(118vw, 60svh); }
   #scene { height: auto; min-height: 0; overflow: visible; padding-top: var(--picture); }
-  #mountain, #tags { height: var(--picture); inset: 0 0 auto; }
+  #mountain, #tags, #lens { height: var(--picture); inset: 0 0 auto; }
   #scene::after { inset: 0 0 auto; height: 110px; background: linear-gradient(rgb(from var(--v) r g b / .85), rgb(from var(--v) r g b / 0)); }
   #scene > header { top: 12px; right: 18px; }
   #resort { font-size: 32px; padding-right: 28px; background-position: right 11px top 17px, right 3px top 17px; }
@@ -326,7 +332,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 }
 
 /* Day: a painted ski map. Warm snow, blue shadow, dark wood; words in ink with a halo of snow; numbers as on the signs beside a piste. */
-[data-look=day], [data-look=map] { color-scheme: light; --focus: #1f5fd6; --ink: #152033; --dim: #4d5b72; --line: #1b2a4426; --gold: #a85800; --warn: #c2271f;
+[data-look=day], [data-look=map] { color-scheme: light; --corner: #22386aa0; --focus: #1f5fd6; --ink: #152033; --dim: #4d5b72; --line: #1b2a4426; --gold: #a85800; --warn: #c2271f;
   --good: #ff8f00; --plain: #4d80d6; --avoid: #d61f24; --lift: #211f29; --cam: #0f6a94; --shut: #5f7396;
   --glass: #ffffffc7; --plate: #ffffffeb; --plate-on: #1f2d47; --on-sign: #fff; --hair: #1b2a4433; --soft: #1b2a4414; --lit: #1f2d47; --lit-ink: #fff; --lit-edge: transparent; --choice: #4d5b72; --ring: #fff; --drop: #1b2a4466;
   --name: #14203a; --name-good: #964a00; --name-shut: #5b6a82; --name-avoid: #b01c18; --name-lift: #211f29; --name-cam: #0f6a94; --rim: #fff; --name-weight: 600;

@@ -47,6 +47,24 @@ Lines far behind what is looked at fade towards the air of the look, as the moun
 
 On the page: one hairline (`--hair`, 1 px) for every divider and panel edge. No second kind of border, no double lines. Signs are drawn with a round 1.6 px stroke on an 18 px grid in controls, and 2 px on the mountain and in the key, where they are smaller against a busy ground. A sign is cut out of the colour of its words, so it follows the look by itself.
 
+## Close up
+
+The further in, the more the mountain becomes a model on a table: small, exact and quiet. Detail never competes with the lines.
+
+| Thing | Drawn as |
+|---|---|
+| Rock | Where the ground is too steep for snow, sooner where the map says rock. Broken into faces by a pattern; snow stays on the ledges. Within 3 km (2 km on a phone) the ground itself has its measured shape, a point every 4 m |
+| Piste | Smooth snow as wide as the piste, a little brighter, a low bank at the edge, strips 5.6 m wide where the map says it is groomed. No colour of its own: the line carries the meaning |
+| Building | Real outline and measured height. Nearly rectangular ones up to 20 m wide get a gable roof, others a flat one; snow on the roof as deep as on the ground. Timber, render and stone by chance |
+| Road | Real width, dark and cleared, with snow left in places. Tracks and paths lie under the snow |
+| Lit windows, street lamps | By night only, a pale warm white, never the gold of a piste that suits |
+
+By night everything built takes the same moonlight as the trees. On the printed map buildings are plain blocks, roads white with a brown edge, rock a grey tone.
+
+- Within 5 km the corners darken and the top and bottom fifth go out of focus. Names and signs stay sharp. The printed map has neither.
+- In heavy snow (more than 0.5 cm an hour, full from 1.2) fog covers the mountain away from the open pistes and lifts; within about 400 m of them it stays clear. Names lie above it.
+- A computer that stutters gets the coarse ground back, without being asked.
+
 ## Shapes and sizes
 
 - Spacing in steps of 4 px. The edge of the page is 40 px, 18 px on a phone.
