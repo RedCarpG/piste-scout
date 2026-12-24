@@ -51,7 +51,7 @@ On the mountain:
 | Pointed at | Drawn like the chosen one at half its strength: a piste gets its band, its light and arrowheads at half the pace, a lift a firmer cable with slow beads. No specks, and never a filled, firm line | Appears at once |
 | The route | a firm line with an edge, 3 px | |
 
-Motion: what was chosen moves plainly, everything else four times slower and faintly, so the eye is led to one place. Down is arrowheads, up is round beads. While something is chosen the map repaints with every picture the screen shows (every second one on a phone), since twelve a second stutter on the line that is looked at; where the computer cannot keep up it falls back to twelve. With nothing chosen it repaints six times a second; under reduced motion nothing moves and no specks fly.
+Motion: what was chosen moves plainly, everything else four times slower and faintly, so the eye is led to one place. Down is arrowheads, up is round beads. Whatever moves is repainted with the pictures the screen shows, at one steady pace, never by a clock of its own: a map that is fast after a click and slow a moment later reads as broken. Every picture where something is chosen, cabins are near or snow blows; every second one on a phone and where only the faint arrows drift. Where the computer cannot keep up it takes one picture more between and tries again after six seconds. Nothing is painted while the page is hidden or the map is out of sight; under reduced motion nothing moves and no specks fly.
 
 The colours of pistes come in two sets, in `SIGNS` and `TONES`: light ones for dark ground, deeper ones for snow and paper, where a light blue would be lost.
 
