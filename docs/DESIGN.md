@@ -43,12 +43,13 @@ On the mountain:
 |---|---|---|
 | Open piste | A faint track, 12.5 m wide on the ground for pistes that suit or are graded (never under 3.2 px) and 8 m for the rest (2.2 px), the same on a phone. Arrowheads point down it and drift down slowly, one place in four seconds. On snow and paper the arrowheads are the deeper tone of the colour, on dark ground the lighter | Borrowed from the guide line of a racing game: the light shows which way is down. No solid colour. A soft shadow sets it on the ground; by night the light of the pistes that suit also falls on the snow. The track fades as the view comes near, where the snow itself shows the piste. On a small screen the arrowheads shrink to moving dashes |
 | What to avoid | a soft-edged line over its piste, only along the flat or steep part | |
-| Lift | A fine cable, 0.75 px, with a round station at both ends and a soft shadow; on the printed map the map-maker's sign, a fine line with short strokes across it | From near, the lift itself appears as small models at real size: stations, pylons where the map has them, cabins or chairs going up on one side and down on the other at the pace of a real lift. From afar, small round beads climb the cable slowly: round and upwards, where a piste has arrowheads going down |
+| Lift | A firm, straight cable, 1.3 px, with a round station at both ends and an edge that sets it off from snow, trees and pistes: light by day, dark by night. A little thinner (1 px) from near, where the models show. On the printed map the map-maker's sign, a fine line with short strokes across it | From near, the lift itself appears as small models at real size: stations, pylons where the map has them, cabins or chairs going up on one side and down on the other at the pace of a real lift. From afar, small round beads climb the cable slowly: round and upwards, where a piste has arrowheads going down |
 | Closed | 1.1 px, dotted | |
 | Chosen piste | The same track, wider (15 m, never under 4 px) and filled with its colour, drawn on over a second. Its arrowheads run down, one place every second; its light falls on the snow beside it, and specks of snow fly off it | The one thing that moves plainly |
 | Chosen lift | a firm line with an edge, 2.6 px, and bright beads climbing it, one place in two seconds | |
 | Chosen place | What leads there and what leaves from there, each to its own end: pistes 12.5 m wide, never under 3.4 px, filled, with arrowheads; lifts 2.2 px with beads. Closed ones dotted in the same colour. A piste that passes changes colour at the place. Neither colour is one of the grades; the grade is the dot before the name, on the mountain and in the list | All other lines go pale and to 30% |
-| Pointed at, the route | a firm line with an edge: 2.1 px at once; the route 3 px | |
+| Pointed at | Drawn like the chosen one at half its strength: a piste gets its band, its light and arrowheads at half the pace, a lift a firmer cable with slow beads. No specks, and never a filled, firm line | Appears at once |
+| The route | a firm line with an edge, 3 px | |
 
 Motion: what was chosen moves plainly, everything else four times slower and faintly, so the eye is led to one place. Down is arrowheads, up is round beads. The map repaints about twelve times a second while something is chosen and six times otherwise; under reduced motion nothing moves and no specks fly.
 
@@ -103,6 +104,7 @@ There are four kinds, and a new control must be one of them.
 | Key switch | Like a switch, but each choice has its sign and can be on or off by itself; off, the sign fades | Signs that can be taken off the map: cameras, bus stops, stations. It explains the sign and controls it, so it stands in the key; on a phone it stays right below the picture |
 | Sign button | A sign alone, in a glass panel with its neighbours | Actions on the picture: zoom, turn |
 | Text link | Underlined words | Going somewhere or showing more |
+| List to choose from | The choice in words with a small chevron; the list opens under it on a plate (`--plate`) with round corners, the choice that is on lit and ticked, the one pointed at a shade lighter | One of many, or of a number that will grow: the resort, a stop on the route. Never the browser's own list, which cannot wear the three looks (`chooser` in `web/app.js`) |
 
 "About" and the language are plain words at the end of the top bar, quieter than the controls. "About" opens the only window that covers the page: what this is, its data and its author. It closes with ×, Escape or a click beside it.
 

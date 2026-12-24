@@ -36,9 +36,27 @@ a { color: var(--dim); }
 #scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; --v: var(--veil); background: linear-gradient(90deg, rgb(from var(--v) r g b / .93), rgb(from var(--v) r g b / .83) min(24%, 340px), rgb(from var(--v) r g b / 0) min(42%, 620px)), linear-gradient(270deg, rgb(from var(--v) r g b / .93), rgb(from var(--v) r g b / .83) min(18%, 260px), rgb(from var(--v) r g b / 0) min(32%, 470px)), linear-gradient(0deg, rgb(from var(--v) r g b / .6), rgb(from var(--v) r g b / 0) 30%); }
 #scene > header, #run, #list, #camera { position: absolute; z-index: 2; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
 #scene > header { left: var(--edge); top: 28px; pointer-events: none; }
-#resort { pointer-events: auto; }
-#resort { font: 300 46px/1.15 Jost, system-ui, sans-serif; appearance: none; field-sizing: content; max-width: 100%; padding-right: 34px; background: linear-gradient(45deg, transparent 50%, var(--dim) 50%) right 11px top 26px / 8px 8px no-repeat, linear-gradient(-45deg, transparent 50%, var(--dim) 50%) right 3px top 26px / 8px 8px no-repeat; }
-#resort option { font-size: 17px; background: Canvas; color: CanvasText; }
+#resort { font: 300 46px/1.15 Jost, system-ui, sans-serif; }
+/* A list to choose one from: the face shows the choice, the list opens under it on the same glass as a chosen name. */
+.pick { display: inline-block; max-width: 100%; min-width: 0; pointer-events: auto; vertical-align: top; }
+.pick > button { display: flex; align-items: center; gap: .32em; max-width: 100%; font: inherit; border-radius: 8px; transition: color .12s; }
+.pick > button > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pick > button::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 3px 2px; border: solid var(--dim); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .16s, border-color .12s; }
+#resort .pick > button::after { width: 10px; height: 10px; margin: 0 6px 6px 4px; }
+.pick > button:hover::after, .pick.open > button::after { border-color: var(--ink); }
+.pick.open > button::after { transform: translateY(4px) rotate(225deg); }
+.pick > button:active { transform: scale(.985); }
+.pick > .picklist { display: none; }
+.picklist { position: fixed; z-index: 60; margin: 0; padding: 6px; list-style: none; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); background: var(--plate); backdrop-filter: blur(16px); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--hair), 0 14px 44px var(--drop); font: 400 16px/1.3 Jost, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; outline: none; animation: pick .14s ease-out; }
+.picklist li { position: relative; display: flex; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-items: center; min-height: 40px; padding: 6px 38px 6px 12px; border-radius: 9px; cursor: pointer; }
+.picklist li.group { min-height: 30px; padding: 12px 12px 2px; color: var(--dim); font-size: 13px; letter-spacing: .04em; cursor: default; }
+.picklist li.at { background: var(--soft); }
+.picklist li.on { color: var(--lit-ink); background: var(--lit); box-shadow: inset 0 0 0 1px var(--lit-edge); }
+.picklist li.on::after { content: ""; position: absolute; right: 15px; top: 50%; width: 6px; height: 11px; margin-top: -8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.picklist li:active { transform: scale(.985); }
+@keyframes pick { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .picklist { animation: none; } }
+@media (max-width: 760px) { .picklist li { min-height: 46px; font-size: 17px; } }
 #when, #message { color: var(--dim); }
 #when span::before { content: ' · '; }
 #when .demo { color: var(--warn); }
@@ -171,8 +189,8 @@ a { color: var(--dim); }
 .number.lift, #tags .lift .number { --tone: var(--lift); }
 .stops li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; border-bottom: 1px solid var(--hair); }
 .stops span { color: var(--dim); font-size: 14px; }
-.stops select { width: 100%; min-width: 0; min-height: 40px; text-overflow: ellipsis; }
-.stops option, .stops optgroup { background: Canvas; color: CanvasText; }
+.stops .pick { display: block; }
+.stops .pick > button { width: 100%; min-height: 40px; justify-content: space-between; }
 .stops button { min-width: 32px; min-height: 36px; text-align: center; color: var(--dim); font-size: 18px; }
 .go { display: flex; gap: 20px; margin: 6px 0; }
 .go button { min-height: 36px; font-size: 14px; pointer-events: auto; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--dim); }
@@ -429,7 +447,8 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #mountain, #tags, #lens { height: var(--picture); inset: 0 0 auto; }
   #scene::after { inset: 0 0 auto; height: 110px; background: linear-gradient(rgb(from var(--v) r g b / .85), rgb(from var(--v) r g b / 0)); }
   #scene > header { top: 12px; right: 18px; }
-  #resort { font-size: 32px; padding-right: 28px; background-position: right 11px top 17px, right 3px top 17px; }
+  #resort { font-size: 32px; }
+  #resort .pick > button::after { width: 8px; height: 8px; margin: 0 5px 5px 3px; }
   #when, #message { font-size: 14px; }
   #when span { display: block; }
   #when span::before { content: none; }
