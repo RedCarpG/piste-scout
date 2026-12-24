@@ -351,7 +351,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) ?? 0; i--;) { const { name } = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); }
     return { p, u };
   };
-  let detail = null, low = 0, slow = false, late = 0, last = 0, resting = 0;
+  let detail = null, low = 0, slow = false, late = 0, last = 0, resting = 0, tries = 0;
   // What falls, and the last camera it was drawn with. `few`: the share of it this computer can keep up with.
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
@@ -1036,31 +1036,32 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
 
   const next = () => { if (!frame && relief && !gl.isContextLost()) frame = requestAnimationFrame(tick); };
   const kick = () => { timed = false; dirty = true; next(); };
-  // Otherwise arrows and cabins move slowly: twelve pictures a second are enough, half of that on a computer that is slow, and none while nobody sees them or motion is unwanted.
   // window.__clock, in seconds, holds the time still for filming.
-  let beat = 0, ran = 0, pulse = 0, every = 1, nth = 0, eased = 0;
-  // What was chosen is what is looked at, and twelve pictures a second stutter there: it moves with every picture the screen shows, every second one on a phone.
-  // Where that comes too slowly it takes every second or third picture, and tries the faster pace again after a while: one slow moment must not hold it back for good.
-  const fluent = () => moving && !calm && visible && !still.matches && !document.hidden && window.__clock === undefined;
+  let ran = 0, pulse = 0, every = 1, nth = 0, eased = 0, worst = 0;
+  // Whatever moves, moves with the pictures the screen shows, at one steady pace: a clock of its own made the map fast after a click and slow a moment later.
+  // Every picture where something was chosen, cabins are near or snow blows; every second one on a phone, and where only the faint arrows drift, which move a fraction of a pixel in that time.
+  // Nothing is painted while the page is hidden, the map is out of sight or motion is unwanted.
+  // Where that comes too slowly it takes one picture more between, and tries the faster pace again after a while: one slow moment must not hold it back for good.
+  const fluent = () => moving && visible && !still.matches && !document.hidden && window.__clock === undefined;
+  const skip = () => every + (phone() || (calm && !near && !gusts) ? 1 : 0);
   // ?fps in the address shows how fast the map is painted, to find out why it stutters on one computer and not on another.
   const gauge = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(Object.assign(document.createElement('output'), { style: 'position:fixed;left:8px;bottom:8px;z-index:99;padding:4px 8px;border-radius:6px;background:#000c;color:#fff;font:12px/1.4 monospace;pointer-events:none;white-space:pre' })) : null;
   let shown = 0, painted = 0, spent = 0, since = performance.now(), heads = 0;
-  setInterval(() => { if (!fluent() && moving && visible && !still.matches && !document.hidden && window.__clock === undefined && (!(slow || calm) || ++beat % 2) && !dirty) { timed = true; dirty = true; next(); } }, 80);
   if ('__clock' in window) window.__kick = kick;
   function tick(now) {
     frame = 0;
     if (!canvas.clientWidth) return;
     if (gauge) {
       shown++;
-      if (now - since > 1000) { gauge.textContent = `${shown} frames/s  ${painted} painted/s  ${painted ? (spent / painted).toFixed(1) : '-'} ms each\n${fluent() ? 'every ' + (every + (phone() ? 1 : 0)) : moving ? 'clock' : 'still'}${slow ? '  slow' : ''}  ${canvas.width}x${canvas.height}  ${heads} arrowheads`; shown = painted = spent = 0; since = now; }
+      if (now - since > 1000) { gauge.textContent = `${shown} frames/s  ${painted} painted/s  ${painted ? (spent / painted).toFixed(1) : '-'} ms each, ${worst.toFixed(0)} at most\n${fluent() ? 'every ' + skip() : 'still'}${slow ? '  slow' : ''}  ${canvas.width}x${canvas.height}  ${heads} arrowheads`; shown = painted = spent = worst = 0; since = now; }
       if (!frame) frame = requestAnimationFrame(tick);
     }
-    if (dirty) { dirty = false; const t = performance.now(); paint(now); if (gauge) { gl.finish(); painted++; spent += performance.now() - t; } }
+    if (dirty) { dirty = false; const t = performance.now(); paint(now); if (gauge) { gl.finish(); const took = performance.now() - t; painted++; spent += took; worst = Math.max(worst, took); } }
     if (fluent()) {
       const gap = now - ran; ran = now; pulse = gap < 250 ? pulse * 0.9 + gap * 0.1 : 0;
       if (pulse > 38 && every < 3) { every++; pulse = 0; eased = now; }
       else if (every > 1 && now - eased > 6000) { every--; pulse = 0; eased = now; }
-      if (!dirty && ++nth % (every + (phone() ? 1 : 0)) === 0) { timed = true; dirty = true; }
+      if (!dirty && ++nth % skip() === 0) { timed = true; dirty = true; }
       next();
     }
     if (!sky || !falling) return;
@@ -1077,7 +1078,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     else {
       const took = now - last; last = now;
       late = took < 250 ? late * 0.8 + took * 0.2 : late && 1;
-      if (late > 36) slow = true;
+      // A computer found slow gets another try after a while, twice: one bad moment must not cost it the trees and the fine ground for the whole visit.
+      if (late > 36 && !slow) { slow = true; if (tries++ < 2) setTimeout(() => { slow = false; late = 0; last = 0; kick(); }, 20_000 * tries); }
     }
     if (slow && !timed) { late ||= 1; clearTimeout(resting); resting = setTimeout(() => { late = 0; last = 0; kick(); }, 220); }
     if (flight) {
