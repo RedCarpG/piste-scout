@@ -9,8 +9,9 @@ The MIT licence covers the code only. The data keeps its own licences.
 | Avalanche bulletin (France) | [Météo-France](https://meteofrance.com), read through LiftRadar | Licence Ouverte 2.0 | Small samples in `test/fixtures/` |
 | Weather forecast | [Open-Meteo](https://open-meteo.com) | CC BY 4.0. The free service is for non-commercial use only | No |
 | Pistes and lifts | [OpenSkiData / OpenSkiMap.org](https://openskidata.org), © OpenStreetMap contributors | [ODbL](https://opendatacommons.org/licenses/odbl/) | `data/terrain/` |
+| Buildings, roads, car parks, outlines of pistes, rock | [Overture Maps](https://overturemaps.org), mostly © OpenStreetMap contributors, some buildings from Microsoft | [ODbL](https://opendatacommons.org/licenses/odbl/) | `data/terrain/*.scene.gz`, with heights of buildings from IGN LiDAR HD |
 | Where lift pylons stand | [Overture Maps](https://overturemaps.org) base/infrastructure, © OpenStreetMap contributors | [ODbL](https://opendatacommons.org/licenses/odbl/) | In the lifts of `data/terrain/*.json` (`scripts/build-pylons.ts`). Lifts without mapped pylons get one about every 150 m |
-| Elevation (France) | [IGN LiDAR HD](https://www.data.gouv.fr/datasets/mnt-lidar-hd) | Licence Ouverte 2.0 | Slope figures, `*.relief.gz` and `*.detail.gz` (ground, and height of trees and buildings) in `data/terrain/`. The page draws a tree of the measured height wherever something at least 3 m high was measured, so buildings look like trees too |
+| Elevation (France) | [IGN LiDAR HD](https://www.data.gouv.fr/datasets/mnt-lidar-hd) | Licence Ouverte 2.0 | Slope figures, `*.relief.gz` and `*.detail.gz` (ground, and height of trees and buildings) in `data/terrain/`. The page draws a tree of the measured height wherever something at least 3 m high was measured outside the buildings on the map |
 | Elevation where the French model ends | [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) | Free use with credit: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved | Parts of `data/terrain/*.relief.gz` |
 | School holidays (France) | [Ministère de l’Éducation nationale](https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/) | Licence Ouverte 2.0 | `data/school-holidays.json` |
 
@@ -20,6 +21,6 @@ Live cameras are only linked: Stations Nice Côte d’Azur (Isola 2000, Auron), 
 
 Bus and train times in `src/transit.ts` are facts copied by hand, on 24 December 2026, from the timetables that the operators publish for the winter of 2026-27: [Lignes d'Azur](https://www.lignesdazur.com/preparer-mon-voyage/aller-a-la-montagne/dans-les-stations-de-ski/) (100% Neige, 91, 92), [Zou!](https://zou.maregionsud.fr/zou-neige-vers-valberg-greolieres-les-neiges) (50, 55, 76, 83, 670) and [AltiGo](https://www.monaltigo.fr/lignes/6/horaires) (6). The places of the stops come from the operators' open data, read through BusMaps and nice-transports.fr, and for Prorel from OpenStreetMap.
 
-The `.json` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL.
+The `.json` and `.scene.gz` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL.
 
 The dashboard uses the typeface [Jost](https://github.com/indestructible-type/Jost) (`web/jost.woff2`), under the SIL Open Font License 1.1, see `web/jost-LICENSE.txt`.

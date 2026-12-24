@@ -29,7 +29,7 @@ const S = {
 };
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, day = 0, opened = new Set();
 let mountain = null;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (/^(halt|origin):/.test(id ?? '')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q))); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (/^(halt|origin):/.test(id ?? '')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens')); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -385,7 +385,7 @@ function notices() {
   $('notices').replaceChildren(el('h2', '', T.notices), data.notices.length ? el('ul', '', ...data.notices.map(([subject, text]) => el('li', '', el('b', '', subject), text))) : el('p', 'note', T.noNotices),
     ...data.resort.bulletins.map((b) => el('p', '', link(`${T.bulletin(b.name)} ›`, b.url))), link(`${T.website} ›`, data.resort.website));
   $('sources').replaceChildren(...[[T.status, age(data.summary.origin)], [T.pisteList, age(data.detail)], [T.avalanche, age(data.avalanche.origin)], [T.weather, age(data.weather.origin)]].map(([k, v]) => el('span', '', `${k}: `, ...v)),
-    el('span', '', `${T.map}: © `, link('OpenStreetMap', 'https://www.openstreetmap.org/copyright'), ' (ODbL), ', link('OpenSkiData', 'https://openskidata.org')), el('span', '', `${T.relief}: IGN LiDAR HD, Copernicus DEM (© DLR, Airbus, EU / ESA)`),
+    el('span', '', `${T.map}: © `, link('OpenStreetMap', 'https://www.openstreetmap.org/copyright'), ' (ODbL), ', link('OpenSkiData', 'https://openskidata.org'), ', ', link('Overture Maps', 'https://overturemaps.org'), ', Microsoft'), el('span', '', `${T.relief}: IGN LiDAR HD, Copernicus DEM (© DLR, Airbus, EU / ESA)`),
     el('span', '', T.safety), link(T.code, 'https://github.com/RedCarpG/piste-scout'));
 }
 

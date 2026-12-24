@@ -54,6 +54,7 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 - **Steps under the map** (few, partly, mostly open; thin, fair, deep) are provisional and live in `src/grades.ts`. The avalanche words are those of the official scale.
 - **Provisional limits.** "Nearly flat" means below 5% for 100 m or more. Beginners get at most 25% on the steepest 50 m. These limits are estimates and have not been checked on the snow. They live in `src/fit.ts` and `src/geo.ts`.
 - **The snow on the mountain is a drawing of the report.** The depth at the base and at the top is interpolated in between; bare ground shows where it is thin, first where it is steep. How thin (6 to 30 cm) is provisional. Without a reported depth the mountain is all white. Snow and rain fall in the picture when the forecast for this hour says so; rain below about 300 m under the freezing level, which is provisional too (`src/sky.ts`). Wind follows the forecast gusts in strength, not in direction; cloud and haze are drawn, not measured (`web/weather.js`). To see it on a dry day, add `?weather=snow`, `mixed` or `rain` to the address; the page then says that it is a demo.
+- **Close up, some things are drawn and not known.** Outlines of buildings, roads and rock come from the map and heights of buildings from the laser scan where it saw them. Colours, windows and roofs are made up. The width of a piste is the one on the map (most of Serre Chevalier), else the gap in the wood, else 22 m. Roads are shown as cleared, tracks and paths as snowed under; neither is a report.
 - **Summer terrain.** Slopes are measured on bare ground, without snow.
 - **"Good" is about the piste itself.** The way there may lead over a harder one; see "Route".
 - **Some pistes are not matched** to the map. They are listed as `unknown` instead of guessed.
@@ -81,11 +82,12 @@ npm run check      # types and tests
 npm run terrain    # rebuild pistes and lifts (downloads about 1 GB of map data the first time)
 npm run relief     # rebuild the mountains of the 3D view (about 90 MB the first time)
 npm run detail     # rebuild the finer ground and trees around the pistes (about 100 MB)
+npm run scene      # rebuild buildings, roads, piste widths and rock (about 100 MB the first time)
 node scripts/build-site.ts       # the public website, into _site/
 node scripts/build-holidays.ts   # school holidays, once a year
 ```
 
-To add a French resort, add it to `src/resorts.ts` and run `npm run terrain -- <id>`, then `npm run relief -- <id>` and `npm run detail -- <id>`. Terrain outside France needs another elevation source.
+To add a French resort, add it to `src/resorts.ts` and run `npm run terrain -- <id>`, then `npm run relief -- <id>`, `npm run detail -- <id>` and `npm run scene -- <id>`. Terrain outside France needs another elevation source.
 
 ## Licence
 

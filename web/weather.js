@@ -27,7 +27,7 @@ const WORLD = 'uniform vec3 eye,right,up,ahead; uniform vec4 lens; uniform vec2 
 // Curtains of snow or rain drifting between the camera and what is behind them: thicker the further away that is.
 const VEIL = [`
 void main(){ gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1); }`, `
-${WORLD} uniform highp sampler2D scene; uniform float time,far,much; out vec4 o;
+${WORLD} uniform int look; uniform highp sampler2D scene; uniform highp sampler2D known; uniform float time,far,much,shroud,side; out vec4 o;
 float hash(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 float noise(vec2 p){ vec2 i=floor(p),f=p-i; f*=f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
 void main(){
@@ -37,7 +37,12 @@ void main(){
   float a=0.;
   for(int i=0;i<2;i++){ float at=i==0?.75:1.35; vec3 w=eye/far+v*at; vec2 u=vec2(dot(w,vec3(right.x,0,right.z)),w.y)*(i==0?5.:3.6); u.x-=time*.10+u.y*.25; u.y+=time*.16;
     float n=noise(u)*.6+noise(u*2.3+7.)*.4; a+=smoothstep(.34,.85,n)*smoothstep(at-.1,at+.35,z)*.27; }
-  c=mix(c,vec3(.33,.38,.46),a*much); o=vec4(c+(hash(gl_FragCoord.xy)-.5)/255.,1);
+  c=mix(c,vec3(.33,.38,.46),a*much);
+  // In heavy snow only the surroundings of the open pistes can be made out; the rest of the mountain lies under slowly moving fog. known: 1 beside an open piste, 0 far from all.
+  if(shroud>0.&&texelFetch(depth,q,0).r<1.){
+    vec3 w=eye+v*away(texelFetch(depth,q,0).r); vec2 u=w.xz*.0016; float n=noise(u+vec2(time*.021,time*.008))*.55+noise(u*2.7-vec2(time*.016,-time*.02))*.3+noise(u*7.1+time*.03)*.15;
+    float k=texture(known,w.xz/side+.5).r,f=smoothstep(.78,.22,k+(n-.5)*.62),lift=.86+.24*n;
+    c=mix(c,(look==0?vec3(.135,.158,.205):look==1?vec3(.70,.735,.79):vec3(.86,.85,.82))*lift,f*shroud); } o=vec4(c+(hash(gl_FragCoord.xy)-.5)/255.,1);
 }`];
 // One flake or drop: a soft streak from where it was a moment ago to where it is, as a camera would record it.
 const FALL = [`
@@ -68,13 +73,16 @@ void main(){
   o=vec4(mix(vec3(.86,.91,1.),vec3(.66,.74,.86),rain),a*soft*min(1.,room*40.));
 }`];
 
+const COPY = [VEIL[0], `
+uniform highp sampler2D scene,depth; out vec4 o; void main(){ ivec2 at=ivec2(gl_FragCoord.xy); o=vec4(texelFetch(scene,at,0).rgb,1); gl_FragDepth=texelFetch(depth,at,0).r; }`];
+
 /** program: compiles a pair of shaders. Made again when the graphics card was lost. */
 export function createWeather(gl, program) {
   const veil = program(VEIL), fall = program(FALL), MOST = 42_000;
   const seeds = gl.createVertexArray(), buffer = gl.createBuffer(), data = new Float32Array(MOST * 4).map(() => Math.random());
   gl.bindVertexArray(seeds); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 1); gl.bindVertexArray(null);
-  const empty = gl.createVertexArray(), raw = gl.createFramebuffer(), flat = gl.createFramebuffer();
-  let width = 0, height = 0, held = [], scene, depth, last = 0, time = 0, before = null;
+  const copy = program(COPY), empty = gl.createVertexArray(), raw = gl.createFramebuffer(), flat = gl.createFramebuffer(), rest = gl.createFramebuffer();
+  let width = 0, height = 0, held = [], scene, depth, still = null, rested, last = 0, time = 0, before = null;
   const seen = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], fallen = { snow: [0, 0, 0], rain: [0, 0, 0] };
 
   function size(w, h) {
@@ -86,19 +94,30 @@ export function createWeather(gl, program) {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindFramebuffer(gl.FRAMEBUFFER, raw); const a = store(gl.RGBA8, gl.COLOR_ATTACHMENT0), b = store(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, flat); scene = picture(gl.RGBA8, gl.COLOR_ATTACHMENT0); depth = picture(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
+    still = null; rested = () => { gl.activeTexture(gl.TEXTURE2); gl.bindFramebuffer(gl.FRAMEBUFFER, rest); still = [picture(gl.RGBA8, gl.COLOR_ATTACHMENT0), picture(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT)]; held.push(...still.map((t) => ['Texture', t])); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); };
     held = [['Renderbuffer', a], ['Renderbuffer', b], ['Texture', scene], ['Texture', depth]];
     gl.activeTexture(gl.TEXTURE0);
+  }
+  function settle(into) {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, raw); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, into);
+    gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   return {
     /** From here on the mountain is drawn into the picture. */
     open(w, h) { size(w, h); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, raw); },
-    close() {
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, raw); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat);
-      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    /** Ends what open began, and keeps the picture for as long as nothing in it changes. */
+    keep() { if (!still) rested(); settle(rest); },
+    /** Puts the kept picture, with its depths, under what is drawn next: on the screen, or in the picture that snow and rain fall over. */
+    bring(falls) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, falls ? raw : null); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
+      gl.useProgram(copy.p); gl.uniform1i(copy.u.scene, 2); gl.uniform1i(copy.u.depth, 3);
+      still.forEach((t, i) => { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.activeTexture(gl.TEXTURE0);
+      gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
     },
+    close() { settle(flat); },
     /** sky: as in src/sky.ts. eye: the camera the picture was drawn with. count: flakes and drops at most. */
-    draw(now, sky, eye, far, count) {
+    draw(now, sky, eye, far, count, { known, wide, look }) {
       const step = Math.min(0.1, Math.max(0, now - last) / 1000), ahead = eye.z.map((v) => -v); last = now; time = (time + step) % 3600;
       // What falls stays where it is in the valley while the camera moves. Zooming changes the size of the whole.
       const middle = BOX.map((b) => eye.at.map((v, i) => v + ahead[i] * far * b * 0.5));
@@ -110,7 +129,7 @@ export function createWeather(gl, program) {
       gl.viewport(0, 0, width, height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, scene); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, depth); gl.activeTexture(gl.TEXTURE0);
       const use = ({ p, u }) => { gl.useProgram(p); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.right, ...eye.x); gl.uniform3f(u.up, ...eye.y); gl.uniform3f(u.ahead, ...ahead); gl.uniform4f(u.lens, ...eye.lens); gl.uniform2f(u.ends, ...eye.ends); gl.uniform1i(u.depth, 3); gl.uniform1f(u.far, far); gl.uniform1f(u.time, time); };
-      use(veil); gl.uniform1i(veil.u.scene, 2); gl.uniform1f(veil.u.much, strength(sky)); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      use(veil); gl.uniform1i(veil.u.scene, 2); gl.uniform1f(veil.u.much, strength(sky)); gl.uniform1i(veil.u.look, look); gl.uniform1i(veil.u.known, 4); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, known); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(veil.u.side, wide); gl.uniform1f(veil.u.shroud, known ? shroud(sky) : 0); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
       use(fall); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(seeds);
       const { u } = fall; gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.box, ...BOX); gl.uniform3fv(u['seen[0]'], seen.flat()); gl.uniform2f(u.px, width / 2, height / 2); gl.uniform1f(u.line, sky.lineM ?? 0); gl.uniform1f(u.sort, sky.lineM === null ? -1 : 1);
       for (const [kind, much] of [['snow', sky.snowCm], ['rain', sky.rainMm]]) {
@@ -123,5 +142,7 @@ export function createWeather(gl, program) {
     },
   };
 }
+/** How thick the fog lies away from the open pistes, from 0 to 1: none in light snow, full in heavy snow. */
+export const shroud = (sky) => (sky ? 0.82 * Math.min(1, Math.max(0, (sky.snowCm - 0.5) / 0.7)) : 0);
 /** How bad it looks, from 0 to 1. */
 export const strength = (sky) => (sky ? Math.min(1, 0.72 + Math.max(sky.snowCm / 1.4, sky.rainMm / 2) * 0.14) : 0);
