@@ -29,7 +29,7 @@ const S = {
 };
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, day = 0, opened = new Set();
 let mountain = null;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q))); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (/^(halt|origin):/.test(id ?? '')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q))); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -124,36 +124,72 @@ function arrive(i) {
   run(); list(); mountain?.show(drawing()); mountain?.choose([], false, false); mountain?.visit(data.entrances[i].at);
 }
 const camsOn = () => S.cams ?? !small.matches;
-/** The camera whose window is open, or null, and the side of its sign the window is on. */
+/** The sign whose window is open, such as `camera:2` or `halt:0`, or null, and the side of its sign the window is on. */
 let live = null, side = null;
 /**
  * A small window beside the sign of a camera. This page only links to the picture; a program around it may put the picture into `shot`
  * and cancel the event. A page that asks for a camera by name sends `show-camera`.
  */
 function watch(i) {
-  if (live === i) { unwatch(); return; }
+  if (live === `camera:${i}`) { unwatch(); return; }
   const c = data.cameras[i], box = $('live'), shot = el('div', 'shot'), again = live !== null;
-  live = i; side = null;
-  const close = button('close', unwatch, '×'), away = link(`${c.turns ? T.turnCamera : T.openCamera} ›`, c.url), small_ = el('p', 'sub', T.camerasNote);
-  close.setAttribute('aria-label', T.close);
+  live = `camera:${i}`; side = null; box.className = '';
+  const close = closer(), away = link(`${c.turns ? T.turnCamera : T.openCamera} ›`, c.url), small_ = el('p', 'sub', T.camerasNote);
   // With a mouse the resort's own page opens as a small window too, so the map stays in sight.
   away.onclick = (e) => { if (!matchMedia('(hover: hover) and (min-width: 761px)').matches || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(c.url, '_blank', `popup,noopener,noreferrer,width=960,height=600,left=${Math.round(screenX + (outerWidth - 960) / 2)},top=${Math.round(screenY + (outerHeight - 600) / 2)}`); };
   box.setAttribute('aria-label', `${T.cameras}: ${c.name}`);
   box.replaceChildren(el('h2', '', el('i', 'ride camera'), c.name, close), shot, el('p', 'sub', [T.shows[c.shows], c.turns && T.turns[c.turns], c.at && c.roughly && T.roughly].filter(Boolean).join(' · ')), el('p', 'go', away), small_);
   box.hidden = false;
   if (document.dispatchEvent(new CustomEvent('camera', { cancelable: true, detail: { resort: data.resort.id, name: c.name, shot } }))) shot.remove(); else small_.remove();
+  follow(again);
+}
+const closer = () => { const b = button('close', unwatch, '×'); b.setAttribute('aria-label', T.close); return b; };
+/** Keeps the open window with its sign from now on. */
+function follow(again) {
+  const box = $('live');
   if (!again) { signs.observe($('tags'), { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] }); size.observe(box); }
   mountain?.show(drawing()); beside();
 }
 function unwatch() {
   if (live === null) return;
+  const camera = live.startsWith('camera:');
   live = null; signs.disconnect(); size.disconnect(); $('live').hidden = true; $('live').replaceChildren();
-  document.dispatchEvent(new CustomEvent('camera-closed'));
+  if (camera) document.dispatchEvent(new CustomEvent('camera-closed'));
   mountain?.show(drawing());
+}
+let busDay = null;
+/** The window of a stop, or of the town where the ski bus starts: the ski bus on one of the next days, and the other lines. */
+function travel(id) {
+  if (live === id) { unwatch(); return; }
+  if (live?.startsWith('camera:')) unwatch();
+  const again = live !== null;
+  live = id; side = null; busDay = null;
+  timetable(); $('live').hidden = false; follow(again);
+}
+function timetable() {
+  const box = $('live'), t = data.transit, b = t.bus, far = live.startsWith('origin'), h = far ? null : t.halts[+live.slice(5)], name = far ? T.fromTown(t.origin.name) : h.kind === 'train' ? T.station(h.name) : h.name, parts = [];
+  if (b) {
+    // The first day that can still be booked is what most people look for.
+    busDay ??= b.days.find((d) => d.bookable && d.out.length)?.date ?? b.days[0].date;
+    const d = b.days.find((x) => x.date === busDay), days = el('div', 'tabs days-of');
+    days.setAttribute('role', 'group'); days.setAttribute('aria-label', T.busDay);
+    days.append(...b.days.map((x) => { const c = button('', () => { busDay = x.date; timetable(); $('live').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); beside(); }, el('small', '', on(x.date, { weekday: S.lang === 'zh' ? 'narrow' : 'short' })), String(+x.date.slice(8))); c.setAttribute('aria-pressed', x.date === busDay); c.setAttribute('aria-label', on(x.date, { month: 'long', day: 'numeric', weekday: 'long' })); return c; }));
+    const table = (title, heads, trips) => el('table', '', el('thead', '', el('tr', '', ...heads.map((x) => el('th', '', x)))), el('tbody', '', ...trips.map((x) => el('tr', '', ...x.map((time) => el('td', '', time.replace(/^0/, '')))))), Object.assign(el('caption', '', title)));
+    parts.push(el('p', 'sub', T.skiBus(b.name)), el('p', 'sub', T.fares(b.both, b.single)), days);
+    if (d.out.length) parts.push(table(T.busOut, [b.town, b.airport, T.arrives], d.out));
+    if (d.back.length) parts.push(table(T.busBack, [T.leaves, b.airport, b.town], d.back));
+    parts.push(el('p', `sub${d.out.length && !d.bookable ? ' late' : ''}`, d.out.length || d.back.length ? (d.bookable ? T.bookUntil(on(new Date(Date.parse(`${d.date}T12:00:00Z`) - 864e5).toISOString().slice(0, 10), { month: 'numeric', day: 'numeric' })) : T.bookLate) : T.noBus));
+    if (far) parts.push(el('ul', 'ways', ...b.ways.map((w) => el('li', '', w))));
+    parts.push(el('p', 'go', link(`${T.book} ›`, b.book), link(`${T.timetable} ›`, b.timetable)));
+  }
+  if (h) parts.push(el('ul', 'lines', ...h.lines.map((l) => el('li', '', link(l.name, l.url), el('small', '', l.text)))));
+  box.className = 'travel';
+  box.setAttribute('aria-label', name);
+  box.replaceChildren(el('h2', '', el('i', `board ${h?.kind ?? 'bus'}`), name, closer()), ...parts, el('p', 'note', T.busNote(on(t.checked, { month: 'numeric', day: 'numeric' }))));
 }
 /** Keeps the window beside its sign while the mountain moves: on the side where it covers least, and the same side for as long as it fits there. On a phone it may reach below the picture. */
 function beside() {
-  const box = $('live'), all = $('tags').getBoundingClientRect(), sign = [...$('tags').children].find((e) => e.dataset.key?.startsWith(`camera:${live}|`) && !e.classList.contains('off'))?.getBoundingClientRect();
+  const box = $('live'), all = $('tags').getBoundingClientRect(), sign = [...$('tags').children].find((e) => e.dataset.key?.startsWith(`${live}|`) && !e.classList.contains('off'))?.getBoundingClientRect();
   const w = box.offsetWidth, h = box.offsetHeight, gap = 10, edge = 8, low = small.matches ? $('scene').offsetHeight : all.height, s = sign ? { l: sign.left - all.left, r: sign.right - all.left, t: sign.top - all.top, b: sign.bottom - all.top } : null;
   if (!s) { if (!side) box.style.translate = `${Math.round((all.width - w) / 2)}px ${Math.round(Math.max(edge, (all.height - h) / 2))}px`; return; }
   const middle = [(s.l + s.r - w) / 2, (s.t + s.b - h) / 2], at = { right: [s.r + gap, middle[1]], left: [s.l - gap - w, middle[1]], below: [middle[0], s.b + gap], above: [middle[0], s.t - gap - h] };
@@ -162,7 +198,9 @@ function beside() {
   const panels = ['#key', '#list', '#bar', '#mode', '#run', '#scene > header'].map((q) => { const p = document.querySelector(q).getBoundingClientRect(); return [p.left - all.left, p.top - all.top, p.right - all.left, p.bottom - all.top]; });
   // Covering its own sign is worst.
   const cost = (k) => { const p = inside(at[k]); return over(p, [s.l, s.t, s.r, s.b]) * 50 + panels.reduce((a, r) => a + over(p, r), 0); };
-  if (!side || over(inside(at[side]), [s.l, s.t, s.r, s.b])) side = Object.keys(at).reduce((a, k) => (cost(k) < cost(a) ? k : a));
+  // The timetable is tall: on a phone it leaves the mountain above its sign free.
+  if (small.matches && box.className === 'travel') side = 'below';
+  else if (!side || over(inside(at[side]), [s.l, s.t, s.r, s.b])) side = Object.keys(at).reduce((a, k) => (cost(k) < cost(a) ? k : a));
   box.style.translate = inside(at[side]).map((v) => `${Math.round(v)}px`).join(' ');
 }
 const signs = new MutationObserver(beside), size = new ResizeObserver(beside);
@@ -171,7 +209,7 @@ document.addEventListener('show-camera', (e) => {
   const i = data?.cameras.findIndex((c) => c.name === e.detail?.name) ?? -1;
   if (i < 0) return;
   $('scene').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  if (live !== i) watch(i);
+  if (live !== `camera:${i}`) watch(i);
   if (data.cameras[i].at) mountain?.visit(data.cameras[i].at);
 });
 /** Nothing chosen any more, and the whole resort in the picture. */
@@ -371,11 +409,15 @@ function linked(ids) {
   return [...up, ...others.filter((l) => !up.includes(l) && all.some((r) => near(l.line[0], r.line.at(-1))))].map((l) => l.id);
 }
 /** The cameras whose place is known, as signs on the map. The chosen one comes first. */
-const cameraSigns = () => data.cameras.map((c, i) => ({ id: `camera:${i}`, text: c.name, icon: 'camera', at: c.at, kind: 'camera', chosen: live === i })).filter((n) => n.at && (camsOn() || n.chosen));
+const cameraSigns = () => data.cameras.map((c, i) => ({ id: `camera:${i}`, text: c.name, icon: 'camera', at: c.at, kind: 'camera', chosen: live === `camera:${i}` })).filter((n) => n.at && (camsOn() || n.chosen));
+/** The stops on the map, and at its edge a signpost to the town where the ski bus starts. */
+const travelSigns = () => !data.transit ? [] : [
+  ...(data.transit.origin ? [{ id: 'origin:0', text: `${data.transit.origin.name} ${T.hours(data.transit.bus.minutes)}`, at: data.transit.origin.at, kind: 'origin', away: true, chosen: live === 'origin:0' }] : []),
+  ...data.transit.halts.map((h, i) => ({ id: `halt:${i}`, text: h.name, icon: h.kind, at: h.at, kind: 'halt', chosen: live === `halt:${i}`, in: h.part })).filter((h) => part() < 0 || h.in === null || h.in === part())];
 function drawing() {
   // After what is chosen, the entrances and the numbers on a phone; names of pistes and lifts find another place on their line.
   const d = drawn(), last = d.names.reduce((at, n, i) => (n.letter || (n.number && small.matches) || n.ids?.some((id) => picked?.runs.includes(id)) ? i + 1 : at), 0);
-  return { ...d, names: [...d.names.slice(0, last), ...cameraSigns(), ...d.names.slice(last)] };
+  return { ...d, names: [...d.names.slice(0, last), ...travelSigns(), ...cameraSigns(), ...d.names.slice(last)] };
 }
 function drawn() {
   const d = { ...lines(), snow: snowNow() };

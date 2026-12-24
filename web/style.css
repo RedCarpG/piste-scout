@@ -7,7 +7,7 @@
   --good: #ffcf87; --plain: #9ebdee; --avoid: #ff8f7d; --lift: #ccadff; --cam: #a9e2ff; --shut: #7f97be;
   --glass: #0d1626b8; --plate: #0b1322e0; --hair: #9fb7e024; --soft: #ffffff14; --lit: #a9c3f02e; --lit-ink: #f3f6fb; --lit-edge: #b9d0f552; --choice: #a9b8cf; --ring: #ffffff66; --drop: #03060c99;
   --name: #e3ebf7; --name-good: #ffdca6; --name-shut: #93a3ba; --name-avoid: #ffb6aa; --name-lift: #dccaff; --name-cam: #cfeeff; --rim: #060a12c0;
-  --halo: 0 0 2px #060a12, 0 0 5px #060a12, 0 0 12px #060a12e0, 0 1px 1px #060a12; --edge: 40px; --stats: 128px; color-scheme: dark; }
+  --halo: 0 0 2px #060a12, 0 0 5px #060a12, 0 0 12px #060a12e0, 0 1px 1px #060a12; --board: #e9eff9; --board-ink: #0b1322; --board-edge: 0 0 0 1.5px #060a12c0, 0 0 14px #cfe0ff66; --board-flat: none; --edge: 40px; --stats: 128px; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
 body { margin: 0; color: var(--ink); font: 400 15px/1.6 Jost, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%; }
@@ -166,7 +166,19 @@ a { color: var(--dim); }
 #tags .gate { gap: 7px; color: var(--name); }
 #tags .gate.bare { padding: 0; }
 #tags .ride { flex: none; margin: 0; filter: drop-shadow(0 0 3px var(--veil)) drop-shadow(0 0 2px var(--veil)); }
-/* A small window beside a camera on the map. */
+/* Stops: a filled board in ink, as at the roadside, so none is taken for a camera or a lift. */
+.board { position: relative; flex: none; display: inline-block; width: 22px; height: 22px; border-radius: 5px; background: var(--board); box-shadow: var(--board-edge); }
+.board::before { content: ""; position: absolute; inset: 3px; background: var(--board-ink); mask: var(--sign) center / contain no-repeat; }
+.board.bus { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.200 3.200h11.600v9.300H3.200zM3.200 8.200h11.600M5.600 12.700v2M12.400 12.700v2'/%3E%3Ccircle cx='6' cy='10.4' r='.6'/%3E%3Ccircle cx='12' cy='10.4' r='.6'/%3E%3C/svg%3E"); }
+.board.train { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2.500h10v9.500a1.500 1.500 0 0 1-1.500 1.500h-7A1.500 1.500 0 0 1 4 12zM4 7.800h10M6.500 13.500 4.800 16M11.500 13.500l1.700 2.500'/%3E%3Ccircle cx='6.6' cy='10.6' r='.6'/%3E%3Ccircle cx='11.4' cy='10.6' r='.6'/%3E%3C/svg%3E"); }
+#tags span.halt { gap: 6px; padding: 0; }
+#tags span.halt:is(.on, .over) { padding: 0 10px 0 4px; }
+/* The signpost to the town outside the map is the only name on glass: it belongs to the edge of the picture, not to the mountain. */
+#tags span.origin, #tags span.origin.on { height: 28px; padding: 0 10px 0 4px; gap: 4px; border-radius: 14px; font-size: 13px; background: var(--glass); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--hair), 0 4px 14px rgb(from var(--drop) r g b / .4); text-shadow: none; font-style: normal; color: var(--ink); }
+#tags span.origin:is(.on, .over) { background: var(--plate-on, var(--plate)); color: var(--lit-ink); }
+#tags .origin .board { width: 20px; height: 20px; box-shadow: var(--board-flat); }
+#tags .way { width: 8px; height: 8px; margin-left: 3px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
+/* A small window beside a sign on the map. */
 #live { position: absolute; z-index: 4; left: 0; top: 0; width: 340px; max-width: calc(100% - 16px); padding: 12px 14px 10px; border-radius: 10px; background: var(--glass); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px rgb(from var(--drop) r g b / .4); }
 #live h2 { display: flex; align-items: center; gap: 8px; font: 500 17px/1.3 Jost, system-ui, sans-serif; }
 #live .ride { flex: none; background: var(--cam); }
@@ -176,6 +188,24 @@ a { color: var(--dim); }
 #live .go { margin: 2px 0; }
 #live .go a { display: inline-flex; align-items: center; min-height: 34px; color: var(--ink); text-underline-offset: 4px; text-decoration-color: var(--dim); }
 #live .shot { margin-top: 8px; }
+/* The same window with the ski bus of one day. */
+#live.travel { width: 320px; }
+#live .days-of { width: 100%; margin: 8px 0 4px; box-shadow: none; background: var(--soft); }
+#live .days-of button { display: flex; flex: 1; flex-direction: column; align-items: center; min-height: 40px; padding: 3px 0; line-height: 1.2; }
+#live .days-of small { font-size: 12px; font-weight: 400; }
+#live table { table-layout: fixed; margin-top: 8px; font-size: 18px; }
+#live caption { text-align: left; font-size: 14px; font-weight: 500; }
+#live :is(td, th) { display: table-cell; padding: 2px 0; border: 0; line-height: 1.3; }
+#live th { color: var(--dim); font-size: 13px; }
+#live :is(td, th):last-child { text-align: right; }
+#live tr + tr td { border-top: 1px solid var(--hair); }
+#live .late { color: var(--warn); }
+#live .ways { margin-top: 6px; color: var(--dim); font-size: 14px; line-height: 1.45; }
+#live .ways li + li { margin-top: 4px; }
+#live .lines li { padding: 6px 0; border-top: 1px solid var(--hair); line-height: 1.4; }
+#live .lines a { color: var(--ink); font-weight: 500; text-underline-offset: 4px; text-decoration-color: var(--dim); }
+#live .lines small { display: block; color: var(--dim); font-size: 14px; }
+#live .note { margin-top: 4px; font-size: 13px; line-height: 1.4; }
 #run h2 .pin, #run h2 .ride { margin-right: 10px; vertical-align: -2px; }
 #run h2 .ride { width: 24px; height: 24px; vertical-align: -4px; }
 .rides button { display: flex; align-items: center; gap: 9px; min-height: 34px; pointer-events: auto; }
@@ -290,7 +320,9 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #tags span.on { height: 24px; padding: 0 8px; font-size: 13px; }
   #tags .bare, #tags .gate.bare { padding: 0; }
   #list li button { min-height: 48px; }
-  #live { width: 300px; }
+  #live, #live.travel { width: 300px; }
+  #live .days-of button { min-height: 46px; }
+  #live .lines a { display: inline-flex; align-items: center; min-height: 32px; }
   #live .close, #live .go a { min-width: 44px; min-height: 44px; }
   #gates button, .rides button, .go button { min-height: 44px; }
   #more { display: none; }
@@ -332,11 +364,13 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   --name: #14203a; --name-good: #964a00; --name-shut: #5b6a82; --name-avoid: #b01c18; --name-lift: #211f29; --name-cam: #0f6a94; --rim: #fff; --name-weight: 600;
   --step-good: #1f9a4a; --step-fair: #b98900; --step-poor: #d9730d; --step-bad: #c2271f; }
 [data-look=day] { --bg: #eaf0f8; --veil: #eaf0f8; --halo: 0 0 2px #fff, 0 0 4px #fff, 0 0 9px #ffffffe6, 0 0 14px #ffffffb0; --pin: #1f2d47; --pin-ink: #fff; --pin-edge: 0 0 0 2px #fff, 0 2px 5px #1b2a4480; }
+[data-look=day] { --board: #1f2d47; --board-ink: #fff; --board-edge: 0 0 0 2px #fff, 0 2px 5px #1b2a4480; }
 [data-look=day] .number { background: var(--tone); color: #fff; box-shadow: 0 0 0 2px #fff, 0 2px 5px #1b2a4480; }
 [data-look=day] .number:not(.lift) { --tone: #f28500; }
 /* Map: a printed sheet. Paper, brown contours, pale green wood; names in italic ink. */
 [data-look=map] { --bg: #f1eee5; --veil: #f1eee5; --good: #ee7800; --plain: #667fa3; --gold: #9a4d00; --plate: #f6f3eaf0; --plate-on: #2a2118; --lit: #2a2118; --pin: #2a2118; --pin-ink: #f4f1e8; --pin-edge: none;
   --halo: 0 0 2px #f4f1e8, 0 0 4px #f4f1e8, 0 0 9px #f4f1e8, 0 0 14px #f4f1e8c0; }
-[data-look=map] #tags span:not(.on, .over, .gate) { font-style: italic; }
+[data-look=map] { --board: #f6f3ea; --board-ink: #2a2118; --board-edge: inset 0 0 0 1.5px #2a2118, 0 0 0 1.5px #f4f1e8; --board-flat: inset 0 0 0 1.5px #2a2118; }
+[data-look=map] #tags span:not(.on, .over, .gate, .origin) { font-style: italic; }
 [data-look=map] .number:not(.lift) { --tone: #8a4300; }
 :is([data-look=day], [data-look=map]) .grade.black { background: #10141d; border-color: #10141d; }
