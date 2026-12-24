@@ -11,8 +11,8 @@ if (!file) throw new Error('Usage: node scripts/build-pylons.ts <file>');
 const found = JSON.parse(await readFile(file, 'utf8')) as { source: string; resorts: Record<string, { class: string; geometry: { type: string; coordinates: LonLat } }[]> };
 const NEAR = 15;
 
-for (const r of RESORTS) {
-  const points = (found.resorts[r.id] ?? []).filter((p) => p.class === 'pylon' && p.geometry.type === 'Point').map((p) => p.geometry.coordinates);
+for (const r of RESORTS.filter((x) => found.resorts[x.id])) {
+  const points = found.resorts[r.id]!.filter((p) => p.class === 'pylon' && p.geometry.type === 'Point').map((p) => p.geometry.coordinates);
   const path = `data/terrain/${r.id}.json`, t = JSON.parse(await readFile(path, 'utf8')) as TerrainFile;
   // Metres on a flat sheet around the resort: exact enough over a few kilometres.
   const [lon0, lat0] = t.lifts[0]?.line[0] ?? [0, 0], kx = 111_320 * Math.cos((lat0 * Math.PI) / 180), flat = ([lon, lat]: LonLat): [number, number] => [(lon - lon0) * kx, (lat - lat0) * 110_540];

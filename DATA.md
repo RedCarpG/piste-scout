@@ -17,9 +17,9 @@ The MIT licence covers the code only. The data keeps its own licences.
 
 Where the cameras are on the map comes from their own pages (Serre Chevalier) and from OpenStreetMap (the others, mostly the place that the name or the picture points to).
 
-Live cameras are only linked: Stations Nice Côte d’Azur (Isola 2000, Auron), Valberg and Serre Chevalier (Skaping). Their pictures are not open data. Valberg's legal notice asks that its pages open in their own window, and Skaping reserves all rights.
+Live cameras are only linked: Stations Nice Côte d’Azur (Isola 2000, Auron), Valberg, Serre Chevalier (Skaping) and the tourist office of Chamonix, whose legal notice allows links but no frames or copies. Their pictures are not open data. Valberg's legal notice asks that its pages open in their own window, and Skaping reserves all rights.
 
-Bus and train times in `src/transit.ts` are facts copied by hand, on 24 December 2026, from the timetables that the operators publish for the winter of 2026-27: [Lignes d'Azur](https://www.lignesdazur.com/preparer-mon-voyage/aller-a-la-montagne/dans-les-stations-de-ski/) (100% Neige, 91, 92), [Zou!](https://zou.maregionsud.fr/zou-neige-vers-valberg-greolieres-les-neiges) (50, 55, 76, 83, 670) and [AltiGo](https://www.monaltigo.fr/lignes/6/horaires) (6). The places of the stops come from the operators' open data, read through BusMaps and nice-transports.fr, and for Prorel from OpenStreetMap.
+Bus and train times in `src/transit.ts` are facts copied by hand, on 24 December 2026, from the timetables that the operators publish for the winter of 2026-27: [Lignes d'Azur](https://www.lignesdazur.com/preparer-mon-voyage/aller-a-la-montagne/dans-les-stations-de-ski/) (100% Neige, 91, 92), [Zou!](https://zou.maregionsud.fr/zou-neige-vers-valberg-greolieres-les-neiges) (50, 55, 76, 83, 670) and [AltiGo](https://www.monaltigo.fr/lignes/6/horaires) (6) and [Chamonix Mobilité](https://en.chamonix.com/usual-information-services/transports/public-transports) (1, 2 and the ski buses). The places of the stops come from the operators' open data, read through BusMaps and nice-transports.fr, and for Prorel and the valley of Chamonix from OpenStreetMap.
 
 The `.json` and `.scene.gz` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL.
 

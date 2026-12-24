@@ -53,7 +53,7 @@ export function createDetails({ el, link, button, grade, now, on, age, show, nam
     return [
       d ? el('dl', 'facts', fact(T.snow, cm(d.snowSummitCm), 'cm'), fact(T.snowBase, cm(d.snowBaseCm), 'cm'), d.lastSnowfall ? fact(T.lastSnow, on(d.lastSnowfall.slice(0, 10), { month: 'long', day: 'numeric' }), ago >= 0 ? T.daysAgo(ago) : '') : null) : note(T.noReport),
       el('h3', '', T.depthAll),
-      el('ul', 'depths', ...rows.map(({ r, loading, top, base }) => el('li', r.id === data.resort.id ? 'here' : '', el('span', '', r.name, r.group && el('small', '', r.group)), el('span', 'pair', bar('top', top), bar('base', base)),
+      el('ul', 'depths', ...rows.map(({ r, loading, top, base }) => el('li', r.id === data.resort.id ? 'here' : '', el('span', '', r.name, r.group && el('small', 'of', ` ${r.group}`)), el('span', 'pair', bar('top', top), bar('base', base)),
         el('small', '', loading ? '…' : top === null && base === null ? T.noReport : [top !== null && `${T.topShort} ${top} cm`, base !== null && `${T.base} ${base} cm`].filter(Boolean).join(comma()))))),
       rows.some((x) => x.top !== null) ? note(T.depthNote) : null, data.resort.group ? note(T.depthShared(data.resort.group)) : null, from(data.summary.origin)];
   }

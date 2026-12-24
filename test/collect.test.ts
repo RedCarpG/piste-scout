@@ -137,3 +137,22 @@ test('asks a source at most once an hour, then revalidates', async () => {
   assert.deepEqual(seen, [null, '"x"']);
   assert.deepEqual(r, { body: { a: 1 }, at: new Date(now).toISOString() });
 });
+
+test('one place in a valley takes its own part of the shared report', async () => {
+  const lift = (name: string, sector: string, status = 'open') => ({ name, sector, status, lift_type: 'gondola' }), piste = (name: string, sector: string, difficulty: string, status = 'open') => ({ name, sector, difficulty, status, activity_type: 'downhill' });
+  const valley = { lifts_updated_at: '2026-12-24T05:00:00Z', pistes_updated_at: '2026-12-24T05:00:00Z',
+    lifts: [lift('TC FLEGERE', 'FLEGERE'), lift('TC PLANPRAZ', 'BREVENT'), lift('TC LOGNAN', 'GRANDS MONTETS')],
+    pistes: [piste('BLANCHOTS', 'BREVENT', 'blue'), piste('BLANCHOTS', 'GRANDS MONTETS', 'black', 'closed'), piste('TRAPPE', 'FLEGERE', 'green', 'closed')] };
+  const later = { fetched_at: '2026-12-24T12:00:00Z', lifts: [{ name: 'TC FLEGERE', status: 'closed' }, { name: 'TC PLANPRAZ', status: 'open' }, { name: 'TC LOGNAN', status: 'open' }],
+    slopes: [{ name: 'BLANCHOTS', colour: 'blue', status: 'closed' }, { name: 'BLANCHOTS', colour: 'black', status: 'open' }, { name: 'TRAPPE', colour: 'green', status: 'open' }] };
+  const whole = await fixture('liftradar-isola-2000'), r = by('brevent-flegere');
+  const s = await collect(r, web([['details', later], ['liftradar', whole], ['open-piste', valley]]));
+  assert.ok(s.detail.ok && s.summary.ok);
+  assert.deepEqual(s.detail.data.lifts.map((l) => [l.name, l.state]), [['TC FLEGERE', 'closed'], ['TC PLANPRAZ', 'open']]);
+  assert.deepEqual(s.detail.data.pistes.map((p) => [p.name, p.state]), [['BLANCHOTS', 'open'], ['TRAPPE', 'open']], 'a name that two places share keeps the state from its own sector');
+  const { liftsOpen, liftsTotal, pistesOpen, pistesTotal } = s.summary.data;
+  assert.deepEqual([liftsOpen, liftsTotal, pistesOpen, pistesTotal], [1, 2, 2, 2]);
+  const alone = await collect(r, web([['details', later], ['liftradar', whole]]));
+  assert.ok(!alone.detail.ok && alone.summary.ok, 'LiftRadar alone cannot tell which part of the valley a lift is in');
+  assert.equal(alone.summary.data.liftsOpen, null);
+});

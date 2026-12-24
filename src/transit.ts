@@ -71,7 +71,15 @@ const grenoble: Line = { name: line('55'), url: 'https://www.reservation-zou-res
 const blanches: Line = { name: { zh: 'Navettes Blanches', en: 'Navettes Blanches' }, url: `${ZOU}2026-11/zouler_ligne50_navettes_blanches_2026_2027.pdf`, text: { zh: '马赛机场和 Aix 高铁站，只在部分周末和假期开，21.50\u00a0€，要提前订', en: 'Marseille airport and Aix TGV station, some weekends and holidays only, 21.50\u00a0€, book ahead' } };
 const trains: Line = { name: { zh: '火车', en: 'Trains' }, url: 'https://www.sncf-connect.com/en-en/train/route/paris/briancon', text: { zh: '巴黎夜车，马赛和 Valence 方向的区域火车。部分车次会换成大巴', en: 'Night train from Paris, regional trains from Marseille and Valence. Some are replaced by coaches' } };
 
-/** Stops at the places that the operators publish, read through BusMaps and nice-transports.fr; Prorel: OpenStreetMap. */
+const VALLEY = 'https://en.chamonix.com/usual-information-services/transports/public-transports', FREE: Words = { zh: '有缆车票免费', en: 'free with a lift pass' };
+const ski = (n: number, zh: string, en: string): Line => ({ name: { zh: `滑雪巴士 SKI ${n}`, en: `Ski bus SKI ${n}` }, url: VALLEY, text: { zh: `${zh}，雪场开放期间每天有，${FREE.zh}`, en: `${en}, daily while the ski areas are open, ${FREE.en}` } });
+const ski1 = ski(1, 'Le Prarion、Les Houches、Chamonix 到 Les Praz', 'Le Prarion, Les Houches, Chamonix to Les Praz'), ski3 = ski(3, 'Chamonix 到 Le Tour 的直达车', 'direct from Chamonix to Le Tour'), ski15 = ski(15, 'Le Grépon（Chamonix）经 Grands Montets 到 Le Tour', 'Le Grépon in Chamonix to Le Tour by way of Grands Montets');
+const ski14: Line = { ...ski(14, '', ''), text: { zh: `Les Planards 经市中心到 Le Brévent，约 20 分钟一班，到 2027 年 3 月 7 日为止，${FREE.zh}`, en: `Les Planards to Le Brévent through the town, about every 20 min, until 7 March 2027, ${FREE.en}` } };
+const line1: Line = { name: line('1'), url: VALLEY, text: { zh: 'Le Prarion、Les Houches、Chamonix 到 Les Praz，每天 30 分钟一班，单程 1.70\u00a0€', en: 'Le Prarion, Les Houches, Chamonix to Les Praz, every 30 min daily, 1.70\u00a0€' } };
+const line2: Line = { name: line('2'), url: VALLEY, text: { zh: 'Les Bossons 经 Chamonix、Argentière 到 Le Tour，每天有，单程 1.70\u00a0€', en: 'Les Bossons to Le Tour by way of Chamonix and Argentière, daily, 1.70\u00a0€' } };
+const express: Line = { name: { zh: '火车 Mont-Blanc Express', en: 'Mont-Blanc Express train' }, url: VALLEY, text: { zh: 'Saint-Gervais-Le Fayet 经 Chamonix、Argentière、Vallorcine 到瑞士 Martigny', en: 'Saint-Gervais-Le Fayet to Martigny in Switzerland by way of Chamonix, Argentière and Vallorcine' } };
+
+/** Stops at the places that the operators publish, read through BusMaps and nice-transports.fr; Prorel and the valley of Chamonix: OpenStreetMap. */
 const TRAVEL: Record<string, Travel> = {
   'isola-2000': { bus: isola, halts: [{ kind: 'bus', name: 'Isola 2000 Station', at: [7.15749, 44.1869], lines: [nice(line('92'), 'Les Arboras', '1.70\u00a0€', `${PDF}ligne_92.pdf`)] }] },
   auron: { bus: auron, halts: [{ kind: 'bus', name: 'Auron Station', at: [6.93143, 44.22627], lines: [nice(line('91'), 'Les Arboras', '1.70\u00a0€', `${PDF}ligne_91.pdf`)] }] },
@@ -82,6 +90,23 @@ const TRAVEL: Record<string, Travel> = {
     { kind: 'bus', name: 'Chantemerle', at: [6.58844, 44.93371], part: 0, lines: [valley, oulx, grenoble, blanches] },
     { kind: 'bus', name: 'Villeneuve, Prélong', at: [6.55999, 44.94611], part: 1, lines: [valley, oulx, grenoble, blanches] },
     { kind: 'bus', name: 'Le Monêtier, Église', at: [6.50649, 44.97662], part: 2, lines: [valley, oulx, grenoble, blanches] },
+  ] },
+  'brevent-flegere': { bus: null, halts: [
+    { kind: 'bus', name: 'Le Brévent', at: [6.8634, 45.92483], lines: [ski14] },
+    { kind: 'bus', name: 'Les Praz Flégère', at: [6.88686, 45.94089], lines: [ski1, ski15, line1] },
+    { kind: 'train', name: 'Chamonix-Mont-Blanc', at: [6.87398, 45.92266], lines: [express] },
+  ] },
+  'grands-montets': { bus: null, halts: [
+    { kind: 'bus', name: 'Les Grands Montets', at: [6.92567, 45.97925], lines: [ski(2, 'Chamonix 到 Grands Montets 的直达车', 'direct from Chamonix to Grands Montets'), ski15] },
+    { kind: 'train', name: 'Argentière', at: [6.92744, 45.9821], lines: [express] },
+  ] },
+  balme: { bus: null, halts: [
+    { kind: 'bus', name: 'Le Tour', at: [6.94662, 46.00384], lines: [ski3, ski15, line2] },
+    { kind: 'train', name: 'Vallorcine', at: [6.93267, 46.03248], lines: [express] },
+  ] },
+  'les-houches': { bus: null, halts: [
+    { kind: 'bus', name: 'Le Prarion', at: [6.78245, 45.89459], lines: [ski1, line1] },
+    { kind: 'bus', name: 'Bellevue', at: [6.78957, 45.88965], lines: [ski1, line1] },
   ] },
 };
 

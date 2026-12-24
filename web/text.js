@@ -56,7 +56,7 @@ const en = {
 };
 Object.assign(zh, {
   figures: '六项数据，点开看详情', sourceOf: '来源', forecast: '新雪和天气', crowds: '人流', openOf: (g, n) => `${g}，开放 ${n} 条`, notRunning: '未开放',
-  plannedHours: '时间是雪场计划的运行时间，临时停运以现场为准。', lastSnow: '最近一次下雪', daysAgo: (n) => (n === 0 ? '今天' : `${n} 天前`), depthAll: '各雪场雪深', topShort: '山顶', depthNote: '亮条是山顶，暗条是山脚。数字由各雪场自己公布。', depthShared: (v) => `${v}只公布整个山谷的雪深，几片雪区的数字相同。`, places: (v, names) => `${v}（${names.join('、')}）`,
+  plannedHours: '时间是雪场计划的运行时间，临时停运以现场为准。', lastSnow: '最近一次下雪', daysAgo: (n) => (n === 0 ? '今天' : `${n} 天前`), depthAll: '各雪场雪深', topShort: '山顶', depthNote: '亮条是山顶，暗条是山脚。数字由各雪场自己公布。', depthShared: (v) => `${v} 只公布整个山谷的雪深，几片雪区的数字相同。`, places: (v, names) => `${v}（${names.join('、')}）`,
   snowByDay: '每天新雪', hoursOf: (d) => `${d}，每小时`, hourHeads: [['时间'], ['气温', '°C'], ['雪', 'cm'], ['雨', 'mm'], ['阵风', 'km/h'], ['0 °C 高度', 'm']], windNote: (n) => `红色是阵风 ${n} km/h 以上，高处缆车可能停运。`, forecastNote: (m) => `预报的是山顶（${m} m）的天气，山脚更暖。雪和雨是前一小时的量。`,
   above: (m) => `${m} m 以上`, under: (m) => `${m} m 以下`, levelIs: (n) => `${n} 级`, massif: '山区', validUntil: '有效期至', expired: '已过期', avalancheNote: '等级针对没有管理的雪坡。请只滑开放的雪道，离开雪道前看完整公报。',
   todayHead: '今日要点', liftHours: '缆车运行', planned: '雪场计划', weatherToday: '山顶气温，9 点到 17 点', weatherTomorrow: '明天山顶气温，9 点到 17 点', span: (a, b) => `${a} 到 ${b} °C`, snowOf: (n) => `下雪 ${n} cm`, rainOf: (n) => `下雨 ${n} mm`, dry: '预报无雨雪', wind: '山顶最大阵风', strongestAt: (t) => `${t} 前后`, quieterOn: (d, l) => `估计，${d}${l}`,
