@@ -273,7 +273,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let dress = 0, gear = null, near = false, moving = false, clock = 0;
+  let dress = 0, gear = null, near = false, moving = false, clock = 0, timed = false;
   let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
   const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; };
   start();
@@ -750,11 +750,11 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   const under = (x, y, within) => signAt(x, y) ?? lineAt(x, y, within) ?? signAt(x, y, within);
 
   const next = () => { if (!frame && relief && !gl.isContextLost()) frame = requestAnimationFrame(tick); };
-  const kick = () => { dirty = true; next(); };
+  const kick = () => { timed = false; dirty = true; next(); };
   // Arrows and cabins move slowly: twelve pictures a second are enough, half of that on a computer that is slow, and none while nobody sees them or motion is unwanted.
   // window.__clock, in seconds, holds the time still for filming.
   let beat = 0;
-  setInterval(() => { if (moving && visible && !still.matches && !document.hidden && window.__clock === undefined && (!slow || ++beat % 2)) kick(); }, 80);
+  setInterval(() => { if (moving && visible && !still.matches && !document.hidden && window.__clock === undefined && (!slow || ++beat % 2) && !dirty) { timed = true; dirty = true; next(); } }, 80);
   if ('__clock' in window) window.__kick = kick;
   function tick(now) {
     frame = 0;
@@ -769,10 +769,14 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     next();
   }
   function paint(now) {
-    const took = now - last; last = now;
-    late = took < 250 ? late * 0.8 + took * 0.2 : late && 1;
-    if (late > 36) slow = true;
-    if (slow) { late ||= 1; clearTimeout(resting); resting = setTimeout(() => { late = 0; last = 0; kick(); }, 220); }
+    // A picture painted by the clock, for the arrows and cabins, says nothing about how fast this computer is: the wait before it is our own.
+    if (timed) last = 0;
+    else {
+      const took = now - last; last = now;
+      late = took < 250 ? late * 0.8 + took * 0.2 : late && 1;
+      if (late > 36) slow = true;
+    }
+    if (slow && !timed) { late ||= 1; clearTimeout(resting); resting = setTimeout(() => { late = 0; last = 0; kick(); }, 220); }
     if (flight) {
       const t = still.matches ? 1 : clamp((now - flight.at) / flight.ms, 0, 1), e = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
       for (const k in flight.to) camera[k] = flight.start[k] + (flight.to[k] - flight.start[k]) * e;
