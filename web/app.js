@@ -96,7 +96,7 @@ function chrome() {
   tabs('discipline', ['snowboard', 'ski']); tabs('level', ['beginner', 'intermediate', 'advanced']); tabs('colour', ['fit', 'grade']);
   choices('suit', [[false, T.everything], [true, T.mine]], S.suit, (v) => { S.suit = v; load(); });
   $('discipline').hidden = $('level').hidden = $('colours').hidden = !S.suit;
-  $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文'; dress();
+  $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文'; $('about-open').textContent = T.about.open; dress();
   $('hint').textContent = matchMedia('(hover: hover)').matches ? T.hint : T.hintTouch; $('more').textContent = `${T.more} ↓`; $('all').textContent = T.all; for (const e of document.querySelectorAll('[data-word]')) e.textContent = T[e.dataset.word];
   for (const [id, name] of [['in', T.zoomIn], ['out', T.zoomOut], ['left', T.turnLeft], ['right', T.turnRight]]) { $(id).setAttribute('aria-label', name); $(id).title = name; }
   $('mountain').setAttribute('aria-label', T.mountain(resorts.find((r) => r.id === S.resort).name));
@@ -414,6 +414,18 @@ function compare(reports) {
         cell(x.avalanche.data ? T.levelOf(x.avalanche.data.level) : '–'), ...(S.suit ? [cell(x.detail.ok ? T.count(x.pistes.filter((p) => running(p.state) && p.verdict === 'good').length) : '–')] : [])]));
     })))));
 }
+/** What this page is, where its data comes from and who made it. */
+function about() {
+  const A = T.about, close = button('close', () => $('about').close(), '×'), head = el('h2', '', 'Piste Scout');
+  close.setAttribute('aria-label', T.close); head.id = 'about-name';
+  const names = [...$('resort').options].map((o) => o.textContent);
+  $('about').replaceChildren(el('header', '', head, close), el('p', '', A.what),
+    el('dl', '', ...[[A.resorts, [names.join(A.comma)]], [A.fresh, [A.freshText]], [A.official, [A.officialText]],
+      [A.data, [el('ul', '', ...A.sources.map(([what, name, href, licence]) => el('li', '', `${what}${A.colon}`, link(name, href), licence && ` ${licence}`)))]],
+      [A.author, [el('p', 'go', link('RedCarpG ›', 'https://github.com/RedCarpG'), link(`${T.code} ›`, 'https://github.com/RedCarpG/piste-scout')), el('p', '', A.licence)]],
+    ].flatMap(([k, v]) => [el('dt', '', k), el('dd', '', ...v)])));
+  $('about').showModal(); $('about').scrollTop = 0;
+}
 function notices() {
   $('notices').replaceChildren(el('h2', '', T.notices), data.notices.length ? el('ul', '', ...data.notices.map(([subject, text]) => el('li', '', el('b', '', subject), text))) : el('p', 'note', T.noNotices),
     ...data.resort.bulletins.map((b) => el('p', '', link(`${T.bulletin(b.name)} ›`, b.url))), link(`${T.website} ›`, data.resort.website));
@@ -536,6 +548,9 @@ async function load() {
   }
 }
 $('resort').onchange = (e) => { S.resort = e.target.value; load(); };
+$('about-open').onclick = about;
+// A click beside the window closes it, as Escape does.
+$('about').addEventListener('click', (e) => { if (e.target === $('about')) $('about').close(); });
 $('lang').onclick = () => { S.lang = S.lang === 'zh' ? 'en' : 'zh'; load(); };
 $('all').onclick = () => mountain?.home(); $('in').onclick = () => mountain?.zoom(0.7); $('out').onclick = () => mountain?.zoom(1.43); $('left').onclick = () => mountain?.turn(-30); $('right').onclick = () => mountain?.turn(30);
 $('mountain').addEventListener('turned', () => { $('hint').hidden = true; }, { once: true });
