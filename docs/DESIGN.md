@@ -99,6 +99,8 @@ There are four kinds, and a new control must be one of them.
 | Sign button | A sign alone, in a glass panel with its neighbours | Actions on the picture: zoom, turn |
 | Text link | Underlined words | Going somewhere or showing more |
 
+"About" and the language are plain words at the end of the top bar, quieter than the controls. "About" opens the only window that covers the page: what this is, its data and its author. It closes with ×, Escape or a click beside it.
+
 A row in a list is a button over its whole width.
 
 Sizes: 34 px high with a mouse; at least 44 px for a finger (38 px inside a switch that has its own panel around it).
