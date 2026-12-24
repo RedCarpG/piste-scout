@@ -24,6 +24,8 @@ A mark belongs to the picture when it is made of what the picture is made of: li
 | Avoid, a warning | soft red `#ff8f7d` | red `#d61f24` | red `#d61f24` |
 | Other open pistes | pale blue `#9ebdee` | blue `#4d80d6` | slate `#667fa3` |
 | Lifts | lilac `#ccadff` | near black | near black |
+| Leads to a chosen place | pink `#ff80db` | magenta `#b20f82` | magenta `#b20f82` |
+| Leaves a chosen place | the gold of what is chosen | orange | orange |
 | Cameras | ice `#a9e2ff` | deep cyan `#0f6a94` | deep cyan `#0f6a94` |
 | Bus stops, stations | no colour of their own: a filled board in ink | same | paper with an ink edge |
 | Closed or unknown | dotted, in the colour of other pistes, fainter | same | same |
@@ -45,6 +47,7 @@ On the mountain:
 | Closed | 1.1 px, dotted | |
 | Chosen piste | The same track, wider (15 m, never under 4 px) and filled with its colour, drawn on over a second. Its arrowheads run down, one place every second; its light falls on the snow beside it, and specks of snow fly off it | The one thing that moves plainly |
 | Chosen lift | a firm line with an edge, 2.6 px, and bright beads climbing it, one place in two seconds | |
+| Chosen place | What leads there and what leaves from there, each to its own end: pistes 12.5 m wide, never under 3.4 px, filled, with arrowheads; lifts 2.2 px with beads. Closed ones dotted in the same colour. A piste that passes changes colour at the place. Neither colour is one of the grades; the grade is the dot before the name, on the mountain and in the list | All other lines go pale and to 30% |
 | Pointed at, the route | a firm line with an edge: 2.1 px at once; the route 3 px | |
 
 Motion: what was chosen moves plainly, everything else four times slower and faintly, so the eye is led to one place. Down is arrowheads, up is round beads. The map repaints about twelve times a second while something is chosen and six times otherwise; under reduced motion nothing moves and no specks fly.
@@ -84,6 +87,8 @@ By night everything built takes the same moonlight as the trees. On the printed 
 - Corners: 10 px for a panel, 7 px for what sits inside one, half the height for names and numbers. Nothing else is rounded.
 - Type: Jost. 13 px names on the mountain (11.5 on a phone), 14 px secondary, 15 px body, 17 to 25 px headings, 34 px figures, 46 and 92 px for the one name and the one number that matter. Weight 300 for the large sizes, 400 for text, 500 to 600 for what is on or chosen. Numbers have equal widths.
 - A camera opens a small window beside its sign, never over it. It stays with the sign while the mountain moves; the cross, Escape or a click on the mountain closes it. A stop opens the same window with its timetable; on a phone that one always hangs below its sign, because it is tall. There is no other window of this kind.
+- A place where lifts and pistes meet is a small ring in ink. Those with a lift station always show, meetings of pistes only from near; a ring gives way to letters, stops, cameras and, on a phone, numbers. Chosen, it opens its name, and the list beside the mountain becomes two: what leads there, what leaves from there. An entrance answers in the same way.
+- Letting go of a choice, on an empty place or in a list, never moves the camera. Only "Whole resort" brings the first view back.
 - Nothing is pinned to the edge of the picture. A place far outside the map (Nice) is named in the window of the stop that serves it. The key is a table: a quiet word on the left (pistes, lifts, start, stops, show), its signs on the right, all beginning on one line, one kind to a row.
 - While its kind is switched on, every stop of the part that is shown is also in the key, below the entrances: choosing it there opens its window and brings it into the picture.
 - Panels over the picture are glass (`--glass`) with a hairline and a soft shadow. They never get a solid fill: the mountain is the page.
