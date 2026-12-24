@@ -988,7 +988,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
 
   const next = () => { if (!frame && relief && !gl.isContextLost()) frame = requestAnimationFrame(tick); };
   const kick = () => { timed = false; dirty = true; next(); };
-  // Arrows and cabins move slowly: twelve pictures a second are enough, half of that on a computer that is slow, and none while nobody sees them or motion is unwanted.
+  // Otherwise arrows and cabins move slowly: twelve pictures a second are enough, half of that on a computer that is slow, and none while nobody sees them or motion is unwanted.
   // window.__clock, in seconds, holds the time still for filming.
   let beat = 0, ran = 0, pulse = 0, heavy = false, odd = false;
   // What was chosen is what is looked at, and twelve pictures a second stutter there: it moves with every picture the screen shows, every second one on a phone.
