@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { createDetails } from './details.js';
 import { createMountain } from './mountain.js';
 import { TEXT } from './text.js';
 
@@ -30,7 +31,7 @@ const S = {
   look: ['night', 'day', 'map'].includes(saved.look) ? saved.look : null,
   lang: one(['zh', 'en'], saved.lang, defaults.lang, navigator.language.startsWith('zh') ? 'zh' : 'en'),
 };
-let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, day = 0, opened = new Set();
+let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, topic = null, reports = new Map(), opened = new Set();
 let mountain = null;
 try { mountain = createMountain($('mountain'), $('tags'), (id) => { if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens')); } catch (e) { console.warn(e); }
 
@@ -407,41 +408,41 @@ function list() {
 
 function stats() {
   const d = data.summary.data?.state === 'no_report' ? null : data.summary.data, a = data.avalanche.data, hours = data.weather.data;
-  // The step is told by the bars and the word as well as by the colour. The figures are the `dt` and `dd` of each group; the icon belongs to the group.
+  // The step is told by the bars and the word as well as by the colour. Each figure is a button that shows its details below.
   const meter = (g, words) => (g ? el('span', `grade-of ${g.tone}`, el('i', 'bars', ...Array.from({ length: g.of }, (_, i) => el('i', i < g.step ? 'lit' : ''))), words === undefined ? T.grades[g.word] : words) : null);
-  const stat = (icon, name, value, note, g, words) => { const none = value === null || value === undefined; return el('div', icon, el('dt', '', name), el('dd', '', el('b', '', value ?? '–'), el('small', '', none ? T.none : note ?? ''), none ? null : meter(g, words))); }, G = data.grades;
+  const stat = (icon, which, name, value, note, g, words) => { const none = value === null || value === undefined, b = button(icon, () => choose(which), el('span', 'name', name), el('span', 'value', el('b', '', value ?? '–'), el('small', '', none ? T.none : note ?? ''), none ? null : meter(g, words))); b.dataset.topic = which; return b; }, G = data.grades;
   const number = { low: 1, moderate: 2, considerable: 3, high: 4, very_high: 5 }, low = a?.bands.length > 1 ? a.bands.find((b) => b.toM) : null;
   const now = Date.now(), next = hours?.filter((h) => { const t = new Date(h.time).getTime(); return t >= now && t < now + 864e5; }) ?? [];
   const top = d?.snowSummitCm ?? null, base = d?.snowBaseCm ?? null;
   $('stats').replaceChildren(
-    stat('i-lift', T.lifts, d?.liftsOpen?.toString(), `/ ${d?.liftsTotal ?? '?'}`, G.lifts), stat('i-piste', T.pistes, d?.pistesOpen?.toString(), `/ ${d?.pistesTotal ?? '?'}`, G.pistes),
-    top === null && base !== null ? stat('i-depth', T.snowBase, String(base), 'cm', G.snow) : stat('i-depth', T.snow, top?.toString(), `cm${base === null ? '' : S.lang === 'zh' ? `，${T.base} ${base}` : `, ${T.base} ${base}`}`, G.snow),
-    stat('i-flake', T.newSnow, next.length ? next.reduce((s, h) => s + (h.snowfallCm ?? 0), 0).toFixed(0) : null, `cm${S.lang === 'zh' ? '，' : ', '}${T.gust} ${Math.max(0, ...next.map((h) => h.gustKmh ?? 0)).toFixed(0)} km/h`, G.newSnow),
-    stat('i-avalanche', T.avalanche, a ? String(a.level) : null, `/ 5${low && number[low.level] ? `${S.lang === 'zh' ? '，' : ', '}${T.below(low.toM, number[low.level])}` : ''}`, G.avalanche),
-    stat('i-people', T.today, T[data.crowd[0].level], T.guess, G.crowd, ''));
+    stat('i-lift', 'lifts', T.lifts, d?.liftsOpen?.toString(), `/ ${d?.liftsTotal ?? '?'}`, G.lifts), stat('i-piste', 'pistes', T.pistes, d?.pistesOpen?.toString(), `/ ${d?.pistesTotal ?? '?'}`, G.pistes),
+    top === null && base !== null ? stat('i-depth', 'snow', T.snowBase, String(base), 'cm', G.snow) : stat('i-depth', 'snow', T.snow, top?.toString(), `cm${base === null ? '' : S.lang === 'zh' ? `，${T.base} ${base}` : `, ${T.base} ${base}`}`, G.snow),
+    stat('i-flake', 'newSnow', T.newSnow, next.length ? next.reduce((s, h) => s + (h.snowfallCm ?? 0), 0).toFixed(0) : null, `cm${S.lang === 'zh' ? '，' : ', '}${T.gust} ${Math.max(0, ...next.map((h) => h.gustKmh ?? 0)).toFixed(0)} km/h`, G.newSnow),
+    stat('i-avalanche', 'avalanche', T.avalanche, a ? String(a.level) : null, `/ 5${low && number[low.level] ? `${S.lang === 'zh' ? '，' : ', '}${T.below(low.toM, number[low.level])}` : ''}`, G.avalanche),
+    stat('i-people', 'crowd', T.today, T[data.crowd[0].level], T.guess, G.crowd, ''));
 }
-function crowd() {
-  const days = data.crowd, height = { quiet: 0.25, medium: 0.5, busy: 0.75, peak: 1 };
-  const chart = el('ol', 'days', ...days.map((c, i) => {
-    const bar = el('i'); bar.style.height = `${height[c.level] * 100}%`;
-    const b = button(c.level, () => { day = i; crowd(); }, el('span', '', on(c.date, { weekday: 'short' })), el('span', 'date', String(+c.date.slice(8))), el('span', 'bar', bar), el('em', '', T[c.level]));
-    b.setAttribute('aria-pressed', i === day);
-    return el('li', '', b);
-  }));
-  const log = el('div', 'log', el('span', '', T.actual), ...['quiet', 'medium', 'busy', 'peak'].map((l) => {
-    const b = button('', async () => {
-      const mine = data;
-      try { await api.note(mine.resort.id, l); } catch { $('message').textContent = T.failed; return; }
-      mine.noted = l; if (mine === data) crowd();
-    }, T[l]);
-    b.setAttribute('aria-pressed', data.noted === l);
-    return b;
-  }), data.noted ? el('small', '', api.here ? T.notedHere : T.noted) : null);
-  $('crowd').replaceChildren(el('h2', '', T.crowd), chart, el('p', 'note', `${days[day].reasons.join(T.stop)}${S.lang === 'zh' ? '。' : '. '}${T.crowdNote}`), log, cameras());
+/** Under the figures: the details of the chosen one, or the main points of today. */
+const under = createDetails({ el, link, button, grade, now: () => ({ T, S, data, resorts, reports }), on, age, runsOf, rideOf, api, namePiste: (p) => (p.runs.length ? nice(p) : tidy(p.name)),
+  nameLift: (l) => { const line = terrain.lifts.find((x) => x.id === l.line); return { line, name: plate(line?.name || l.name) }; },
+  show(id) { glide($('scene')); pick(found(id)); }, failed: () => { $('message').textContent = T.failed; }, redraw: () => detail() });
+const glide = (e) => e.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+const NAMES = { lifts: 'lifts', pistes: 'pistes', snow: 'depth', newSnow: 'forecast', avalanche: 'avalanche', crowd: 'crowds' };
+function detail() {
+  for (const x of $('stats').children) x.setAttribute('aria-pressed', x.dataset.topic === topic);
+  $('detail').hidden = !topic; for (const id of ['today', 'resorts', 'notices']) $(id).hidden = !!topic;
+  if (!topic) { $('detail').replaceChildren(); $('today').replaceChildren(...under.today()); return; }
+  const close = button('close', () => { const was = topic; choose(was); $('stats').querySelector(`[data-topic=${was}]`).focus({ preventScroll: true }); }, '×');
+  close.setAttribute('aria-label', T.close);
+  const signs = el('div', 'tabs', ...[...$('stats').children].map((x) => { const b = button(x.className, () => choose(x.dataset.topic)), name = T[NAMES[x.dataset.topic]]; b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', x.dataset.topic === topic); return b; }));
+  signs.id = 'topics'; signs.setAttribute('role', 'group'); signs.setAttribute('aria-label', T.figures);
+  $('detail').replaceChildren(signs, el('h2', '', T[NAMES[topic]], close), ...under.topics[topic]().filter(Boolean));
 }
-/** Links to the resort's own live pictures, those with a lift station first: a look at the queue beats the estimate. */
-const cameras = () => el('div', 'cameras', el('h3', '', T.cameras), el('p', 'note', T.camerasNote),
-  el('dl', '', ...['lift', 'slopes', 'village'].flatMap((k) => { const all = data.cameras.filter((c) => c.shows === k); return all.length ? [el('dt', '', T.shows[k]), el('dd', '', ...all.map((c) => link(c.name, c.url)))] : []; })));
+/** Choosing a figure brings its details into view; choosing it again leaves the page where it is. */
+function choose(which) {
+  topic = topic === which ? null : which;
+  detail();
+  if (topic) glide($(small.matches ? 'detail' : 'stats'));
+}
 function compare(reports) {
   const cell = (v, c) => el('td', c, v);
   $('resorts').replaceChildren(el('h2', '', T.resorts), el('div', 'scroll', el('table', '', el('thead', '', el('tr', '', ...[T.resort, T.lifts, T.pistes, T.depth, T.avalanche, S.suit ? T.good : null].filter(Boolean).map((x) => el('th', '', x)))),
@@ -567,7 +568,7 @@ async function load() {
     if (mine !== turn) return; // a later choice is already loading
     const same = data?.resort.id === d.resort.id, sameRider = same && data.rider.discipline === d.rider.discipline && data.rider.level === d.rider.level, name = picked?.name, id = picked?.runs[0], spot = same && picked?.place && picked;
     data = d; terrain = t;
-    if (!same) day = 0;
+    if (!same) under.reset();
     if (!sameRider) opened = new Set();
     picked = (spot && (spot.gate === undefined ? { ...spot, place: d.places.find((p) => p.id === spot.place.id) } : { ...spot, place: d.entrances[spot.gate] })) || (sameRider && (d.pistes.find((p) => p.name === name && here(p)) ?? (id && (alone(id) ?? liftRow(id))))) || first();
     const o = d.summary.origin;
@@ -577,15 +578,14 @@ async function load() {
     if (demo) $('when').append(el('span', 'demo', T.demo, el('small', '', ...[...Object.keys(DEMOS), ''].map((k) => { const a = el('a', k === wanted ? 'on' : '', T.demos[k]); a.href = k ? `?weather=${k}` : './'; return a; }))));
     else if (d.sky) $('when').append(el('span', '', d.sky.lineM ? T.sleet(d.sky.lineM) : d.sky.snowCm ? T.snowing : T.raining));
     way = null; if (S.mode === 'route') { picked = null; checkStops(); }
-    stats(); crowd(); notices(); legend(); run(); list();
+    reports = new Map([[d.resort.id, d]]); stats(); detail(); notices(); legend(); run(); list();
     if (mountain && shown !== t.resort) { await mountain.load(t, d.resort.view, drawing()); shown = t.resort; if (mine !== turn) return; }
     if (S.mode === 'route') { await plan(!same || !sameRider); if (mine !== turn) return; }
     else { pick(picked, false); if (mountain && same && !sameRider) mountain.home(); }
     $('message').textContent = !mountain ? T.noView : d.detail.ok ? '' : T.noStatus;
     document.body.dataset.ready = S.resort;
-    const reports = new Map([[d.resort.id, d]]);
     compare(reports);
-    await Promise.all(resorts.filter((r) => r.id !== d.resort.id).map((r) => ask(r.id).then((x) => { reports.set(r.id, x); if (mine === turn) compare(reports); }, () => {})));
+    await Promise.all(resorts.filter((r) => r.id !== d.resort.id).map((r) => ask(r.id).then((x) => { if (mine !== turn) return; reports.set(r.id, x); compare(reports); if (topic === 'snow') detail(); }, () => {})));
     if (mine === turn) document.body.dataset.compared = S.resort;
   } catch (e) {
     if (mine === turn) $('message').textContent = T.failed;
@@ -599,6 +599,6 @@ $('about').addEventListener('click', (e) => { if (e.target === $('about')) $('ab
 $('lang').onclick = () => { S.lang = S.lang === 'zh' ? 'en' : 'zh'; load(); };
 $('all').onclick = () => mountain?.home(); $('in').onclick = () => mountain?.zoom(0.7); $('out').onclick = () => mountain?.zoom(1.43); $('left').onclick = () => mountain?.turn(-30); $('right').onclick = () => mountain?.turn(30);
 $('mountain').addEventListener('turned', () => { $('hint').hidden = true; }, { once: true });
-$('more').onclick = () => $('stats').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+$('more').onclick = () => glide($('stats'));
 if (!mountain) $('camera').hidden = $('key').hidden = true;
 load();

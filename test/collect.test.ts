@@ -30,6 +30,7 @@ test('reads every source and keeps where each value came from', async () => {
   assert.ok(s.summary.ok && s.avalanche.ok && s.detail.ok && s.weather.ok);
   assert.equal(s.summary.data.liftsOpen, 13);
   assert.equal(s.detail.source, 'open-piste');
+  assert.deepEqual(s.detail.data.lifts[0]!.hours, ['09:00', '17:15']);
   assert.equal(s.weather.data[0]!.gustKmh, 80);
   assert.equal(s.weather.data[0]!.visibilityM, null, 'a missing value is null, not 0');
 });

@@ -47,7 +47,8 @@ export interface Camera {
   turns: 'round' | 'wide' | null;
 }
 
-export interface Lift { name: string; type: string | null; state: OpenState }
+/** `hours`: when the resort plans to run it today, as `['09:00', '17:15']`. */
+export interface Lift { name: string; type: string | null; state: OpenState; hours?: [from: string, to: string] }
 export interface PisteStatus {
   name: string;
   difficulty: Difficulty | null;
