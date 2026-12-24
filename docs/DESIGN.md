@@ -89,13 +89,14 @@ By night everything built takes the same moonlight as the trees. On the printed 
 
 ## Controls
 
-There are three kinds, and a new control must be one of them.
+There are four kinds, and a new control must be one of them.
 
 | Kind | Looks like | Used for |
 |---|---|---|
 | Switch | Choices side by side in one glass panel, the one that is on lit | Things that are one of several: board, level, look, pistes or route |
 | Sign button | A sign alone, in a glass panel with its neighbours | Actions on the picture: zoom, turn, cameras |
 | Text link | Underlined words | Going somewhere or showing more |
+| List to choose from | The choice in words with a small chevron; the list opens under it on a plate (`--plate`) with round corners, the choice that is on lit and ticked, the one pointed at a shade lighter | One of many, or of a number that will grow: the resort, a stop on the route. Never the browser's own list, which cannot wear the three looks (`chooser` in `web/app.js`) |
 
 A row in a list is a button over its whole width.
 

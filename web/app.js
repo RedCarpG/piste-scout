@@ -7,6 +7,50 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, className, ...kids) => { const e = document.createElement(tag); if (className) e.className = className; e.append(...kids.filter((k) => k !== null && k !== undefined)); return e; };
 const link = (text, href) => Object.assign(el('a', '', text), { href, target: '_blank', rel: 'noreferrer' });
 const button = (className, onclick, ...kids) => Object.assign(el('button', className, ...kids), { type: 'button', onclick });
+/**
+ * A list to choose one from, drawn by the page: the browser's own cannot be dressed in the three looks. groups: [heading or '', [[value, text], …]].
+ * Arrow keys, Home, End and letters move; Enter chooses; Escape closes. While open the list hangs on the body, so no panel cuts it off.
+ */
+function chooser(className, label, value, groups, onchange, empty = '') {
+  const flat = groups.flatMap(([, options]) => options), text = flat.find(([v]) => v === value)?.[1] ?? empty, items = [];
+  const list = el('ul', 'picklist'), face = button('', () => (box.classList.contains('open') ? shut(true) : open()), el('span', '', text)), box = el('div', `pick ${className}`, face, list);
+  list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', label); list.tabIndex = -1;
+  face.setAttribute('aria-label', `${label}: ${text}`); face.setAttribute('aria-haspopup', 'listbox'); face.setAttribute('aria-expanded', 'false');
+  let at = Math.max(0, flat.findIndex(([v]) => v === value)), typed = '', last = 0;
+  const point = (i) => { items[at]?.classList.remove('at'); at = (i + items.length) % items.length; items[at]?.classList.add('at'); };
+  const choose = (v) => { shut(true); if (v !== value) onchange(v); };
+  for (const [name, options] of groups) {
+    if (name) list.append(Object.assign(el('li', 'group', name), { role: 'presentation' }));
+    for (const [v, t] of options) {
+      const li = el('li', v === value ? 'on' : '', t); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(v === value));
+      li.onclick = () => choose(v); li.onpointermove = () => point(items.indexOf(li)); items.push(li); list.append(li);
+    }
+  }
+  const outside = (e) => { if (!box.isConnected || (!box.contains(e.target) && !list.contains(e.target))) shut(false); }, moved = (e) => { if (e.target !== list) shut(false); };
+  function open() {
+    const r = face.getBoundingClientRect(), below = innerHeight - r.bottom - 14, up = below < 220 && r.top > below, wide = Math.min(innerWidth - 16, Math.max(r.width, 230));
+    Object.assign(list.style, { left: `${Math.max(8, Math.min(r.left, innerWidth - wide - 8))}px`, minWidth: `${wide}px`, maxWidth: `${innerWidth - 16}px`, top: up ? 'auto' : `${r.bottom + 6}px`, bottom: up ? `${innerHeight - r.top + 6}px` : 'auto', maxHeight: `${Math.max(160, (up ? r.top - 14 : below))}px` });
+    document.body.append(list); list.style.left = `${Math.max(8, Math.min(r.left, innerWidth - list.offsetWidth - 8))}px`; box.classList.add('open'); face.setAttribute('aria-expanded', 'true'); point(at); list.focus({ preventScroll: true }); items[at]?.scrollIntoView({ block: 'nearest' });
+    addEventListener('pointerdown', outside, true); addEventListener('resize', moved); addEventListener('scroll', moved, true);
+  }
+  function shut(back) {
+    removeEventListener('pointerdown', outside, true); removeEventListener('resize', moved); removeEventListener('scroll', moved, true);
+    box.classList.remove('open'); face.setAttribute('aria-expanded', 'false'); if (box.isConnected) box.append(list); else list.remove();
+    if (back) face.focus();
+  }
+  face.onkeydown = (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!box.classList.contains('open')) open(); } };
+  list.onkeydown = (e) => {
+    const step = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
+    if (step !== undefined) { point(step); items[at].scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'Enter' || e.key === ' ') choose(flat[at][0]);
+    else if (e.key === 'Escape') shut(true);
+    else if (e.key === 'Tab') { shut(true); return; }
+    else if (e.key.length === 1) { typed = (e.timeStamp - last < 700 ? typed : '') + e.key.toLowerCase(); last = e.timeStamp; const i = flat.findIndex(([, t]) => t.toLowerCase().startsWith(typed)); if (i >= 0) { point(i); items[at].scrollIntoView({ block: 'nearest' }); } return; }
+    else return;
+    e.preventDefault();
+  };
+  return box;
+}
 const svg = (tag, attributes, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v); e.append(...kids); return e; };
 
 const saved = (() => { try { return JSON.parse(localStorage.getItem('piste-scout')) ?? {}; } catch { return {}; } })();
@@ -82,7 +126,7 @@ function chrome() {
   T = TEXT[S.lang];
   document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
   for (const e of document.querySelectorAll('[data-label]')) e.setAttribute('aria-label', T[e.dataset.label]);
-  $('resort').replaceChildren(...resorts.map((r) => Object.assign(el('option', '', r.name), { value: r.id, selected: r.id === S.resort })));
+  $('resort').replaceChildren(chooser('', T.resort, S.resort, [['', resorts.map((r) => [r.id, r.name])]], (v) => { S.resort = v; load(); }));
   tabs('mode', ['pistes', 'route']); document.body.dataset.mode = S.mode;
   tabs('discipline', ['snowboard', 'ski']); tabs('level', ['beginner', 'intermediate', 'advanced']); tabs('colour', ['fit', 'grade']);
   $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文'; dress();
@@ -307,8 +351,7 @@ function routeList() {
   for (const s of all) if (s.startsWith('run:') && !runs.some(([v]) => v === s)) runs.push([s, nice(found(s.slice(4)))]);
   const pickers = all.map((value, i) => {
     const label = i === 0 ? T.from : i === all.length - 1 ? T.to : T.via;
-    const select = el('select', '', Object.assign(el('option', '', T.choose), { value: '' }), ...groups.map(([name, options]) => { const g = el('optgroup', '', ...options.map(([v, text]) => Object.assign(el('option', '', text), { value: v }))); g.label = name; return g; }));
-    select.value = value; select.setAttribute('aria-label', label); select.onchange = () => { all[i] = select.value; plan(); list(); };
+    const select = chooser('', label, value, groups, (v) => { all[i] = v; plan(); list(); }, T.choose);
     const drop = all.length > 2 ? button('', () => { all.splice(i, 1); list(); plan(); }, '×') : null;
     drop?.setAttribute('aria-label', T.remove);
     return el('li', '', el('span', '', label), select, drop);
@@ -509,7 +552,6 @@ async function load() {
     console.error(e);
   }
 }
-$('resort').onchange = (e) => { S.resort = e.target.value; load(); };
 $('lang').onclick = () => { S.lang = S.lang === 'zh' ? 'en' : 'zh'; load(); };
 $('cams').onclick = () => { S.cams = !camsOn(); keep(); chrome(); if (!S.cams) unwatch(); mountain?.show(drawing()); };
 $('all').onclick = () => mountain?.home(); $('in').onclick = () => mountain?.zoom(0.7); $('out').onclick = () => mountain?.zoom(1.43); $('left').onclick = () => mountain?.turn(-30); $('right').onclick = () => mountain?.turn(30);
