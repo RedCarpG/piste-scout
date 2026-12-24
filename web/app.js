@@ -368,6 +368,9 @@ function beside() {
   box.style.translate = inside(at[side]).map((v) => `${Math.round(v)}px`).join(' ');
 }
 const signs = new MutationObserver(beside), size = new ResizeObserver(beside);
+/** The key starts below the last line of the head, however many there are. */
+const head = document.querySelector('#scene > header'), makeRoom = () => $('scene').style.setProperty('--head', `${head.offsetTop + head.offsetHeight}px`);
+new ResizeObserver(makeRoom).observe(head);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) unwatch(); });
 document.addEventListener('show-camera', (e) => {
   const i = data?.cameras.findIndex((c) => c.name === e.detail?.name) ?? -1;
@@ -695,6 +698,7 @@ async function load() {
       if (relief) { mountain.load(t, d.resort.view, drawing(), relief); shown = t.resort; }
       if (S.mode !== 'route') pick(picked, false);
       $('message').textContent = !mountain ? T.noView : d.detail.ok ? '' : T.noStatus;
+      makeRoom();
     });
     if (mine !== turn) return;
     if (S.mode === 'route') { await plan(!same || !sameRider); if (mine !== turn) return; }
