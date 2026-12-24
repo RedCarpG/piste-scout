@@ -527,12 +527,15 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #list { top: calc(50% + 54px); max-height: calc(50% - 74px); }
   #more { display: none; }
 }
+/* The page may reach under the cut-outs of a phone held sideways; its sides stay clear of them. */
+body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
 @media (max-width: 760px) {
   :root { --edge: 18px; --picture: min(118vw, 60svh); }
   #scene { height: auto; min-height: 0; overflow: visible; padding-top: var(--picture); }
   #mountain, #tags, #lens, #shift { height: var(--picture); inset: 0 0 auto; }
-  #scene::after { inset: 0 0 auto; height: 110px; background: linear-gradient(rgb(from var(--v) r g b / .85), rgb(from var(--v) r g b / 0)); }
-  #scene > header { top: 12px; right: 18px; }
+  /* Close up, lines and signs run under the name and the date: the veil is firm behind the two lines of words and lets go below them. */
+  #scene::after { inset: 0 0 auto; height: calc(124px + env(safe-area-inset-top, 0px)); background: linear-gradient(rgb(from var(--v) r g b / .92) 0 44%, rgb(from var(--v) r g b / 0)); }
+  #scene > header { top: calc(12px + env(safe-area-inset-top, 0px)); right: 18px; }
   #resort { font-size: 32px; }
   #resort .pick > button::after { width: 8px; height: 8px; margin: 0 5px 5px 3px; }
   #when, #message { font-size: 14px; }
@@ -540,7 +543,12 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #when span::before { content: none; }
   #when small { display: block; }
   #when .demo a { padding: 8px 13px 8px 0; }
-  #camera { top: calc(var(--picture) - 50px); right: 10px; bottom: auto; }
+  #camera { top: calc(var(--picture) - 58px); right: 10px; bottom: auto; }
+  /* A finger needs more than a pointer: 44 px wide everywhere, 40 px high inside the glass of the tools, 38 px inside a switch. */
+  #camera button { min-width: 44px; min-height: 40px; }
+  #look button { min-width: 44px; min-height: 38px; }
+  #sources a { display: inline-block; padding-block: 8px; }
+  #sources { gap: 0 22px; padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)); }
   #hint, .fold { display: none; }
   #tools { gap: 6px; }
   #bare { min-width: 44px !important; justify-content: center; }
@@ -586,7 +594,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #shown > span { display: none; }
   #layers button { min-height: 38px; }
   #bar { flex: none; order: 0; max-width: none; margin: 12px 0 0 var(--edge); justify-content: flex-start; gap: 10px; }
-  #links { position: absolute; top: 14px; right: 14px; gap: 2px; }
+  #links { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; gap: 2px; }
   #about { padding: 14px 18px 22px; }
   #about .close, #about .go a { min-width: 44px; min-height: 44px; }
   #about li { padding: 5px 0; }

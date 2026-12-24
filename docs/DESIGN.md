@@ -117,7 +117,9 @@ The six figures under the map are buttons with a small arrow. Choosing one bring
 
 A row in a list is a button over its whole width.
 
-Sizes: 34 px high with a mouse; at least 44 px for a finger (38 px inside a switch that has its own panel around it).
+Sizes: 34 px high with a mouse; at least 44 px for a finger (38 px inside a switch that has its own panel around it). The tools on the picture are 44 px wide and 40 px high on a phone, inside their glass.
+
+On a phone the back key undoes the last thing opened, one at a time: the window of a camera or a stop, the details of a figure, what was chosen on the mountain, hidden panels. Only with nothing open does it leave the page. The words at the top of the picture stand on a veil that is firm behind them and lets go below, in every look, because close up lines and signs pass under them; signs give way to the two links at the top right as they do to panels. The page keeps clear of the cut-outs of the screen.
 
 ## Feedback
 
