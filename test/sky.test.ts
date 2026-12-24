@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gust, sky, windFrom } from '../src/sky.ts';
 // @ts-expect-error: the page is plain JavaScript
-import { blowing, crests, heading } from '../web/air.js';
+import { blowing, crests, heading, lowSun, shine, villages } from '../web/air.js';
 // @ts-expect-error: the page is plain JavaScript
 import { amount, falls, shroud, strength } from '../web/weather.js';
 import { parse } from '../src/sources/openmeteo.ts';
@@ -59,4 +59,18 @@ test('the wind blows away from where the forecast says it comes from', () => {
 test('showers count as rain, and a missing value stays missing', () => {
   const read = (rain: (number | null)[], showers?: number[]) => parse({ hourly: { time: ['2026-12-23T19:00'], rain, showers } }).data[0]!;
   assert.equal(read([1], [2]).rainMm, 3); assert.equal(read([1]).rainMm, 1); assert.equal(read([null]).rainMm, null); assert.equal(read([1]).windFromDeg, null);
+});
+
+test('the light is warm only around sunrise and sunset', () => {
+  // Nice, 24 December: the sun rises at 8:01 and sets at 16:58.
+  const at = (time: string) => lowSun(7.2, 44.1, new Date(`2026-12-24T${time}+01:00`).getTime());
+  assert.equal(at('12:30'), 0); assert.equal(at('21:00'), 0); assert.equal(at('04:00'), 0);
+  assert.ok(at('16:50') > 0.9); assert.ok(at('08:10') > 0.9); assert.ok(at('15:55') > 0.1 && at('15:55') < 0.9);
+});
+
+test('a village shines where its houses stand', () => {
+  const light = shine([[-100, 100, 1, 50]], 64, [-320, -320, 320, 320]), at = (x: number, z: number) => light[Math.floor((z + 320) / 10) * 64 + Math.floor((x + 320) / 10)]!;
+  assert.ok(at(-100, 100) > 140); assert.equal(at(200, -200), 0);
+  const all = villages([...Array.from({ length: 20 }, (_, i) => [i, i, 0.5]), [2000, 2000, 0.3]]);
+  assert.equal(all.length, 1, 'a single hut has no glow above it');
 });
