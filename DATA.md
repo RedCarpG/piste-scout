@@ -17,6 +17,8 @@ Where the cameras are on the map comes from their own pages (Serre Chevalier) an
 
 Live cameras are only linked: Stations Nice Côte d’Azur (Isola 2000, Auron), Valberg and Serre Chevalier (Skaping). Their pictures are not open data. Valberg's legal notice asks that its pages open in their own window, and Skaping reserves all rights.
 
+Bus and train times in `src/transit.ts` are facts copied by hand, on 24 December 2026, from the timetables that the operators publish for the winter of 2026-27: [Lignes d'Azur](https://www.lignesdazur.com/preparer-mon-voyage/aller-a-la-montagne/dans-les-stations-de-ski/) (100% Neige, 91, 92), [Zou!](https://zou.maregionsud.fr/zou-neige-vers-valberg-greolieres-les-neiges) (50, 55, 76, 83, 670) and [AltiGo](https://www.monaltigo.fr/lignes/6/horaires) (6). The places of the stops come from the operators' open data, read through BusMaps and nice-transports.fr, and for Prorel from OpenStreetMap.
+
 The `.json` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL.
 
 The dashboard uses the typeface [Jost](https://github.com/indestructible-type/Jost) (`web/jost.woff2`), under the SIL Open Font License 1.1, see `web/jost-LICENSE.txt`.
