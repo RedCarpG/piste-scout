@@ -1,3 +1,5 @@
+<img src="web/icon.svg" width="72" alt="">
+
 # Piste Scout
 
 今天哪些雪道开着，适不适合你的单板或双板？

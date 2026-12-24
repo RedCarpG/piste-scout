@@ -20,11 +20,12 @@ export interface ServeOptions { port: number; home: string; snapshot: (r: Resort
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.gz': 'application/octet-stream',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json',
 };
 /** The only files the page may load: a name looked up in a list, never a path from the request. */
 const FILES = new Map<string, URL>([
   ['/', new URL('../web/index.html', import.meta.url)],
-  ...['app.js', 'api.js', 'details.js', 'mountain.js', 'scene.js', 'air.js', 'weather.js', 'text.js', 'style.css', 'jost.woff2'].map((f) => [`/${f}`, new URL(`../web/${f}`, import.meta.url)] as const),
+  ...['app.js', 'api.js', 'details.js', 'mountain.js', 'scene.js', 'air.js', 'weather.js', 'text.js', 'style.css', 'jost.woff2', 'icon.svg', 'icon-180.png', 'icon-512.png', 'site.webmanifest', 'share.png'].map((f) => [`/${f}`, new URL(`../web/${f}`, import.meta.url)] as const),
   ...RESORTS.flatMap((r) => ['json', 'relief.gz', 'detail.gz', 'scene.gz'].map((e) => [`/terrain/${r.id}.${e}`, new URL(`../data/terrain/${r.id}.${e}`, import.meta.url)] as const)),
 ]);
 

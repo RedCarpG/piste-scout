@@ -78,6 +78,20 @@ const S = {
   noKey: saved.noKey === true, noList: saved.noList === true,
   lang: one(['zh', 'en'], saved.lang, defaults.lang, navigator.language.startsWith('zh') ? 'zh' : 'en'),
 };
+// The first page stands over everything until the mountain is drawn. Its bar is true: each part counts for about the share of the wait it is.
+const veil = $('veil'), PARTS = { code: 0.1, data: 0.25, map: 0.1, relief: 0.45, picture: 0.1 }, got = { code: 1 };
+function progress(part, share = 1) {
+  if (!veil || veil.classList.contains('done')) return;
+  got[part] = Math.max(got[part] ?? 0, share);
+  veil.querySelector('i').style.transform = `scaleX(${Object.entries(PARTS).reduce((sum, [k, w]) => sum + w * (got[k] ?? 0), 0).toFixed(3)})`;
+  const next = Object.keys(PARTS).find((k) => (got[k] ?? 0) < 1);
+  if (!veil.dataset.failed) veil.querySelector('p').textContent = !next ? '' : next === 'relief' ? T.veil.relief(Math.round((got.relief ?? 0) * 100)) : T.veil[next];
+}
+function unveil() {
+  if (!veil || veil.classList.contains('done')) return;
+  // Two pictures later the mountain is on the screen, and the veil can fade over it.
+  requestAnimationFrame(() => requestAnimationFrame(() => { veil.classList.add('done'); setTimeout(() => veil.remove(), 700); }));
+}
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, topic = null, reports = new Map(), opened = new Set();
 let mountain = null;
 /** Whether only the mountain is shown, and whether something chosen since then says what it is. See only(). */
@@ -737,12 +751,18 @@ async function load() {
   unwatch(); keep();
   if (!data) chrome();
   const mine = ++turn, who = rider(), ask = (id) => api.report(id, who, S.lang);
+  const opening = !data;
+  if (opening) { delete veil?.dataset.failed; if (veil) veil.querySelector('button').hidden = true; progress('code'); }
+  // The heights are the largest file: they are fetched beside the report, not after it.
+  const heights = mountain && shown !== S.resort ? mountain.read(S.resort, opening ? (f) => progress('relief', f) : undefined) : null;
+  heights?.catch(() => {});
   // Mostly it is there at once: then no word about it, which would only flash.
   const word = setTimeout(() => { if (mine === turn) $('message').textContent = T.loading; }, data ? 600 : 0);
   try {
-    const [d, t] = await Promise.all([ask(S.resort), terrain?.resort === S.resort ? terrain : api.terrain(S.resort)]);
+    const [d, t] = await Promise.all([ask(S.resort).then((x) => { if (opening) progress('data'); return x; }), Promise.resolve(terrain?.resort === S.resort ? terrain : api.terrain(S.resort)).then((x) => { if (opening) progress('map'); return x; })]);
     if (mine !== turn) return; // a later choice is already loading
-    const relief = mountain && shown !== t.resort ? await mountain.read(t.resort) : null;
+    const relief = mountain && shown !== t.resort ? await (t.resort === S.resort && heights ? heights : mountain.read(t.resort)) : null;
+    if (opening) progress('relief');
     if (mine !== turn) return;
     clearTimeout(word);
     const same = data?.resort.id === d.resort.id, sameRider = same && data.rider.discipline === d.rider.discipline && data.rider.level === d.rider.level, name = picked?.name, id = picked?.runs[0], spot = same && picked?.place && picked;
@@ -769,6 +789,7 @@ async function load() {
     });
     if (mine !== turn) return;
     if (S.mode === 'route') { await plan(!same || !sameRider); if (mine !== turn) return; }
+    if (opening) { progress('picture'); unveil(); }
     document.body.dataset.ready = S.resort;
     compare(reports);
     await Promise.all(resorts.filter((r) => r.id !== d.resort.id).map((r) => ask(r.id).then((x) => { if (mine !== turn) return; reports.set(r.id, x); compare(reports); if (topic === 'snow') detail(); }, () => {})));
@@ -776,6 +797,10 @@ async function load() {
   } catch (e) {
     clearTimeout(word);
     if (mine === turn) $('message').textContent = T.failed;
+    if (mine === turn && opening && veil && !veil.classList.contains('done')) {
+      veil.dataset.failed = 'data'; veil.querySelector('p').textContent = T.veil.failed;
+      const again = veil.querySelector('button'); again.textContent = T.veil.again; again.hidden = false; again.onclick = load;
+    }
     console.error(e);
   }
 }

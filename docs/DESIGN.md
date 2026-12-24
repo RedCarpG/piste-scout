@@ -147,3 +147,9 @@ Every control answers in the same four ways.
 2. Is it one of the four controls? If not, reconsider the feature before the control.
 3. Use the named colours in `style.css`, never a new hex value inside a rule. A new name gets a value in all three looks.
 4. Look at it in the three looks, on a wide screen and at 390 px, in both languages.
+
+## The mark and the first page
+
+The mark is a peak with an arrowhead running down from it, on the navy of the night look: the white line is the mountain, the gold one the way down that suits. Two strokes, so it still reads at 16 px. `web/icon.svg` is the source; `icon-180.png`, `icon-512.png` (no rounded corners: phones cut their own) and `share.png` (1200 x 630, for links) are pictures of it and are made again by hand when it changes.
+
+The first page (`#veil` in `web/index.html`) stands over everything until the mountain is drawn. It needs nothing but that file, so it is there before the styles and the code. It takes the look and the language of the last visit. Its bar is true: each part (the code, today's report, pistes and lifts, the heights by the bytes that have arrived, the first picture) counts for about its share of the wait, and the word under it names what is still awaited. It leaves as soon as the mountain is there, with a fade and never a fixed wait. If the report or the page itself cannot be fetched it says so and offers to try again. Choosing another resort does not bring it back: the mountain that is there stays until the next one is ready.

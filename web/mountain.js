@@ -35,10 +35,14 @@ function multiply(a, b) {
 }
 
 /** Heights written by scripts/build-relief.ts. */
-async function readRelief(url) {
+async function readRelief(url, heard) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  const b = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  // heard: told how much of the file has arrived, 0 to 1, for the first page.
+  const all = +res.headers.get('content-length') || 0;
+  let seen = 0;
+  const counted = heard && all ? res.body.pipeThrough(new TransformStream({ transform(part, to) { seen += part.length; heard(Math.min(1, seen / all)); to.enqueue(part); } })) : res.body;
+  const b = new Uint8Array(await new Response(counted.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const [cx, cy, k, side] = new Float64Array(b.buffer, 0, 4), q = new Int32Array(N * N), h = new Float32Array(N * N);
   for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o++) {
     const v = b[32 + o] | (b[32 + N * N + o] << 8);
@@ -1203,7 +1207,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
 
   return {
-    read: (resort) => readRelief(`terrain/${resort}.relief.gz`),
+    read: (resort, heard) => readRelief(`terrain/${resort}.relief.gz`, heard),
     /** Shows another resort, with what read() gave. `next` as in show(). */
     load(t, first, next, r) {
       relief = r; terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
