@@ -184,6 +184,25 @@ void main(){
   gl_Position=m*vec4(w,1);
 }`, `
 in vec3 c; out vec4 o; void main(){ o=vec4(c,1); }`];
+// What a lift is made of, as small boxes at their real size: pylons, stations, and the cabins or chairs that ride the cable.
+// kind: 0 steel, 1 cabin, 2 station, 3 chair.
+const GEAR = [`
+layout(location=0) in vec3 at; layout(location=1) in vec2 along; layout(location=2) in vec3 size; layout(location=3) in float kind;
+uniform mat4 m; uniform vec3 eye,moon; uniform float gone; out vec3 c; ${AIR}
+void main(){
+  int f=gl_VertexID/6,k=gl_VertexID%6,q=k<3?k:k==3?2:k==4?1:3,ax=f/2; float s=float(f%2)*2.-1.; vec2 uv=vec2(q&1,q>>1)*2.-1.;
+  vec3 l=vec3(0),n=vec3(0); l[ax]=s; l[(ax+1)%3]=uv.x; l[(ax+2)%3]=uv.y; n[ax]=s;
+  float d=distance(at,eye); l*=size*.5*smoothstep(gone,gone*.7,d);
+  vec2 across=vec2(-along.y,along.x); vec3 w=at+vec3(along.x*l.x+across.x*l.z,l.y,along.y*l.x+across.y*l.z),nw=vec3(along.x*n.x+across.x*n.z,n.y,along.y*n.x+across.y*n.z);
+  float lit=.35+.65*max(0.,dot(nw,moon)),top=step(.5,n.y),ride=step(.5,kind)*step(kind,1.5)+step(2.5,kind);
+  vec3 steel=look==1?vec3(.40,.43,.48):look==2?vec3(.36,.33,.30):vec3(.34,.38,.48),body=look==1?vec3(.74,.14,.10):look==2?vec3(.62,.20,.10):vec3(.62,.54,.80),house=look==1?vec3(.42,.31,.24):look==2?vec3(.50,.44,.38):vec3(.26,.28,.36);
+  c=(kind<.5?steel:kind<1.5||kind>2.5?body:house)*lit;
+  // Snow lies on a station roof by day; by night the windows of a cabin are lit.
+  if(kind>1.5&&kind<2.5&&look==1) c=mix(c,vec3(.95,.97,1.)*lit,top);
+  if(look==0&&kind>.5&&kind<1.5&&n.y==0.) c+=vec3(1.,.78,.45)*.55*step(abs(l.y),size.y*.28);
+  c=air(c,w,d); gl_Position=m*vec4(w,1);
+}`, `
+in vec3 c; out vec4 o; void main(){ o=vec4(c,1); }`];
 const STARS = [`
 uniform vec3 right,up,ahead; uniform vec4 lens; out vec3 d;
 void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.; gl_Position=vec4(p,.99999,1); d=ahead+right*(p.x+lens.z)/lens.x+up*(p.y+lens.w)/lens.y; }`, `
@@ -264,9 +283,9 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let dress = 0;
+  let dress = 0, gear = null, near = false;
   let surface, lines, triangles = 0, signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
-  const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), trees: program(TREES), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; };
+  const start = () => { P = { terrain: program(TERRAIN), stars: program(STARS), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; };
   start();
 
   function upload(target, data) { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); }
@@ -378,6 +397,53 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
   }
+  /** A point on a lift's cable, `d` metres from its first station, and the way the cable runs there. */
+  const onCable = (o, d) => { const n = o.path.length - 1, u = clamp(d / o.span, 0, 1) * n, i = Math.min(n - 1, u | 0), t = u - i, a = o.path[i], b = o.path[i + 1], q = unit([b[0] - a[0], 0, b[2] - a[2]]); return { at: a.map((v, k) => v + (b[k] - v) * t), along: [q[0], q[2]] }; };
+  /** Pylons and stations stand still and are sent once; what rides the cable gets a buffer of its own, filled again for every picture. */
+  function furnish(all) {
+    if (gear) { for (const g of [gear.fixed, gear.riding]) { gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.buffer); } }
+    const fixed = [], { ground } = relief, box = (list, at, along, size, kind) => list.push(...at, ...along, ...size, kind);
+    for (const { o } of all) {
+      o.span = Math.hypot(o.path.at(-1)[0] - o.path[0][0], o.path.at(-1)[2] - o.path[0][2]) || 1;
+      for (const d of [0, o.span]) { const { at, along } = onCable(o, d), y = ground(at[0], at[2]); box(fixed, [at[0], y + 2.5, at[2]], along, [11, 5, 8], 2); }
+      const posts = Math.floor(o.span / 150);
+      for (let i = 0; i < posts; i++) {
+        const { at, along } = onCable(o, ((i + 0.5) / posts) * o.span), y = ground(at[0], at[2]), tall = at[1] - y + 1;
+        if (tall < 4) continue;
+        box(fixed, [at[0], y + tall / 2, at[2]], along, [0.8, tall, 0.8], 0); box(fixed, [at[0], at[1] + 0.8, at[2]], along, [0.6, 0.5, 6.4], 0);
+      }
+    }
+    const set = (data, usage) => {
+      const vao = gl.createVertexArray(), buffer = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+      [[0, 3, 0], [1, 2, 12], [2, 3, 20], [3, 1, 32]].forEach(([at, size, from]) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 36, from); gl.vertexAttribDivisor(at, 1); });
+      return { vao, buffer, count: data.length / 9 };
+    };
+    gear = { all, fixed: set(new Float32Array(fixed), gl.STATIC_DRAW), riding: set(new Float32Array(9), gl.DYNAMIC_DRAW) };
+  }
+  /** Cabins go up on the right of the cable and come down on the left, at the pace of a real lift. A lift that is closed stands still. */
+  function ride(seconds) {
+    const data = [];
+    for (const { id, o, ride } of gear.all) {
+      const gap = ride === 'cabin' ? 70 : ride === 'chair' ? 45 : 30, pace = ride === 'cabin' ? 5 : ride === 'chair' ? 3.5 : 3, moved = style.lifts.get(id) ? (seconds * pace) % gap : 0, rises = o.path.at(-1)[1] > o.path[0][1];
+      for (const side of [1, -1]) for (let d = moved; d < o.span - 8; d += gap) {
+        if (d < 8) continue;
+        const { at, along } = onCable(o, (side > 0) === rises ? d : o.span - d), x = at[0] - along[1] * 2.6 * side, z = at[2] + along[0] * 2.6 * side;
+        if (ride === 'cabin') { data.push(x, at[1] - 1.5, z, ...along, 0.18, 2.6, 0.18, 0, x, at[1] - 3.9, z, ...along, 2.6, 2.4, 2.2, 1); }
+        else if (ride === 'chair') { data.push(x, at[1] - 1.6, z, ...along, 0.16, 3, 0.16, 0, x, at[1] - 3.3, z, ...along, 0.9, 0.9, 3.2, 3); }
+        else if (side > 0) data.push(x, at[1] - 2, z, ...along, 0.14, 4, 0.14, 0, x, at[1] - 4, z, ...along, 0.14, 0.14, 1.3, 0);
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gear.riding.buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW); gear.riding.count = data.length / 9;
+  }
+  /** Drawn only from near enough to tell a cabin from a speck. */
+  function machinery(storm) {
+    const { u } = P.gear, pixel = 2 / (eye.lens[1] * canvas.clientHeight), gone = 2.5 / (0.6 * pixel);
+    near = !!gear && camera.far < gone;
+    if (!near) return;
+    ride(window.__flowTime ?? performance.now() / 1000);
+    gl.useProgram(P.gear.p); gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.gone, gone * 1.6); gl.uniform4f(u.storm, ...storm);
+    for (const g of [gear.fixed, gear.riding]) { gl.bindVertexArray(g.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, g.count); }
+  }
   function build() {
     for (const b of buffers) gl.deleteBuffer(b);
     gl.deleteVertexArray(surface ?? null); gl.deleteVertexArray(lines ?? null); buffers = [];
@@ -439,6 +505,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     }
     runs = new Map(terrain.pistes.map((r, i) => [r.id, { ...add(traces[i], r.lengthM), flatAt: r.flatAt, steepAt: r.steepAt }]));
     lifts = new Map(terrain.lifts.map((l) => [l.id, add(trace(l.line, true), l.lengthM, true)]));
+    furnish(terrain.lifts.map((l) => ({ id: l.id, o: lifts.get(l.id), ride: /gondola|cable|funicular/.test(l.type ?? '') ? 'cabin' : /chair/.test(l.type ?? '') ? 'chair' : 'drag' })));
     places = [...runs.values(), ...lifts.values()].flatMap((o) => o.path.filter((_, i) => i % 4 === 0 || i === o.path.length - 1));
     lines = gl.createVertexArray(); gl.bindVertexArray(lines); upload(gl.ARRAY_BUFFER, new Float32Array(data));
     [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 3, 36]].forEach(([at, size, from]) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 48, from); });
@@ -522,6 +589,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     gl.useProgram(P.terrain.p); gl.uniform1i(P.terrain.u.look, dress); gl.uniformMatrix4fv(P.terrain.u.m, false, eye.m); gl.uniform3f(P.terrain.u.eye, ...eye.at); gl.uniform1f(P.terrain.u.side, relief.side); gl.uniform1f(P.terrain.u.cell, relief.step); gl.uniform1i(P.terrain.u.heights, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); gl.uniform1i(P.terrain.u.ground, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ground_); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(P.terrain.u.low, low); gl.uniform4f(P.terrain.u.inset, detail?.x ?? 0, detail?.z ?? 0, detail?.cell ?? 0, 0);
     gl.uniform3f(P.terrain.u.moon, ...moonlight()); gl.uniform4f(P.terrain.u.depth, ...(style.snow?.depth ?? [200, 200, 0, 1])); gl.uniform1f(P.terrain.u.fresh, +!!style.snow?.fresh); gl.uniform4f(P.terrain.u.storm, ...storm);
     gl.bindVertexArray(surface); gl.drawElements(gl.TRIANGLES, triangles, gl.UNSIGNED_INT, 0);
+    machinery(storm);
     gl.useProgram(P.stars.p); gl.uniform1i(P.stars.u.look, dress); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.uniform4f(P.stars.u.storm, ...storm); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     const { GOLD, WARN, PALE, LIFT, NIGHT, MIST } = TONES[dress];
@@ -566,8 +634,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     }
     for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 1.7, { metres: HALF * 0.6, feather: 0.35, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }
     // A lift is a cable: thin and straight, with a soft shadow in place of an edge. On the printed map it is the map-maker's sign, a fine line with strokes across it.
-    if (FLOW) { for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); stroke(l, LIFT, dim, 0.75, { extra: phone() ? 5 : 3.2, flow: 6, up: true }); } } else
-    for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); if (dress === 2) { stroke(l, PAPER, 0.8 * dim, 0.6, { extra: 3.6 }); stroke(l, LIFT, dim, 0.6, { extra: 2.4, ticks: 9, behind: 0.3 * dim }); } else { stroke(l, NIGHT, 0.3 * dim, 0.75, { extra: 2.2, feather: 0.8 }); stroke(l, LIFT, dim, 0.75, { behind: 0.3 * dim }); } }
+    for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); if (dress === 2) { stroke(l, PAPER, 0.8 * dim, 0.6, { extra: near ? 1.2 : 3.6 }); stroke(l, LIFT, dim, 0.6, { extra: near ? 0 : 2.4, ticks: near ? 0 : 9, behind: 0.3 * dim }); } else { stroke(l, NIGHT, 0.3 * dim, 0.75, { extra: 2.2, feather: 0.8 }); stroke(l, LIFT, (near ? 0.7 : 1) * dim, near ? 0.5 : 0.75, { behind: 0.3 * dim }); } }
     const over = pointed && !chosen.ids.includes(pointed) ? lineOf(pointed) : null;
     if (over) { stroke(over, EDGE, 0.95, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, extra: 1.6, behind: 0.3 }); stroke(over, lifts.has(pointed) ? LIFT : dark(pointed) ? GRADES.black : colourOf(pointed), 1, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, arrows: lifts.has(pointed) ? 0 : 70 }); }
     const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = chosen.ids[0], picked = chosen.ids.map(lineOf).filter(Boolean), lift = lifts.has(first), on = lift ? LIFT : style.grades ? colourOf(first) : chosen.warn ? WARN : GOLD;
@@ -708,7 +775,10 @@ export function createMountain(canvas, tags, onPick, panels = []) {
 
   const next = () => { if (!frame && relief && !gl.isContextLost()) frame = requestAnimationFrame(tick); };
   const kick = () => { dirty = true; next(); };
-  if (FLOW) { window.__kick = kick; setInterval(() => window.__flowTime === undefined && kick(), 40); }
+  // Cabins move slowly: twelve pictures a second are enough, and none while nobody can see them.
+  setInterval(() => { if (near && visible && !still.matches && !document.hidden && window.__flowTime === undefined) kick(); }, 80);
+  window.__kick = kick;
+  if (FLOW) { setInterval(() => window.__flowTime === undefined && kick(), 40); }
   function tick(now) {
     frame = 0;
     if (!canvas.clientWidth) return;
@@ -841,7 +911,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     onPick(id);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { buffers = []; start(); surface = lines = undefined; heights = ground_ = null; patches = []; if (relief) { build(); kick(); } });
+  canvas.addEventListener('webglcontextrestored', () => { buffers = []; gear = null; start(); surface = lines = undefined; heights = ground_ = null; patches = []; if (relief) { build(); kick(); } });
   const resized = new ResizeObserver(() => { measure(); kick(); });
   for (const e of [canvas, ...panels]) resized.observe(e);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
