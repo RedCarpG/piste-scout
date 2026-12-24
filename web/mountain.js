@@ -990,13 +990,22 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   const kick = () => { timed = false; dirty = true; next(); };
   // Arrows and cabins move slowly: twelve pictures a second are enough, half of that on a computer that is slow, and none while nobody sees them or motion is unwanted.
   // window.__clock, in seconds, holds the time still for filming.
-  let beat = 0;
-  setInterval(() => { if (moving && visible && !still.matches && !document.hidden && window.__clock === undefined && (!(slow || calm) || ++beat % 2) && !dirty) { timed = true; dirty = true; next(); } }, 80);
+  let beat = 0, ran = 0, pulse = 0, heavy = false, odd = false;
+  // What was chosen is what is looked at, and twelve pictures a second stutter there: it moves with every picture the screen shows, every second one on a phone.
+  // Where that comes too slowly, it goes back to the clock below.
+  const fluent = () => moving && !calm && visible && !slow && !heavy && !still.matches && !document.hidden && window.__clock === undefined;
+  setInterval(() => { if (!fluent() && moving && visible && !still.matches && !document.hidden && window.__clock === undefined && (!(slow || calm) || ++beat % 2) && !dirty) { timed = true; dirty = true; next(); } }, 80);
   if ('__clock' in window) window.__kick = kick;
   function tick(now) {
     frame = 0;
     if (!canvas.clientWidth) return;
     if (dirty) { dirty = false; paint(now); }
+    if (fluent()) {
+      const gap = now - ran; ran = now; pulse = gap < 250 ? pulse * 0.9 + gap * 0.1 : 0;
+      if (pulse > 40) heavy = true;
+      if (!dirty && (!phone() || (odd = !odd))) { timed = true; dirty = true; }
+      next();
+    }
     if (!sky || !falling) return;
     falling.draw(now, sky, eye, camera.far, (phone() ? 18_000 : 42_000) * few, { known: known(), wide: relief.side, look: dress });
     if (still.matches || !visible) return;
