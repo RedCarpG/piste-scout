@@ -806,7 +806,14 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     // From afar, where no cabin can be seen, faint beads climb every open lift, slowly.
     if (!near) for (const [id, l] of lifts) if (style.lifts.get(id) && !chosen.ids.includes(id)) stroke(l, dress ? LIFT : [1, 0.95, 1], (dress ? 0.95 : 0.8) * soft(id), dress ? 2.5 : 1.9, { beads: 13, live: 0.125 });
     const over = pointed && !chosen.ids.includes(pointed) ? lineOf(pointed) : null;
-    if (over) { stroke(over, EDGE, 0.95, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, extra: 1.6, behind: 0.3 }); stroke(over, lifts.has(pointed) ? LIFT : dark(pointed) ? GRADES.black : colourOf(pointed), 1, 2.1, { metres: lifts.has(pointed) ? 0 : HALF, arrows: lifts.has(pointed) ? 0 : 70 }); }
+    // Pointed at: drawn the way the chosen one is, at half its strength, with no specks. A firm filled line would look like another map laid on top.
+    if (over && lifts.has(pointed)) { stroke(over, dress ? [1, 1, 1] : NIGHT, 0.9, 1.8, { extra: 1.8, feather: 0.4 }); stroke(over, LIFT, 1, 1.8, { behind: 0.3 }); stroke(over, dress ? [1, 1, 1] : NIGHT, 0.8, 1.6, { beads: 10, live: 0.25 }); }
+    else if (over) {
+      const tone = dark(pointed) && !dress ? PALE : colourOf(pointed), band = { metres: HALF * 1.3, full: true };
+      stroke(over, NIGHT, dress ? 0.3 : 0.6, 3.4, { ...band, extra: 2.2, feather: 0.7 });
+      stroke(over, dress ? [1, 1, 1] : tone, dress ? 0.4 : 0.28, 3.4, { ...band, extra: 5, feather: 0.85, add: !dress });
+      stroke(over, tone, 1, 3.4, { ...band, flow: 1.2, live: 0.5, feather: 0.15, behind: 0.25 });
+    }
     const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = chosen.ids[0], picked = chosen.ids.map(lineOf).filter(Boolean), lift = lifts.has(first), on = lift ? LIFT : style.grades ? colourOf(first) : chosen.warn ? WARN : GOLD;
     gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX);
     for (const r of picked) glow(r, dark(first) && !lift ? PALE : on, 0.42, phone() ? 36 : 64, r.length * drawn);

@@ -44,7 +44,8 @@ On the mountain:
 | Closed | 1.1 px, dotted | |
 | Chosen piste | The same track, wider (15 m, never under 4 px) and filled with its colour, drawn on over a second. Its arrowheads run down, one place every second; its light falls on the snow beside it, and specks of snow fly off it | The one thing that moves plainly |
 | Chosen lift | a firm line with an edge, 2.6 px, and bright beads climbing it, one place in two seconds | |
-| Pointed at, the route | a firm line with an edge: 2.1 px at once; the route 3 px | |
+| Pointed at | Drawn like the chosen one at half its strength: a piste gets its band, its light and arrowheads at half the pace, a lift a firmer cable with slow beads. No specks, and never a filled, firm line | Appears at once |
+| The route | a firm line with an edge, 3 px | |
 
 Motion: what was chosen moves plainly, everything else four times slower and faintly, so the eye is led to one place. Down is arrowheads, up is round beads. The map repaints about twelve times a second while something is chosen and six times otherwise; under reduced motion nothing moves and no specks fly.
 
