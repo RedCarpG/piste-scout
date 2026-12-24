@@ -97,7 +97,8 @@ a { color: var(--dim); }
 #right { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M13.500 5.500A6.200 6.200 0 1 0 15.100 10M13.700 1.800v4h-4' fill='none' stroke='%23000' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 #hint { color: var(--dim); font-size: 14px; }
 
-#key { position: absolute; z-index: 2; left: var(--edge); top: 128px; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
+/* --head: where the lines under the resort's name end, set by app.js. A notice or the word that this is a demo moves the key down. */
+#key { --top: 128px; position: absolute; z-index: 2; left: var(--edge); top: max(var(--top), var(--head, 0px) + 12px); text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
 /* The key is a table: what is explained on the left, its signs on the right, all rows in line. */
 #key { --name: 46px; --row: 26px; display: grid; gap: 5px 14px; width: max-content; max-width: min(560px, 55vw); color: var(--dim); font-size: 14px; }
 :lang(en) #key { --name: 64px; }
@@ -435,8 +436,12 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #rides { display: none; }
 }
 @media (max-height: 820px) and (min-width: 761px) {
-  #key { top: 116px; }
-  header:has(#message:not(:empty)) ~ #key { top: 140px; }
+  #key { --top: 116px; }
+  #run { bottom: 18px; }
+  #when .demo a { padding-block: 2px; }
+  /* A notice takes a line above the key, so what is chosen gives one up. */
+  header:has(#message:not(:empty)) ~ #run .facts > div { display: flex; align-items: baseline; gap: 7px; }
+  header:has(#message:not(:empty)) ~ #run .facts { gap: 20px; }
   #key { row-gap: 2px; }
   #part, #who { margin-bottom: 4px; }
   .hill { --tall: 48px; }
@@ -445,7 +450,6 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 }
 @media (max-width: 1400px) and (min-width: 761px) and (orientation: landscape) {
   #when .demo { display: block; }
-  header:has(.demo) ~ #key { top: 152px; }
   #when .demo::before { content: none; }
   #camera { flex-direction: column; align-items: flex-end; gap: 6px; }
   #list { max-height: calc(100% - 250px); }
