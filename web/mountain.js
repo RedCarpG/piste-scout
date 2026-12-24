@@ -253,11 +253,11 @@ void main(){
     c=mix(c,mix(vec3(.012,.022,.036),vec3(.085,.115,.150),lit),wood*.3); c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.88)*.76;
     c=mix(c,vec3(.057,.085,.14),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   } else if(look==1){
-    float sun=smoothstep(.04,.72,lit),high=smoothstep(low+150.,low+1100.,w.y),warm=dusk*(1.-storm.x); sun*=mix(1.,mix(.35,1.,high),warm);
-    c=mix(mix(vec3(.47,.60,.86),vec3(.40,.47,.76),warm),mix(vec3(1.,.985,.95),vec3(1.,.80,.64),warm),sun);
-    c=mix(c,mix(vec3(.27,.29,.36),mix(vec3(.63,.59,.55),vec3(.72,.50,.39),warm),sun),steep*.8);
+    float rocky=smoothstep(.62,1.25,tilt+.25*(noise(w.xz*.004)-.5)),sun=smoothstep(.10,.62,lit),high=smoothstep(low+150.,low+1100.,w.y),warm=dusk*(1.-storm.x); sun*=mix(1.,mix(.35,1.,high),warm);
+    c=mix(mix(vec3(.42,.54,.80),vec3(.37,.43,.70),warm),mix(vec3(1.,.985,.95),vec3(1.,.80,.64),warm),sun);
+    c=mix(c,mix(vec3(.27,.29,.36),mix(vec3(.63,.59,.55),vec3(.72,.50,.39),warm),sun),rocky*.8);
     c=mix(c,mix(vec3(.07,.16,.19),vec3(.26,.40,.28),sun),wood*.45);
-    c=mix(c,mix(vec3(.74,.83,.95),vec3(.66,.68,.86),warm),.3*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
+    c=mix(c,mix(vec3(.74,.83,.95),vec3(.66,.68,.86),warm),.2*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   } else {
     float sh=smoothstep(-.25,.9,dot(nn,moon));
     c=vec3(.955,.94,.895)*mix(.70,1.05,sh); c=mix(c,vec3(.74,.73,.75)*mix(.62,1.02,sh),steep*.55); c=mix(c,vec3(.78,.87,.70)*mix(.80,1.03,sh),wood*.3);
