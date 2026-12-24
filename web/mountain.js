@@ -1,6 +1,7 @@
 // The mountain at night: real terrain, contour lines, and pistes drawn by how well they suit the rider.
 // Plain WebGL 2. The mountain is only drawn when something changed.
 
+import { blowing, createAir, crests } from './air.js';
 import { createScene, FINER, readScene } from './scene.js';
 import { AIR, createWeather, strength } from './weather.js';
 
@@ -196,6 +197,12 @@ void main(){
     c=mix(c,vec3(.78,.87,.70)*mix(.80,1.03,sh),wood*.85);
     c=mix(c,vec3(.58,.37,.20),max(iso(l.x,20.,0.)*.26,iso(l.x,100.,.2)*.62));
   }
+  // Single crystals flash where they happen to face the light. Each is about a pixel, whatever the distance, and goes out as the camera moves on.
+  if(look<2&&d<2600.&&storm.x<=0.){
+    float grid=exp2(ceil(log2(max(dot_,.02)*3.))); vec2 u=w.xz/grid,cell_=floor(u); float who=hash(cell_+grid*17.),turn=hash(cell_*1.7+31.);
+    float flash=smoothstep(.93,1.,sin(who*60.+dot(v,vec3(turn-.5,who-.5,fract(turn*9.)-.5))*160.))*step(.95,fract(who*37.)),dot2=smoothstep(.5,.12,length(u-cell_-.5));
+    c+=vec3(1.,.985,.94)*flash*dot2*smoothstep(.25,.75,lit)*(1.-ston)*(1.-wood)*(1.-road)*(1.-bare)*smoothstep(2600.,900.,d)*(look==1?.55:.42)*fine;
+  }
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);
   o=vec4(mix(air(c,w,d),sky(v.y),far),1.);
 }`];
@@ -337,9 +344,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let dress = 0, scene = null, mask = null, tiles = null, known_ = null, gear = null, near = false, moving = false, calm = true, clock = 0, timed = false, before = null, kept = false;
+  let dress = 0, scene = null, mask = null, tiles = null, known_ = null, gear = null, near = false, moving = false, calm = true, clock = 0, timed = false, before = null, kept = false, air_ = null, lamps = null, lit = null, gusts = 0;
   let surface, lines, squares = [], signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
-  const start = () => { P = { terrain: program(TERRAIN), split: program(SPLIT(TERRAIN)), closer: program(SPLIT(CLOSER)), stars: program(STARS), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; before = null; };
+  const start = () => { P = { terrain: program(TERRAIN), split: program(SPLIT(TERRAIN)), closer: program(SPLIT(CLOSER)), stars: program(STARS), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; before = null; air_ = createAir(gl, program); };
   start();
 
   function upload(target, data) { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); }
@@ -504,9 +511,11 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, held_[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, corners, gl.STATIC_DRAW); gl.bindVertexArray(null);
     tiles = { vao, held: held_, list, count: corners.length };
   }
+  /** The corners of the finer ground: west, north, east and south. Where a resort has none, everything counts as inside. */
+  const inset = () => (detail ? [detail.x, detail.z, detail.x + (detail.w - 1) * detail.cell, detail.z + (detail.h - 1) * detail.cell] : [-1e6, -1e6, 1e6, 1e6]);
   /** Puts the finer grid on the graphics card, or an empty one while there is none. */
   function refine() {
-    layOut(); furnish(); plant();
+    layOut(); furnish(); plant(); lamps = null; air_.ridges(detail ? crests(relief.h, N, relief.step, 500, inset()).map(([x, y, z, sharp]) => [x, y + Math.max(0, gap(x, z)), z, sharp]) : [], 16);
     gl.deleteTexture(ground_); ground_ = detail ? texture(detail.w, detail.h, detail.pairs) : texture(1, 1, new Float32Array(2));
     if (!detail) return;
     // Smaller copies, each point the mean of four: seen from afar the fine one would flicker.
@@ -736,6 +745,16 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       scene.draw('houses', seen, 6 / pixel, set);
     }
     gl.useProgram(P.stars.p); gl.uniform1i(P.stars.u.look, dress); gl.uniform3f(P.stars.u.right, ...eye.x); gl.uniform3f(P.stars.u.up, ...eye.y); gl.uniform3f(P.stars.u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(P.stars.u.lens, ...eye.lens); gl.uniform4f(P.stars.u.storm, ...storm); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!dress) { lightUp(); air_.light(share(storm, fineTo, h)); }
+  }
+  /** What the lamps and the blown snow need to know of the mountain. */
+  const share = (storm, fineTo, h) => (u) => { gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.right, ...eye.x); gl.uniform3f(u.up, ...eye.y); gl.uniform1f(u.side, relief.side); gl.uniform1f(u.unit, 2 / (eye.lens[1] * h)); gl.uniform1f(u.closeup, fineTo); gl.uniform4f(u.storm, ...storm); };
+  /** Street lamps, and brighter ones at both ends of every lift that runs. */
+  function lightUp() {
+    if (lamps && lit === style) return;
+    lamps ??= (scene?.lamps ?? []).map(([x, z]) => [x, relief.ground(x, z), z, gap(x, z), 16, 0.8]); lit = style;
+    const ends = [...lifts].filter(([id]) => style.lifts.get(id)).flatMap(([, o]) => [o.path[0], o.path.at(-1)]).map(([x, , z]) => [x, relief.ground(x, z), z, detail ? gap(x, z) : 0, 48, 1]);
+    air_.lamps([...lamps, ...ends]);
   }
   function draw(now) {
     const w = Math.round(canvas.clientWidth * scale()), h = Math.round(canvas.clientHeight * scale());
@@ -746,12 +765,17 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, dress, closeup(), patches.length, most(), style, detail, scene, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
     if (!same) kept = false;
     before = now_;
-    if (sky || same) falling ??= createWeather(gl, program);
+    falling ??= createWeather(gl, program);
     gl.viewport(0, 0, w, h);
-    if (same) { if (!kept) { falling.open(w, h); world(storm, h); falling.keep(); kept = true; } falling.bring(!!sky); }
-    else { if (sky) falling.open(w, h); world(storm, h); }
+    if (!kept) {
+      falling.open(w, h); world(storm, h); kept = true;
+      falling.keep(eye, dress, inset(), relief.step, 16 * scale());
+    }
+    falling.bring(!!sky);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     machinery(storm);
+    // Snow off the ridges, when there is wind and snow to carry. While it snows the air is full already, and a printed map has no weather of its own.
+    if (gusts && !sky && dress !== 2 && (style.snow?.depth?.[1] ?? 1) > 0) { air_.blow(share(storm, closeup(), h), clock, gusts, phone() || slow ? 0.5 : 1); moving = true; }
 
     const { GOLD, WARN, PALE, LIFT, NIGHT, MIST } = TONES[dress], GRADES = SIGNS[+(dress > 0)];
     const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); gl.uniform3f(P.line.u.mist, ...MIST); };
@@ -1114,7 +1138,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     /** 'night', 'day' or 'map': how the mountain and the lines are painted. */
     look(name) { dress = Math.max(0, LOOKS.indexOf(name)); kick(); },
     /** What falls, as in src/sky.ts, with `cloudM`, the height of the clouds; null for nothing. */
-    weather(what) { sky = what; kick(); },
+    /** what: what falls, or null; gustKmh: gusts at the top, or null when unknown. */
+    weather(what, gustKmh = null) { sky = what; gusts = blowing(gustKmh); kick(); },
     get camera() { return { ...camera }; },
     project: (id) => { const r = lineOf(id); return project(r.path[r.path.length >> 1]); },
   };

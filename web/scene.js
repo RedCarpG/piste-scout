@@ -50,9 +50,9 @@ void main(){
   o=vec4(far_(c,w,d,(w.y-eye.y)/d),1);
 }`];
 const ROAD = [`
-layout(location=0) in vec4 at; layout(location=1) in vec4 r; uniform mat4 m; uniform vec3 eye; ${FINER} out vec3 w; out float x,t; flat out float wide;
-void main(){ w=at.xyz; w.y+=at.w*fineness(w,eye); x=r.x; t=r.y; wide=r.z; gl_Position=m*vec4(w+normalize(eye-w)*3.5,1); }`, `
-in vec3 w; in float x,t; flat in float wide; uniform vec3 eye,moon; uniform float side,low; uniform vec4 depth; out vec4 o; ${AIR} ${LIGHT}
+layout(location=0) in vec4 at; layout(location=1) in vec4 r; uniform mat4 m; uniform vec3 eye; ${FINER} out vec3 w; out float x,t,lamps; flat out float wide;
+void main(){ w=at.xyz; w.y+=at.w*fineness(w,eye); x=r.x; t=r.y; wide=r.z; lamps=r.w; gl_Position=m*vec4(w+normalize(eye-w)*3.5,1); }`, `
+in vec3 w; in float x,t,lamps; flat in float wide; uniform vec3 eye,moon; uniform float side,low; uniform vec4 depth; out vec4 o; ${AIR} ${LIGHT}
 void main(){
   float d=distance(w,eye),px=max(length(vec2(dFdx(x),dFdy(x))),1e-3),off=abs(x),half_=wide*.5,a=1.-smoothstep(half_-px*.5,half_+px*.5+.3,off); vec3 c;
   if(look==2){ c=mix(vec3(.985,.975,.95),vec3(.52,.44,.38),smoothstep(half_-px*1.1-.5,half_-px*.4-.3,off)); }
@@ -62,7 +62,7 @@ void main(){
     vec3 paint=mix(vec3(.23,.235,.25),vec3(.86,.88,.92),snow*.85); float lit=smoothstep(.0,.7,moon.y+.12);
     c=look==1?day(paint,lit):night(paint*.46,lit*.62);
     // Street lamps where houses stand: a pool of pale light every 34 m.
-    if(look==0&&wide<6.2){ float s=(fract(t/34.)-.5)*34.; c+=vec3(.90,.80,.64)*paint*.42*exp(-(s*s+x*x)/60.); }
+    if(look==0&&lamps>.01){ float s=(fract(t/34.)-.5)*34.; c+=vec3(.90,.80,.64)*paint*.42*lamps*exp(-(s*s+x*x)/60.); }
   }
   if(look==0) c*=.86;
   o=vec4(far_(c,w,d,(w.y-eye.y)/d),a*smoothstep(0.,1.6,wide/px));
@@ -98,7 +98,7 @@ function triangles(r) {
 const BLOCK = 500;
 /**
  * ground: { fine(x, z): the finer height, gap(x, z): how far it lies above the surface that is drawn from afar }.
- * Returns draw(kind, eye, set): kind 'houses' or 'roads'; set(uniforms) puts in what the mountain shares.
+ * Returns lamps, the places of the street lamps, and draw(kind, eye, set): kind 'houses' or 'roads'; set(uniforms) puts in what the mountain shares.
  */
 export function createScene(gl, program, { houses, roads }, ground) {
   const P = { houses: program(HOUSE), roads: program(ROAD) }, made = { houses: [], roads: [] }, blocks = { houses: new Map(), roads: new Map() };
@@ -137,6 +137,9 @@ export function createScene(gl, program, { houses, roads }, ground) {
       r.forEach((p, i) => { const q = r[(i + 1) % r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, f = [(q[1] - p[1]) / l, 0, -(q[0] - p[0]) / l]; quad(put(p, eaves, f, 1, 0, 0), put(q, eaves, f, 1, l, 0), put(q, eaves + 0.45, f, 1, l, 0.6), put(p, eaves + 0.45, f, 1, 0, 0.6)); });
     }
   });
+  // Lamps stand every 34 m along streets with houses, not along a road through the wood.
+  const LAMP = 34, REACH = 45, homes = new Set(), lamps = []; for (const [, , ...f] of houses) homes.add(`${Math.floor(f[0] / REACH)},${Math.floor(f[1] / REACH)}`);
+  const lived = ([x, z]) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (homes.has(`${Math.floor(x / REACH) + a},${Math.floor(z / REACH) + b}`)) return 1; return 0; };
   for (const [bridge, width, ...flat] of roads) {
     const c = []; for (let i = 0; i < flat.length; i += 2) c.push([flat[i], flat[i + 1]]);
     const pts = [c[0]]; for (let i = 1; i < c.length; i++) { const [a, d] = [c[i - 1], c[i]], m = Math.max(1, Math.round(Math.hypot(d[0] - a[0], d[1] - a[1]) / 7)); for (let k = 1; k <= m; k++) pts.push([a[0] + ((d[0] - a[0]) * k) / m, a[1] + ((d[1] - a[1]) * k) / m]); }
@@ -145,8 +148,10 @@ export function createScene(gl, program, { houses, roads }, ground) {
     else for (let k = 0; k < 2; k++) for (let i = 1; i < y.length - 1; i++) y[i] = (y[i - 1] + 2 * y[i] + y[i + 1]) / 4;
     let before = null, b = null;
     pts.forEach((p, i) => {
+      const was = along;
       const a = pts[Math.max(0, i - 1)], d = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1, n = [-(d[1] - a[1]) / l, (d[0] - a[0]) / l]; if (i) along += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-      const ends = [-1, 1].map((s) => { const q = [p[0] + n[0] * wide * s, p[1] + n[1] * wide * s], h = bridge ? y[i] : (y[i] + ground.fine(...q)) / 2; return [q[0], h + 0.15, q[1], ground.gap(...q), s * wide, along, width, 0]; });
+      const lit = width < 6.2 ? lived(p) : 0, nth = Math.floor(along / LAMP - 0.5); if (lit && i && nth > Math.floor(was / LAMP - 0.5)) lamps.push([p[0], p[1], nth % 2 ? 1 : -1, n, wide]);
+      const ends = [-1, 1].map((s) => { const q = [p[0] + n[0] * wide * s, p[1] + n[1] * wide * s], h = bridge ? y[i] : (y[i] + ground.fine(...q)) / 2; return [q[0], h + 0.15, q[1], ground.gap(...q), s * wide, along, width, lit]; });
       const to = block('roads', ...p); if (before) { if (to !== b && b) { /* the piece across the edge belongs to the new block */ } const [e, f] = before.map((v) => point(to, ...v)), [g, h] = ends.map((v) => point(to, ...v)); to.i.push(e, f, g, f, h, g); }
       before = ends; b = to;
     });
@@ -168,6 +173,8 @@ export function createScene(gl, program, { houses, roads }, ground) {
   }
   gl.bindVertexArray(null); blocks.houses.clear(); blocks.roads.clear();
   return {
+    /** [x, z], beside the road, left and right in turn. */
+    lamps: lamps.map(([x, z, s, n, wide]) => [x + n[0] * wide * s, z + n[1] * wide * s]),
     /** seen(middle, radius): how near a block is, or Infinity when it is not in the picture. gone: from where on houses are too small to see. */
     draw(kind, seen, gone, set) {
       const near = made[kind].map((b) => ({ b, d: seen(b.middle, b.radius) })).filter(({ d }) => d < gone).sort((p, q) => p.d - q.d);

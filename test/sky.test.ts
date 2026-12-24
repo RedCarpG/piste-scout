@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sky } from '../src/sky.ts';
+import { gust, sky } from '../src/sky.ts';
+// @ts-expect-error: the page is plain JavaScript
+import { blowing, crests } from '../web/air.js';
 import type { Hour, Sourced } from '../src/types.ts';
 
 const now = new Date('2026-12-23T19:20').getTime();
@@ -26,4 +28,13 @@ test('nothing for a dry hour, an old forecast or a missing one', () => {
   assert.equal(sky(weather(null, null, 2000), 1600, 2600, now), null);
   assert.equal(sky(weather(1, 0, 2000, true), 1600, 2600, now), null);
   assert.equal(sky({ ok: false, source: '', url: '', error: '' }, 1600, 2600, now), null);
+});
+
+test('snow blows off the ridges only in wind that is known', () => {
+  assert.equal(gust(weather(0, 0, 2000), now), 40);
+  assert.equal(gust(weather(0, 0, 2000, true), now), null);
+  assert.equal(blowing(null), 0); assert.equal(blowing(20), 0); assert.equal(blowing(50), 0.5); assert.equal(blowing(120), 1);
+  // A ridge that runs north to south, 15 m between the points: all of it is found, and nothing beside it or outside the box.
+  const n = 200, h = Float32Array.from({ length: n * n }, (_, o) => 2000 - Math.abs((o % n) - 100) * 10), found = crests(h, n, 15, 500, [-1000, -1000, 1000, 1000]);
+  assert.ok(found.length > 20); assert.ok(found.every((p: [number, number, number, number]) => Math.abs(p[0] - 7.5) < 60 && Math.abs(p[2]) <= 1010));
 });

@@ -64,11 +64,15 @@ The further in, the more the mountain becomes a model on a table: small, exact a
 | Piste | Smooth snow as wide as the piste, a little brighter, a low bank at the edge, strips 5.6 m wide where the map says it is groomed. No colour of its own: the line carries the meaning |
 | Building | Real outline and measured height. Nearly rectangular ones up to 20 m wide get a gable roof, others a flat one; snow on the roof as deep as on the ground. Timber, render and stone by chance |
 | Road | Real width, dark and cleared, with snow left in places. Tracks and paths lie under the snow |
-| Lit windows, street lamps | By night only, a pale warm white, never the gold of a piste that suits |
+| Lit windows, street lamps | By night only, a pale warm white, never the gold of a piste that suits. Lamps stand along streets with houses, brighter ones at both ends of a lift that runs. They light the snow around them and do not flicker |
+| Glitter | Single crystals about a pixel in size, few, within 2.6 km. They flash as the camera turns and stand still with it |
+| Blown snow | Off the sharpest ridges of the resort, only when the forecast has gusts of 25 km/h or more at the top, full from 75, and only without snowfall. The forecast that is read has no direction, so it always blows from the north-west. Not on the printed map |
 
 By night everything built takes the same moonlight as the trees. On the printed map buildings are plain blocks, roads white with a brown edge, rock a grey tone.
 
 - Within 5 km the corners darken and the top and bottom fifth go out of focus. Names and signs stay sharp. The printed map has neither.
+- Outside the finer ground the mountain is only known roughly. There it goes out of focus, over the first 700 m, more where its rough points are larger in the picture, and into thin haze further out. On the printed map only the haze. Nothing of the resort lies there, and lines, names and signs stay sharp.
+- Only what is chosen moves clearly. Everything around it stands still or moves faintly.
 - In heavy snow (more than 0.5 cm an hour, full from 1.2) fog covers the mountain away from the open pistes and lifts; within about 400 m of them it stays clear. Names lie above it.
 - A computer that stutters gets the coarse ground back, without being asked.
 - While the camera rests, all that stands still is drawn once and kept. What moves (arrowheads, cabins, snow, rain) is drawn over it.
