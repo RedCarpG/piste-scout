@@ -33,7 +33,10 @@ a { color: var(--dim); }
 #lens i:last-child { bottom: 0; height: 17%; mask: linear-gradient(0deg, #000 20%, transparent); }
 #lens[style*="--close: 0.00"] { display: none; }
 /* Darkens the picture behind the words only. */
-#scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; --v: var(--veil); background: linear-gradient(90deg, rgb(from var(--v) r g b / .93), rgb(from var(--v) r g b / .83) min(24%, 340px), rgb(from var(--v) r g b / 0) min(42%, 620px)), linear-gradient(270deg, rgb(from var(--v) r g b / .93), rgb(from var(--v) r g b / .83) min(18%, 260px), rgb(from var(--v) r g b / 0) min(32%, 470px)), linear-gradient(0deg, rgb(from var(--v) r g b / .6), rgb(from var(--v) r g b / 0) 30%); }
+/* The veil behind the panels, --left and --right strong: thinner where a panel is put away. */
+@property --left { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --right { syntax: '<number>'; inherits: false; initial-value: 1; }
+#scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; --v: var(--veil); background: linear-gradient(90deg, rgb(from var(--v) r g b / calc(.93 * var(--left))), rgb(from var(--v) r g b / calc(.83 * var(--left))) min(24%, 340px), rgb(from var(--v) r g b / 0) min(42%, 620px)), linear-gradient(270deg, rgb(from var(--v) r g b / calc(.93 * var(--right))), rgb(from var(--v) r g b / calc(.83 * var(--right))) min(18%, 260px), rgb(from var(--v) r g b / 0) min(32%, 470px)), linear-gradient(0deg, rgb(from var(--v) r g b / .6), rgb(from var(--v) r g b / 0) 30%); }
 #scene > header, #run, #list, #camera { position: absolute; z-index: 2; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
 #scene > header { left: var(--edge); top: 28px; pointer-events: none; }
 #resort { font: 300 46px/1.15 Jost, system-ui, sans-serif; }
@@ -85,19 +88,53 @@ a { color: var(--dim); }
 #mode { position: absolute; z-index: 3; right: var(--edge); top: 92px; width: 270px; }
 #mode button { flex: 1; text-align: center; }
 #camera { right: var(--edge); bottom: 14px; display: flex; align-items: center; gap: 14px; }
-#camera > div { display: flex; padding: 3px; border-radius: 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px rgb(from var(--drop) r g b / .4); }
+#tools { display: flex; gap: 8px; }
+#tools > div { display: flex; padding: 3px; border-radius: 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px rgb(from var(--drop) r g b / .4); }
 #camera button, #look button { position: relative; min-width: 38px; min-height: 34px; padding: 0 12px; border-radius: 7px; text-align: center; color: var(--choice); }
 #camera button:hover { color: var(--ink); background: var(--soft); }
 /* Signs are cut out of the colour of the words, so they follow the look. */
-#camera button:not(#all), #look button { padding: 0; }
-#camera button:not(#all)::before, #look button::before { content: ""; position: absolute; inset: 0; background: currentColor; mask: var(--sign) center / 18px no-repeat; }
+#camera button:not(#all, #bare), #look button { padding: 0; }
+#camera button:not(#all, #bare)::before, #look button::before { content: ""; position: absolute; inset: 0; background: currentColor; mask: var(--sign) center / 18px no-repeat; }
 #in { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M9 3v12M3 9h12' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E"); }
 #out { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M3 9h12' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E"); }
 #left { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4.500 5.500A6.200 6.200 0 1 1 2.900 10M4.300 1.800v4h4' fill='none' stroke='%23000' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 #right { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M13.500 5.500A6.200 6.200 0 1 0 15.100 10M13.700 1.800v4h-4' fill='none' stroke='%23000' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 #hint { color: var(--dim); font-size: 14px; }
+#bare { white-space: nowrap; }
+#bare { display: flex; align-items: center; gap: 8px; }
+#bare::before { content: ""; width: 18px; height: 18px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M1.500 14.500 7 4.500l3.200 5.600L12 7.500l4.500 7z' fill='none' stroke='%23000' stroke-width='1.600' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* Handles at the sides of the window put the key and the list away, and bring them back; then they say what is behind them. */
+.fold { position: absolute; z-index: 3; display: flex; align-items: center; gap: 9px; min-width: 26px; height: 40px; padding: 0 9px; font-size: 14px; color: var(--choice); background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair); }
+.fold:hover { color: var(--ink); background: linear-gradient(var(--soft), var(--soft)), var(--glass); }
+.fold::before { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; rotate: 45deg; translate: 2px; }
+#fold-key { left: 0; top: max(var(--top), var(--head, 0px) + 12px); border-radius: 0 9px 9px 0; }
+#fold-list { right: 0; top: 92px; border-radius: 9px 0 0 9px; }
+#fold-key[aria-expanded=false] { flex-direction: row-reverse; }
+:is(#fold-key[aria-expanded=false], #fold-list[aria-expanded=true])::before { rotate: 225deg; translate: -2px; }
+/* What is put away fades and slides a little to its side. It is gone for the pointer at once (inert) and hidden at the end. */
+#key, #mode, #list, #run, #bar, #resort, #message, #hint, #moves, #more, .fold { transition: opacity .28s, translate .28s, visibility .28s, color .12s, background-color .12s; }
+:is(#key, #mode, #list, #run, #bar, #resort, #message, #hint, #moves, #more, .fold)[inert] { opacity: 0; visibility: hidden; }
+#key[inert] { translate: -24px; }
+:is(#mode, #list)[inert] { translate: 24px; }
+#when { transition: opacity .28s, visibility .28s, color .28s, text-shadow .28s; }
+[data-bare=true] #when:has(.demo) { color: transparent; text-shadow: none; }
+[data-bare=true] #when:not(:has(.demo)) { opacity: 0; visibility: hidden; }
+[data-bare=true] #when .demo::before { content: none; }
+#scene::after { transition: opacity .28s, --left .28s, --right .28s; }
+[data-nokey=true] #scene::after { --left: .3; }
+[data-nolist=true] #scene::after { --right: .25; }
+[data-bare=true] #scene::after { opacity: 0; }
+/* Only the mountain: the canvas covers the window, the page below keeps its place. */
+.wide #scene { z-index: 1; }
+.wide :is(#mountain, #tags, #lens) { position: fixed; inset: 0; height: 100%; }
+.wide :is(#scene > header, #live), [data-bare=true] #camera { position: fixed; }
+[data-bare=true] #run { position: fixed; bottom: 14px; width: auto; max-width: 400px; padding: 12px 18px 14px; border-radius: 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair); }
+[data-bare=true] #run :is(.go, .shades) { display: none; }
+@media (prefers-reduced-motion: reduce) { #key, #mode, #list, #run, #bar, #resort, #message, #hint, #moves, #more, .fold, #when, #scene::after { transition: none; } }
 
-#key { position: absolute; z-index: 2; left: var(--edge); top: 128px; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
+/* --head: where the lines under the resort's name end, set by app.js. A notice or the word that this is a demo moves the key down. */
+#key, #fold-key { --top: 128px; }
+#key { position: absolute; z-index: 2; left: var(--edge); top: max(var(--top), var(--head, 0px) + 12px); text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
 /* The key is a table: what is explained on the left, its signs on the right, all rows in line. */
 #key { --name: 46px; --row: 26px; display: grid; gap: 5px 14px; width: max-content; max-width: min(560px, 55vw); color: var(--dim); font-size: 14px; }
 :lang(en) #key { --name: 64px; }
@@ -435,8 +472,12 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #rides { display: none; }
 }
 @media (max-height: 820px) and (min-width: 761px) {
-  #key { top: 116px; }
-  header:has(#message:not(:empty)) ~ #key { top: 140px; }
+  #key, #fold-key { --top: 116px; }
+  #run { bottom: 18px; }
+  #when .demo a { padding-block: 2px; }
+  /* A notice takes a line above the key, so what is chosen gives one up. */
+  header:has(#message:not(:empty)) ~ #run .facts > div { display: flex; align-items: baseline; gap: 7px; }
+  header:has(#message:not(:empty)) ~ #run .facts { gap: 20px; }
   #key { row-gap: 2px; }
   #part, #who { margin-bottom: 4px; }
   .hill { --tall: 48px; }
@@ -445,20 +486,24 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 }
 @media (max-width: 1400px) and (min-width: 761px) and (orientation: landscape) {
   #when .demo { display: block; }
-  header:has(.demo) ~ #key { top: 152px; }
   #when .demo::before { content: none; }
   #camera { flex-direction: column; align-items: flex-end; gap: 6px; }
   #list { max-height: calc(100% - 250px); }
 }
+@media (min-width: 1401px) and (max-width: 1600px) { #more { left: 42%; } }
+/* Where the words do not fit beside the rest, the sign says it alone; the way back always has its words. */
 @media (max-width: 1150px) {
+  [data-bare=false] #bare { min-width: 44px; padding: 0; justify-content: center; }
+  [data-bare=false] #bare span { display: none; }
   main { grid-template-columns: 1fr; gap: 44px; }
   #stats { grid-template-columns: repeat(3, auto); padding-block: 18px; }
   #detail .two { grid-template-columns: 1fr; gap: 22px; }
 }
 @media (min-width: 761px) and (max-width: 1099px) and (orientation: portrait) {
   #camera { bottom: calc(50% + 8px); }
+  [data-bare=true] #camera { bottom: 18px; }
   #scene::after { background: linear-gradient(0deg, rgb(from var(--v) r g b / .95) 44%, rgb(from var(--v) r g b / 0) 60%), linear-gradient(90deg, rgb(from var(--v) r g b / .7), rgb(from var(--v) r g b / 0) 50%); }
-  #mode { top: 50%; }
+  #mode, #fold-list { top: 50%; }
   #list { top: calc(50% + 54px); max-height: calc(50% - 74px); }
   #more { display: none; }
 }
@@ -476,7 +521,20 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #when small { display: block; }
   #when .demo a { padding: 8px 13px 8px 0; }
   #camera { top: calc(var(--picture) - 50px); right: 10px; bottom: auto; }
-  #hint { display: none; }
+  #hint, .fold { display: none; }
+  #tools { gap: 6px; }
+  #bare { min-width: 44px !important; justify-content: center; }
+  /* The lists below the picture do not fade: the mountain is drawn over them. */
+  :is(#key, #mode, #list, #run)[inert] { opacity: 1; visibility: visible; translate: none; transition: none; }
+  #bar[inert] { opacity: 1; visibility: visible; }
+  #links { transition: opacity .28s, visibility .28s; }
+  [data-bare=true] #links { opacity: 0; visibility: hidden; }
+  .wide :is(#mountain, #tags, #lens) { z-index: 5; }
+  .wide #scene::after { z-index: 5; }
+  .wide :is(#scene > header, #links, #camera, #run:not([inert]), #live) { z-index: 6; }
+  [data-bare=true] #camera { top: auto; right: 14px; bottom: 18px; }
+  [data-bare=true] #run:not([inert]) { left: 14px; right: 14px; bottom: 82px; margin: 0; max-width: none; }
+  [data-bare=true] #run .facts { margin-top: 6px; }
   #tags span { height: 20px; padding: 0 6px; font-size: 11.5px; }
   #tags span.on { height: 24px; padding: 0 8px; font-size: 13px; }
   #tags .bare, #tags .gate.bare { padding: 0; }
