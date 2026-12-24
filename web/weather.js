@@ -89,8 +89,8 @@ void main(){
   if(out_>0.&&look<2){
     float k=smoothstep(0.,900.,out_),reach=clamp(k*cell*1.1/(unit*d)+k*most*.22,0.,most);
     if(reach>.6){
-      vec3 sum=c; float n=1.,lod=max(0.,log2(reach*.42));
-      for(int i=0;i<12;i++){ float a=float(i)*2.39996,l=sqrt((float(i)+.7)/12.)*reach; vec2 q=uv+vec2(cos(a),sin(a))*l/size; float y=texture(depth,q).r;
+      vec3 sum=c; float n=1.,lod=max(0.,log2(reach*.55));
+      for(int i=0;i<7;i++){ float a=float(i)*2.39996,l=sqrt((float(i)+.7)/7.)*reach; vec2 q=uv+vec2(cos(a),sin(a))*l/size; float y=texture(depth,q).r;
         // Nothing sharp in front may bleed into it.
         float w=y<1.&&away(y)<d*.8&&rough(y,q*2.-1.)<out_*.5?0.:1.; sum+=textureLod(scene,q,lod).rgb*w; n+=w; }
       c=sum/n;
