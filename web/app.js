@@ -79,18 +79,37 @@ const S = {
   lang: one(['zh', 'en'], saved.lang, defaults.lang, navigator.language.startsWith('zh') ? 'zh' : 'en'),
 };
 // The first page stands over everything until the mountain is drawn. Its bar is true: each part counts for about the share of the wait it is.
-const veil = $('veil'), PARTS = { code: 0.1, data: 0.25, map: 0.1, relief: 0.45, picture: 0.1 }, got = { code: 1 };
+// Choosing another resort covers the picture in the same way (`#shift`), so that nothing half done shows: not the old mountain under new names, nor the plain ground before its houses. The rest of the page stays, and so does the name to choose another by.
+const veil = $('veil'), shift = $('shift'), PARTS = { code: 0.1, data: 0.2, map: 0.1, relief: 0.3, detail: 0.2, picture: 0.1 };
+let got = { code: 1 }, covered = false, coveredAt = 0, board = veil;
 function progress(part, share = 1) {
-  if (!veil || veil.classList.contains('done')) return;
+  if (!board || board.classList.contains('done')) return;
   got[part] = Math.max(got[part] ?? 0, share);
-  veil.querySelector('i').style.transform = `scaleX(${Object.entries(PARTS).reduce((sum, [k, w]) => sum + w * (got[k] ?? 0), 0).toFixed(3)})`;
+  board.querySelector('i').style.transform = `scaleX(${Object.entries(PARTS).reduce((sum, [k, w]) => sum + w * (got[k] ?? 0), 0).toFixed(3)})`;
   const next = Object.keys(PARTS).find((k) => (got[k] ?? 0) < 1);
-  if (!veil.dataset.failed) veil.querySelector('p').textContent = !next ? '' : next === 'relief' ? T.veil.relief(Math.round((got.relief ?? 0) * 100)) : T.veil[next];
+  if (!board.dataset.failed) board.querySelector('p').textContent = !next ? '' : next === 'relief' ? T.veil.relief(Math.round((got.relief ?? 0) * 100)) : T.veil[next];
 }
 function unveil() {
   if (!veil || veil.classList.contains('done')) return;
   // Two pictures later the mountain is on the screen, and the veil can fade over it.
   requestAnimationFrame(() => requestAnimationFrame(() => { veil.classList.add('done'); setTimeout(() => veil.remove(), 700); }));
+}
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+/** The name of the resort, which is also where another is chosen. It says the one asked for, also while that is still on its way. */
+const named = () => $('resort').replaceChildren(chooser('', T.resort, S.resort, [['', resorts.map((r) => [r.id, r.name])]], (v) => { S.resort = v; load(); }));
+function cover() {
+  if (!covered) coveredAt = performance.now();
+  covered = true; board = shift; got = { code: 1 };
+  delete shift.dataset.failed; for (const b of shift.querySelectorAll('button')) b.hidden = true;
+  shift.querySelector('strong').textContent = resorts.find((r) => r.id === S.resort)?.name ?? '';
+  shift.setAttribute('aria-hidden', 'false'); document.body.dataset.shifting = ''; named();
+  progress('code');
+}
+function uncover() {
+  if (!covered) return;
+  covered = false; shift.setAttribute('aria-hidden', 'true');
+  // Two pictures later the new mountain is on the screen.
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (!covered) delete document.body.dataset.shifting; }));
 }
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, topic = null, reports = new Map(), opened = new Set();
 let mountain = null;
@@ -176,7 +195,7 @@ function chrome() {
   T = TEXT[S.lang];
   document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
   for (const e of document.querySelectorAll('[data-label]')) e.setAttribute('aria-label', T[e.dataset.label]);
-  $('resort').replaceChildren(chooser('', T.resort, S.resort, [['', resorts.map((r) => [r.id, r.name])]], (v) => { S.resort = v; load(); }));
+  named();
   tabs('mode', ['pistes', 'route']); document.body.dataset.mode = S.mode; document.body.dataset.suit = S.suit;
   tabs('discipline', ['snowboard', 'ski']); tabs('level', ['beginner', 'intermediate', 'advanced']); tabs('colour', ['fit', 'grade']);
   choices('suit', [[false, T.everything], [true, T.mine]], S.suit, (v) => { S.suit = v; load(); });
@@ -751,22 +770,27 @@ async function load() {
   unwatch(); keep();
   if (!data) chrome();
   const mine = ++turn, who = rider(), ask = (id) => api.report(id, who, S.lang);
-  const opening = !data;
+  // `moving`: to another resort than the one on the page; `staged`: the wait is shown on a cover with a bar.
+  const opening = !data, moving = !opening && (covered || S.resort !== data.resort.id), staged = opening || moving;
   if (opening) { delete veil?.dataset.failed; if (veil) veil.querySelector('button').hidden = true; progress('code'); }
+  if (moving) cover();
   // The heights are the largest file: they are fetched beside the report, not after it.
-  const heights = mountain && shown !== S.resort ? mountain.read(S.resort, opening ? (f) => progress('relief', f) : undefined) : null;
+  const heights = mountain && shown !== S.resort ? mountain.read(S.resort, staged ? (f) => { if (mine === turn) progress('relief', f); } : undefined) : null;
   heights?.catch(() => {});
   // Mostly it is there at once: then no word about it, which would only flash.
-  const word = setTimeout(() => { if (mine === turn) $('message').textContent = T.loading; }, data ? 600 : 0);
+  const word = setTimeout(() => { if (mine === turn && !covered) $('message').textContent = T.loading; }, data ? 600 : 0);
   try {
-    const [d, t] = await Promise.all([ask(S.resort).then((x) => { if (opening) progress('data'); return x; }), Promise.resolve(terrain?.resort === S.resort ? terrain : api.terrain(S.resort)).then((x) => { if (opening) progress('map'); return x; })]);
+    const [d, t] = await Promise.all([ask(S.resort).then((x) => { if (staged && mine === turn) progress('data'); return x; }), Promise.resolve(terrain?.resort === S.resort ? terrain : api.terrain(S.resort)).then((x) => { if (staged && mine === turn) progress('map'); return x; })]);
     if (mine !== turn) return; // a later choice is already loading
     const relief = mountain && shown !== t.resort ? await (t.resort === S.resort && heights ? heights : mountain.read(t.resort)) : null;
-    if (opening) progress('relief');
     if (mine !== turn) return;
+    if (staged) progress('relief');
+    // The cover is fully there before anything under it changes.
+    if (moving) { await wait(Math.max(0, (calm.matches ? 0 : 300) - (performance.now() - coveredAt))); if (mine !== turn) return; }
     clearTimeout(word);
     const same = data?.resort.id === d.resort.id, sameRider = same && data.rider.discipline === d.rider.discipline && data.rider.level === d.rider.level, name = picked?.name, id = picked?.runs[0], spot = same && picked?.place && picked;
-    await smoothly(() => {
+    let fine = null;
+    const change = () => {
       data = d; terrain = t; chrome();
       if (!same) under.reset();
       if (!sameRider) opened = new Set();
@@ -782,14 +806,18 @@ async function load() {
       }
       way = null; if (S.mode === 'route') { picked = null; checkStops(); }
       reports = new Map([[d.resort.id, d]]); stats(); detail(); notices(); legend(); run(); list();
-      if (relief) { mountain.load(t, d.resort.view, drawing(), relief); shown = t.resort; }
+      if (relief) { fine = mountain.load(t, d.resort.view, drawing(), relief); shown = t.resort; }
       if (S.mode !== 'route') pick(picked, false);
       $('message').textContent = !mountain ? T.noView : d.detail.ok ? '' : T.noStatus;
       makeRoom();
-    });
+    };
+    if (moving) { change(); mountain?.now(); } else await smoothly(change);
     if (mine !== turn) return;
     if (S.mode === 'route') { await plan(!same || !sameRider); if (mine !== turn) return; }
-    if (opening) { progress('picture'); unveil(); }
+    // Houses, rock and the fine ground arrive after the heights. Behind a cover they are waited for, though not for ever: the mountain without them is still true.
+    if (staged && fine) { await Promise.race([fine, wait(8000)]); if (mine !== turn) return; mountain.now(); }
+    if (staged) { progress('detail'); progress('picture'); }
+    if (opening) unveil(); else uncover();
     document.body.dataset.ready = S.resort;
     compare(reports);
     await Promise.all(resorts.filter((r) => r.id !== d.resort.id).map((r) => ask(r.id).then((x) => { if (mine !== turn) return; reports.set(r.id, x); compare(reports); if (topic === 'snow') detail(); }, () => {})));
@@ -800,6 +828,14 @@ async function load() {
     if (mine === turn && opening && veil && !veil.classList.contains('done')) {
       veil.dataset.failed = 'data'; veil.querySelector('p').textContent = T.veil.failed;
       const again = veil.querySelector('button'); again.textContent = T.veil.again; again.hidden = false; again.onclick = load;
+    }
+    if (mine === turn && covered) {
+      $('message').textContent = '';
+      shift.dataset.failed = 'data'; shift.querySelector('p').textContent = T.veil.failed;
+      const [again, back] = shift.querySelectorAll('button'), last = data.resort;
+      again.textContent = T.veil.again; again.hidden = false; again.onclick = load;
+      // The mountain that was there is still under the cover.
+      if (last.id !== S.resort) { back.textContent = T.veil.back(last.name); back.hidden = false; back.onclick = () => { S.resort = last.id; load(); }; }
     }
     console.error(e);
   }

@@ -27,6 +27,23 @@ a { color: var(--dim); }
 #mountain { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #mountain:active { cursor: grabbing; }
 /* Close up the mountain looks like a model on a table: corners a little darker, the top and bottom out of focus. --close is set by mountain.js. Names and signs lie above and stay sharp. */
+/* Another resort is on its way: the picture is covered until the new one is whole, and the panels step back with it. */
+#shift { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; background: var(--bg); opacity: 0; visibility: hidden; transition: opacity .28s, visibility .28s; }
+[data-shifting] #shift { opacity: 1; visibility: visible; }
+#shift > div { display: grid; justify-items: center; gap: 14px; width: min(260px, 70vw); text-align: center; }
+#shift strong { font-weight: 300; font-size: 28px; letter-spacing: .02em; }
+#shift .bar { width: 100%; height: 2px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 16%, transparent); }
+#shift .bar i { display: block; height: 100%; background: var(--good); transform-origin: 0 50%; transform: scaleX(.03); transition: transform .35s ease; }
+#shift p { margin: 0; min-height: 1.4em; font-size: 14px; color: var(--dim); }
+#shift span { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+#shift button { font: inherit; font-size: 14px; color: inherit; background: none; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 999px; padding: 7px 18px; cursor: pointer; }
+#shift button:hover { border-color: currentColor; }
+[data-shifting] :is(#key, #mode, #list, #run, #camera, #more, .fold, #live) { opacity: 0; visibility: hidden; }
+#camera, #live { transition: opacity .28s, visibility .28s; }
+/* The figures below are still those of the resort that is leaving. */
+#stats, main { transition: opacity .28s; }
+[data-shifting] :is(#stats, main) { opacity: .3; pointer-events: none; }
+@media (max-width: 760px) { [data-shifting] #look { opacity: 0; visibility: hidden; } }
 #lens { --close: 0; position: absolute; inset: 0; pointer-events: none; opacity: var(--close); background: radial-gradient(ellipse 78% 82% at 50% 52%, transparent 52%, var(--corner) 118%); }
 #lens i { display: block; position: absolute; left: 0; right: 0; height: 20%; backdrop-filter: blur(3px); mask: linear-gradient(#000 20%, transparent); }
 #lens i:first-child { top: 0; }
@@ -127,11 +144,11 @@ a { color: var(--dim); }
 [data-bare=true] #scene::after { opacity: 0; }
 /* Only the mountain: the canvas covers the window, the page below keeps its place. */
 .wide #scene { z-index: 1; }
-.wide :is(#mountain, #tags, #lens) { position: fixed; inset: 0; height: 100%; }
+.wide :is(#mountain, #tags, #lens, #shift) { position: fixed; inset: 0; height: 100%; }
 .wide :is(#scene > header, #live), [data-bare=true] #camera { position: fixed; }
 [data-bare=true] #run { position: fixed; bottom: 14px; width: auto; max-width: 400px; padding: 12px 18px 14px; border-radius: 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair); }
 [data-bare=true] #run :is(.go, .shades) { display: none; }
-@media (prefers-reduced-motion: reduce) { #key, #mode, #list, #run, #bar, #resort, #message, #hint, #moves, #more, .fold, #when, #scene::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #key, #mode, #list, #run, #bar, #resort, #message, #hint, #moves, #more, .fold, #when, #scene::after, #shift, #camera, #live, #stats, main { transition: none; } }
 
 /* --head: where the lines under the resort's name end, set by app.js. A notice or the word that this is a demo moves the key down. */
 #key, #fold-key { --top: 128px; }
@@ -513,7 +530,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 @media (max-width: 760px) {
   :root { --edge: 18px; --picture: min(118vw, 60svh); }
   #scene { height: auto; min-height: 0; overflow: visible; padding-top: var(--picture); }
-  #mountain, #tags, #lens { height: var(--picture); inset: 0 0 auto; }
+  #mountain, #tags, #lens, #shift { height: var(--picture); inset: 0 0 auto; }
   #scene::after { inset: 0 0 auto; height: 110px; background: linear-gradient(rgb(from var(--v) r g b / .85), rgb(from var(--v) r g b / 0)); }
   #scene > header { top: 12px; right: 18px; }
   #resort { font-size: 32px; }
@@ -532,7 +549,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #bar[inert] { opacity: 1; visibility: visible; }
   #links { transition: opacity .28s, visibility .28s; }
   [data-bare=true] #links { opacity: 0; visibility: hidden; }
-  .wide :is(#mountain, #tags, #lens) { z-index: 5; }
+  .wide :is(#mountain, #tags, #lens, #shift) { z-index: 5; }
   .wide #scene::after { z-index: 5; }
   .wide :is(#scene > header, #links, #camera, #run:not([inert]), #live) { z-index: 6; }
   [data-bare=true] #camera { top: auto; right: 14px; bottom: 18px; }
