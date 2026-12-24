@@ -9,9 +9,9 @@ export const FINER = `uniform float closeup; float fineness(vec3 p,vec3 e){ retu
 const LIGHT = `
 vec3 night(vec3 paint,float lit){ return paint*mix(vec3(.13,.18,.29),vec3(.92,1.05,1.25),lit); }
 vec3 day(vec3 paint,float lit){ return paint*mix(mix(vec3(.50,.60,.84),vec3(.44,.50,.78),dusk),mix(vec3(1.06,1.02,.95),vec3(.92,.80,.76),dusk),lit); }
-vec3 far_(vec3 c,vec3 w,float d,float up){
+vec3 far_(vec3 c,vec3 w,float d,float up){ vec2 at_=gl_FragCoord.xy/vec2(textureSize(behind,0));
   c=mix(c,look==1?vec3(.74,.83,.95):vec3(.057,.085,.14),(look==1?.55:.42)*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
-  c=air(c*(1.-.3*wet(w)),w,d); return mix(c,sky(up),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8)); }
+  c=air(c*(1.-.3*wet(w)),w,d); return mix(c,beyond(sky(up),at_),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8)); }
 float hash(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 float noise(vec2 p){ vec2 i=floor(p),f=p-i; f*=f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
 float cover(float y){ return max(0.,mix(depth.x,depth.y,min(1.2,(y-depth.z)/(depth.w-depth.z)))); }`;

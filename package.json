@@ -19,6 +19,7 @@
     "check": "npm run typecheck && npm test",
     "terrain": "node scripts/build-terrain.ts",
     "relief": "node scripts/build-relief.ts",
+    "backdrop": "node scripts/build-backdrop.ts",
     "detail": "node scripts/build-detail.ts",
     "scene": "node scripts/build-scene.ts"
   },

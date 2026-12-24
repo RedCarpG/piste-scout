@@ -806,7 +806,7 @@ async function load() {
       }
       way = null; if (S.mode === 'route') { picked = null; checkStops(); }
       reports = new Map([[d.resort.id, d]]); stats(); detail(); notices(); legend(); run(); list();
-      if (relief) { fine = mountain.load(t, d.resort.view, drawing(), relief); shown = t.resort; }
+      if (relief) { fine = mountain.load(t, d.resort.view, drawing(), relief, d.resort.group); shown = t.resort; }
       if (S.mode !== 'route') pick(picked, false);
       $('message').textContent = !mountain ? T.noView : d.detail.ok ? '' : T.noStatus;
       makeRoom();

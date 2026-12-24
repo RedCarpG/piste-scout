@@ -34,6 +34,19 @@ function multiply(a, b) {
   return o;
 }
 
+/** The coarser mountains around resorts that share a valley, written by scripts/build-backdrop.ts. Null where there is none. */
+async function readBackdrop(url) {
+  const res = await fetch(url).catch(() => null);
+  if (!res?.ok) return null;
+  const b = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const [cx, cy, k, side, n] = new Float64Array(b.buffer, 0, 5), q = new Int32Array(n * n), h = new Float32Array(n * n);
+  for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
+    const v = b[40 + o] | (b[40 + n * n + o] << 8);
+    q[o] = ((v >> 1) ^ -(v & 1)) + (i ? q[o - 1] : 0) + (j ? q[o - n] : 0) - (i && j ? q[o - n - 1] : 0);
+    h[o] = q[o] / 4;
+  }
+  return { h, n, side, step: side / (n - 1), cx, cy, k };
+}
 /** Heights written by scripts/build-relief.ts. */
 async function readRelief(url, heard) {
   const res = await fetch(url);
@@ -51,7 +64,7 @@ async function readRelief(url, heard) {
   }
   const step = side / (N - 1);
   return {
-    h, side, step,
+    h, side, step, cx, cy, k,
     /** Longitude and latitude to metres east and south of the middle. */
     place: ([lon, lat]) => [(EARTH * lon * RAD - cx) * k, -(EARTH * Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2)) - cy) * k],
     ground(x, z) {
@@ -214,7 +227,46 @@ void main(){
     c+=vec3(1.,.985,.94)*flash*dot2*smoothstep(.25,.75,lit)*(1.-ston)*(1.-wood)*(1.-road)*(1.-bare)*smoothstep(2600.,900.,d)*(look==1?.55:.42)*fine;
   }
   float far=max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8);
-  o=vec4(mix(air(c,w,d),sky(v.y),far),1.);
+  o=vec4(mix(air(c,w,d),beyond(sky(v.y),gl_FragCoord.xy/vec2(textureSize(behind,0))),far),1.);
+}`];
+// The coarser mountains around the one that is shown (scripts/build-backdrop.ts): one strip of the grid per instance, no buffers. `put`: its scale and place in the frame of the resort.
+// It is painted on its own into a picture (`behind`), and whatever fades out at the rim of the resort fades into that picture instead of into the sky.
+const BACKDROP = [`
+uniform mat4 m; uniform highp sampler2D wide; uniform vec4 put; uniform float n; out vec3 w,nrm; out vec2 b;
+float H(ivec2 i){ return texelFetch(wide,clamp(i,ivec2(0),ivec2(int(n)-1)),0).r; }
+void main(){ ivec2 i=ivec2(gl_VertexID>>1,gl_InstanceID+(gl_VertexID&1)); b=(vec2(i)-(n-1.)*.5)*put.w;
+  nrm=vec3(H(i-ivec2(1,0))-H(i+ivec2(1,0)),2.*put.w*put.x,H(i-ivec2(0,1))-H(i+ivec2(0,1)));
+  w=vec3(b.x*put.x+put.y,H(i),b.y*put.x+put.z); gl_Position=m*vec4(w,1); }`, `
+in vec3 w,nrm; in vec2 b; uniform vec3 eye,moon; uniform vec4 put; uniform float n,low; out vec4 o; ${AIR}
+float iso(float h,float d,float px){ float f=h/d,k=max(fwidth(f),1e-5); return (1.-smoothstep(px*.5,px*.5+1.,abs(fract(f-.5)-.5)/k))*smoothstep(.42,.16,k); }
+float hash(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+float noise(vec2 p){ vec2 i=floor(p),f=p-i; f*=f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y); }
+void main(){
+  vec3 nn=normalize(nrm),v=w-eye; float d=length(v); v/=d;
+  float lit=max(0.,dot(nn,moon)),tilt=length(nn.xz)/max(nn.y,.05),steep=smoothstep(.85,1.45,tilt);
+  // Wood on the slopes below the tree line, more ragged than a line: a guess from height and steepness, as nothing here is mapped, and so only a tint,
+  // like the rough ground at the rim of the resort, which shows no wood at all.
+  float wood=smoothstep(2050.,1700.,w.y+260.*(noise(w.xz*.0011)-.5))*smoothstep(.16,.34,tilt)*(1.-steep);
+  vec3 c;
+  if(look==0){
+    c=mix(vec3(.040,.058,.100),vec3(.36,.43,.56),pow(lit,1.15)); c=mix(c,mix(vec3(.030,.040,.062),vec3(.17,.19,.24),lit),steep*.8);
+    c=mix(c,mix(vec3(.012,.022,.036),vec3(.085,.115,.150),lit),wood*.3); c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.88)*.76;
+    c=mix(c,vec3(.057,.085,.14),.42*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
+  } else if(look==1){
+    float sun=smoothstep(.04,.72,lit),high=smoothstep(low+150.,low+1100.,w.y),warm=dusk*(1.-storm.x); sun*=mix(1.,mix(.35,1.,high),warm);
+    c=mix(mix(vec3(.47,.60,.86),vec3(.40,.47,.76),warm),mix(vec3(1.,.985,.95),vec3(1.,.80,.64),warm),sun);
+    c=mix(c,mix(vec3(.27,.29,.36),mix(vec3(.63,.59,.55),vec3(.72,.50,.39),warm),sun),steep*.8);
+    c=mix(c,mix(vec3(.07,.16,.19),vec3(.26,.40,.28),sun),wood*.3);
+    c=mix(c,mix(vec3(.74,.83,.95),vec3(.66,.68,.86),warm),.55*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
+  } else {
+    float sh=smoothstep(-.25,.9,dot(nn,moon));
+    c=vec3(.955,.94,.895)*mix(.70,1.05,sh); c=mix(c,vec3(.74,.73,.75)*mix(.62,1.02,sh),steep*.55); c=mix(c,vec3(.78,.87,.70)*mix(.80,1.03,sh),wood*.3);
+    c=mix(c,vec3(.58,.37,.20),max(iso(w.y,20.,0.)*.26,iso(w.y,100.,.2)*.62));
+  }
+  c=air(c*(1.-.3*wet(w)),w,d);
+  // Far off it goes into the sky, and at its own rim it ends.
+  float rim=max(abs(b.x),abs(b.y))/((n-1.)*put.w);
+  o=vec4(mix(c,sky(v.y),smoothstep(22000.,58000.,d)*.9),1.-smoothstep(.43,.495,rim));
 }`];
 // The finer grid as a mesh, a patch at a time, only near the camera. Each point moves from the coarse surface to its own height as the camera comes closer.
 const CLOSER = [`
@@ -248,8 +300,8 @@ void main(){
   c+=mix(vec3(.10,.125,.165)*smoothstep(.55,1.,up),vec3(.17,.20,.25)*smoothstep(.1,.9,up),fresh)*(1.-.6*at.w);
   if(look==1) c=mix(vec3(.05,.13,.16),vec3(.25,.40,.27),lit)*mix(.6,1.25,up)*mix(.85,1.15,tree.y)+vec3(.5)*smoothstep(.75,1.,up)*fresh; else c*=.76;
   vec3 a=w-eye; c=mix(c,look==1?vec3(.74,.83,.95):vec3(.057,.085,.14),(look==1?.55:.42)*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
-  c=air(c*(1.-.3*wet(w)),w,d); c=mix(c,sky(a.y/d),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8));
   gl_Position=m*vec4(w,1);
+  c=air(c*(1.-.3*wet(w)),w,d); c=mix(c,beyond(sky(a.y/d),gl_Position.xy/gl_Position.w*.5+.5),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8));
 }`, `
 in vec3 c; out vec4 o; void main(){ o=vec4(c,1); }`];
 // What a lift is made of, as small boxes at their real size: pylons, stations, and the cabins or chairs that ride the cable.
@@ -276,7 +328,7 @@ uniform vec3 right,up,ahead; uniform vec4 lens; out vec3 d;
 void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.; gl_Position=vec4(p,.99999,1); d=ahead+right*(p.x+lens.z)/lens.x+up*(p.y+lens.w)/lens.y; }`, `
 in vec3 d; out vec4 o; ${AIR}
 float r(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); }
-void main(){ vec3 v=normalize(d),g=v*170.,c=floor(g); float s=0.; if(r(c)>.9965) s=smoothstep(.16,.0,length(fract(g)-.5))*r(c+7.); o=vec4(sky(v.y)+(look==0?vec3(.75,.82,1.):vec3(0))*s*smoothstep(.03,.25,v.y)*(1.-storm.x),1); }`];
+void main(){ vec3 v=normalize(d),g=v*170.,c=floor(g); float s=0.; if(r(c)>.9965) s=smoothstep(.16,.0,length(fract(g)-.5))*r(c+7.); vec4 far=textureLod(behind,gl_FragCoord.xy/vec2(textureSize(behind,0)),0.); o=vec4(mix(sky(v.y)+(look==0?vec3(.75,.82,1.):vec3(0))*s*smoothstep(.03,.25,v.y)*(1.-storm.x),far.rgb,far.a),1); }`];
 // Never thinner than `thin` pixels, and as wide as a real piste (`metres`) once that is more. `extra` pixels go around it, for an edge.
 const LINE = [`
 layout(location=0) in vec3 p; layout(location=1) in vec3 a; layout(location=2) in vec3 b; layout(location=3) in vec3 e;
@@ -353,16 +405,19 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     gl.linkProgram(p);
     const u = {};
     for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) ?? 0; i--;) { const { name } = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); }
+    if (u.behind) { gl.useProgram(p); gl.uniform1i(u.behind, 7); }
     return { p, u };
   };
   let detail = null, low = 0, slow = false, late = 0, last = 0, resting = 0, tries = 0;
   // What falls, and the last camera it was drawn with. `few`: the share of it this computer can keep up with.
+  let around = null, behind = null, wanted = '';
+  const backs = new Map();
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
   let dress = 0, scene = null, mask = null, tiles = null, known_ = null, gear = null, near = false, moving = false, calm = true, clock = 0, timed = false, before = null, kept = false, air_ = null, lamps = null, lit = null, shone = null, gusts = 0, evening = null, dusk = 0, blows = heading(null), loose = {};
   let surface, lines, squares = [], signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
-  const start = () => { P = { terrain: program(TERRAIN), split: program(SPLIT(TERRAIN)), closer: program(SPLIT(CLOSER)), stars: program(STARS), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; before = null; air_ = createAir(gl, program); loose = {}; };
+  const start = () => { P = { terrain: program(TERRAIN), split: program(SPLIT(TERRAIN)), closer: program(SPLIT(CLOSER)), stars: program(STARS), backdrop: program(BACKDROP), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; before = null; air_ = createAir(gl, program); loose = {}; behind = null; if (around) around.heights = null; };
   start();
 
   function upload(target, data) { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); }
@@ -762,6 +817,38 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     return Math.round(n);
   }
   /** All that stands still: the ground, and what stands and lies on it. */
+  /**
+   * The coarser mountains around, painted into a picture of their own that stays on texture unit 7: the sky pass lays it out as wallpaper,
+   * and the rim of the resort fades into it. Without such mountains the picture is one clear point, and everything fades into the sky as before.
+   */
+  function surround(storm, w, h) {
+    behind ??= (() => { const blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return { blank, w: 0, h: 0 }; })();
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, behind.blank); gl.activeTexture(gl.TEXTURE0);
+    if (!around) return;
+    if (!around.heights) {
+      around.heights = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, around.heights); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, around.n, around.n, 0, gl.RED, gl.FLOAT, around.h);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    }
+    if (behind.w !== w || behind.h !== h) {
+      if (behind.picture) { gl.deleteTexture(behind.picture); gl.deleteRenderbuffer(behind.depth); gl.deleteFramebuffer(behind.frame); }
+      behind.picture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, behind.picture); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      behind.depth = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, behind.depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      behind.frame = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, behind.frame);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, behind.picture, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, behind.depth);
+      behind.w = w; behind.h = h;
+    }
+    const { p, u } = P.backdrop, grow = relief.k / around.k;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, behind.frame); gl.viewport(0, 0, w, h);
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+    gl.useProgram(p); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, around.heights); gl.uniform1i(u.wide, 0);
+    gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.low, low); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.dusk, dusk);
+    gl.uniform1f(u.n, around.n); gl.uniform4f(u.put, grow, (around.cx - relief.cx) * relief.k, -(around.cy - relief.cy) * relief.k, around.step);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * around.n, around.n - 1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, behind.picture); gl.activeTexture(gl.TEXTURE0);
+  }
   function world(storm, h) {
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     // Trees first: what they cover, the costlier ground does not have to draw.
@@ -816,14 +903,14 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     const storm = [strength(sky), sky ? (sky.rainMm ? sky.lineM ?? 1e5 : -1e5) : 0, sky?.cloudM ?? 0, camera.far];
     dusk = dress === 1 ? evening ?? Math.round(lowSun(...terrain.pistes[0].line[0], Date.now()) * 50) / 50 : 0;
     // While the camera rests, the mountain is drawn once and kept; each picture then only adds what moves on it.
-    const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, base, drop, dress, closeup(), patches.length, most(), style, detail, scene, dusk, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
+    const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, base, drop, dress, closeup(), patches.length, most(), style, detail, scene, dusk, around, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
     if (!same) kept = false;
     before = now_;
     falling ??= createWeather(gl, program);
     gl.viewport(0, 0, w, h);
     if (!kept) {
-      falling.open(w, h); world(storm, h); kept = true;
-      falling.keep(eye, dress, inset(), relief.step, 16 * scale());
+      surround(storm, w, h); falling.open(w, h); world(storm, h); kept = true;
+      falling.keep(eye, dress, inset(), relief.step, 16 * scale(), around ? 0.3 : 1);
     }
     falling.bring(!!sky);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
@@ -1207,6 +1294,14 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
 
   let ahead = null;
+  /** The coarser mountains of a valley that several resorts share (group: its name, '' for none). They arrive when they arrive; until then the rim fades into the sky. */
+  const surrounded = (group) => {
+    wanted = group.toLowerCase().replace(/[^a-z0-9]+/g, '-'); around = null;
+    if (!wanted) return;
+    const name = wanted;
+    if (!backs.has(name)) backs.set(name, readBackdrop(`terrain/${name}.backdrop.gz`).catch((e) => { console.warn(e); return null; }));
+    backs.get(name).then((b) => { if (b && wanted === name) { around = b; kick(); } });
+  };
   const readFine = async (resort) => {
     const d = await readDetail(`terrain/${resort}.detail.gz`);
     if (d) d.scene = await readScene(`terrain/${resort}.scene.gz`, d.w, d.h).catch((e) => { console.warn(e); return null; });
@@ -1216,8 +1311,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     /** The heights of a resort. The finer part is asked for at the same moment, so that it is not a second wait. */
     read(resort, heard) { ahead = { resort, fine: readFine(resort) }; ahead.fine.catch(() => {}); return readRelief(`terrain/${resort}.relief.gz`, heard); },
     /** Shows another resort, with what read() gave. `next` as in show(). */
-    load(t, first, next, r) {
-      relief = r; terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
+    load(t, first, next, r, group = '') {
+      relief = r; surrounded(group); terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
       pointed = null; held = new Map(); build(); measure(); camera = home(); kick();
       // The mountain is there already; the finer part follows when it has arrived. The promise says when, for whoever keeps the picture covered until then.
       const fine = ahead?.resort === t.resort ? ahead.fine : readFine(t.resort);
