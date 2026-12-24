@@ -403,12 +403,15 @@ export function createMountain(canvas, tags, onPick, panels = []) {
   function furnish(all) {
     if (gear) { for (const g of [gear.fixed, gear.riding]) { gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.buffer); } }
     const fixed = [], { ground } = relief, box = (list, at, along, size, kind) => list.push(...at, ...along, ...size, kind);
-    for (const { o } of all) {
+    for (const { o, pylons } of all) {
       o.span = Math.hypot(o.path.at(-1)[0] - o.path[0][0], o.path.at(-1)[2] - o.path[0][2]) || 1;
       for (const d of [0, o.span]) { const { at, along } = onCable(o, d), y = ground(at[0], at[2]); box(fixed, [at[0], y + 2.5, at[2]], along, [11, 5, 8], 2); }
-      const posts = Math.floor(o.span / 150);
-      for (let i = 0; i < posts; i++) {
-        const { at, along } = onCable(o, ((i + 0.5) / posts) * o.span), y = ground(at[0], at[2]), tall = at[1] - y + 1;
+      // Pylons stand where the map has them; where it has none, one about every 150 m.
+      const posts = Math.floor(o.span / 150), first = o.path[0], run = unit([o.path.at(-1)[0] - first[0], 0, o.path.at(-1)[2] - first[2]]);
+      const along_ = pylons?.length ? pylons.map((p) => { const [x, z] = relief.place(p); return (x - first[0]) * run[0] + (z - first[2]) * run[2]; }) : Array.from({ length: posts }, (_, i) => ((i + 0.5) / posts) * o.span);
+      for (const d of along_) {
+        if (d < 6 || d > o.span - 6) continue;
+        const { at, along } = onCable(o, d), y = ground(at[0], at[2]), tall = at[1] - y + 1;
         if (tall < 4) continue;
         box(fixed, [at[0], y + tall / 2, at[2]], along, [0.8, tall, 0.8], 0); box(fixed, [at[0], at[1] + 0.8, at[2]], along, [0.6, 0.5, 6.4], 0);
       }
@@ -505,7 +508,7 @@ export function createMountain(canvas, tags, onPick, panels = []) {
     }
     runs = new Map(terrain.pistes.map((r, i) => [r.id, { ...add(traces[i], r.lengthM), flatAt: r.flatAt, steepAt: r.steepAt }]));
     lifts = new Map(terrain.lifts.map((l) => [l.id, add(trace(l.line, true), l.lengthM, true)]));
-    furnish(terrain.lifts.map((l) => ({ id: l.id, o: lifts.get(l.id), ride: /gondola|cable|funicular/.test(l.type ?? '') ? 'cabin' : /chair/.test(l.type ?? '') ? 'chair' : 'drag' })));
+    furnish(terrain.lifts.map((l) => ({ id: l.id, pylons: l.pylons, o: lifts.get(l.id), ride: /gondola|cable|funicular/.test(l.type ?? '') ? 'cabin' : /chair/.test(l.type ?? '') ? 'chair' : 'drag' })));
     places = [...runs.values(), ...lifts.values()].flatMap((o) => o.path.filter((_, i) => i % 4 === 0 || i === o.path.length - 1));
     lines = gl.createVertexArray(); gl.bindVertexArray(lines); upload(gl.ARRAY_BUFFER, new Float32Array(data));
     [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 3, 36]].forEach(([at, size, from]) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 48, from); });
