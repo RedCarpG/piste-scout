@@ -5,6 +5,7 @@ import { fit } from './fit.ts';
 import type { Rider, Verdict } from './fit.ts';
 import { matchLifts, matchPistes } from './match.ts';
 import { crowdText, fitText } from './text.ts';
+import { placeOfLifts, places } from './places.ts';
 import { entranceLifts } from './route.ts';
 import { noticeText, notices } from './notices.ts';
 import { gust, sky } from './sky.ts';
@@ -67,7 +68,7 @@ export function partsOf(r: Resort, terrain: TerrainFile): Record<string, number>
 
 /** Everything one screen needs about a resort. */
 export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: Calendar, rider: Rider, lang: Lang) {
-  const crowds = crowdDays(r, s, calendar);
+  const crowds = crowdDays(r, s, calendar), spots = places(r, terrain);
   return {
     resort: { id: r.id, name: r.name, website: r.website, bulletins: s.detail.ok ? [] : r.bulletins ?? [], view: r.view, baseM: r.baseM, summitM: r.summitM },
     rider,
@@ -86,7 +87,9 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     pistes: s.detail.ok ? pisteRows(r, s, terrain, rider, lang) : mapRows(terrain, rider, lang),
     lifts: s.detail.ok ? matchLifts(s.detail.data.lifts, terrain.lifts, r).map((m) => ({ ...m.status, line: m.terrain?.id ?? null })) : [],
     /** Where people arrive, with the lift to take first. */
-    entrances: r.entrances.map((e, i) => { const all = entranceLifts(r, terrain, i), l = all[0]!; return { name: e.name, kind: e.kind, at: l.line[0]!, bottomM: l.bottomM, lifts: all.map((x) => x.id) }; }),
+    entrances: r.entrances.map((e, i) => { const all = entranceLifts(r, terrain, i), l = all[0]!; return { name: e.name, kind: e.kind, at: l.line[0]!, bottomM: l.bottomM, lifts: all.map((x) => x.id), ...placeOfLifts(spots, all) }; }),
+    /** Where lifts and pistes meet, with what leads there and away from there, open or not. */
+    places: spots,
     parts: partsOf(r, terrain),
     notices: notices(s, crowds).map((n) => noticeText(n, lang)),
     crowd: crowds.map((c): CrowdRow => ({ date: c.date, level: c.level, reasons: c.reasons.map((x) => crowdText(x, lang)) })),
