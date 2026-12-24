@@ -798,7 +798,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       for (const r of picked) stroke(r, NIGHT, 0.7, 2.6, { ...wide, extra: 3.2, cut: cutAt(r) });
       for (const r of picked) stroke(r, EDGE, 1, 2.6, { ...wide, extra: 1.7, cut: cutAt(r), behind: 0.35 });
       for (const r of picked) stroke(r, on, 1, 2.6, { ...wide, cut: cutAt(r), behind: 0.3 });
-      for (const r of picked) stroke(r, dress ? [1, 1, 1] : [1, 0.96, 0.86], 1, 2.2, { ...wide, beads: 10, live: 0.5, cut: cutAt(r) });
+      for (const r of picked) stroke(r, dress ? [1, 1, 1] : NIGHT, dress ? 1 : 0.8, dress ? 2.2 : 1.7, { ...wide, beads: 10, live: 0.5, cut: cutAt(r) });
     } else {
       const band = { metres: HALF * 1.5, full: true };
       for (const r of picked) stroke(r, NIGHT, dress ? 0.35 : 0.7, 4, { ...band, extra: 2.6, feather: 0.7, cut: cutAt(r) });
