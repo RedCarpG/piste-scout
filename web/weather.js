@@ -73,13 +73,16 @@ void main(){
   o=vec4(mix(vec3(.86,.91,1.),vec3(.66,.74,.86),rain),a*soft*min(1.,room*40.));
 }`];
 
+const COPY = [VEIL[0], `
+uniform highp sampler2D scene,depth; out vec4 o; void main(){ ivec2 at=ivec2(gl_FragCoord.xy); o=vec4(texelFetch(scene,at,0).rgb,1); gl_FragDepth=texelFetch(depth,at,0).r; }`];
+
 /** program: compiles a pair of shaders. Made again when the graphics card was lost. */
 export function createWeather(gl, program) {
   const veil = program(VEIL), fall = program(FALL), MOST = 42_000;
   const seeds = gl.createVertexArray(), buffer = gl.createBuffer(), data = new Float32Array(MOST * 4).map(() => Math.random());
   gl.bindVertexArray(seeds); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 1); gl.bindVertexArray(null);
-  const empty = gl.createVertexArray(), raw = gl.createFramebuffer(), flat = gl.createFramebuffer();
-  let width = 0, height = 0, held = [], scene, depth, last = 0, time = 0, before = null;
+  const copy = program(COPY), empty = gl.createVertexArray(), raw = gl.createFramebuffer(), flat = gl.createFramebuffer(), rest = gl.createFramebuffer();
+  let width = 0, height = 0, held = [], scene, depth, still = null, rested, last = 0, time = 0, before = null;
   const seen = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], fallen = { snow: [0, 0, 0], rain: [0, 0, 0] };
 
   function size(w, h) {
@@ -91,17 +94,28 @@ export function createWeather(gl, program) {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindFramebuffer(gl.FRAMEBUFFER, raw); const a = store(gl.RGBA8, gl.COLOR_ATTACHMENT0), b = store(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, flat); scene = picture(gl.RGBA8, gl.COLOR_ATTACHMENT0); depth = picture(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
+    still = null; rested = () => { gl.activeTexture(gl.TEXTURE2); gl.bindFramebuffer(gl.FRAMEBUFFER, rest); still = [picture(gl.RGBA8, gl.COLOR_ATTACHMENT0), picture(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT)]; held.push(...still.map((t) => ['Texture', t])); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); };
     held = [['Renderbuffer', a], ['Renderbuffer', b], ['Texture', scene], ['Texture', depth]];
     gl.activeTexture(gl.TEXTURE0);
+  }
+  function settle(into) {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, raw); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, into);
+    gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   return {
     /** From here on the mountain is drawn into the picture. */
     open(w, h) { size(w, h); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, raw); },
-    close() {
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, raw); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat);
-      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    /** Ends what open began, and keeps the picture for as long as nothing in it changes. */
+    keep() { if (!still) rested(); settle(rest); },
+    /** Puts the kept picture, with its depths, under what is drawn next: on the screen, or in the picture that snow and rain fall over. */
+    bring(falls) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, falls ? raw : null); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
+      gl.useProgram(copy.p); gl.uniform1i(copy.u.scene, 2); gl.uniform1i(copy.u.depth, 3);
+      still.forEach((t, i) => { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.activeTexture(gl.TEXTURE0);
+      gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
     },
+    close() { settle(flat); },
     /** sky: as in src/sky.ts. eye: the camera the picture was drawn with. count: flakes and drops at most. */
     draw(now, sky, eye, far, count, { known, wide, look }) {
       const step = Math.min(0.1, Math.max(0, now - last) / 1000), ahead = eye.z.map((v) => -v); last = now; time = (time + step) % 3600;

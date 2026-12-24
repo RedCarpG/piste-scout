@@ -19,7 +19,7 @@ function easterMonday(y: number): string { // Gregorian computus
   const m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
   return addDays(`${y}-0${Math.floor(n / 31)}-${String((n % 31) + 1).padStart(2, '0')}`, 1);
 }
-const isPublicHoliday = (date: string) => ['01-01', '05-01', '05-08', '12-25'].includes(date.slice(5)) || date === easterMonday(+date.slice(0, 4));
+export const isPublicHoliday = (date: string) => ['01-01', '05-01', '05-08', '12-25'].includes(date.slice(5)) || date === easterMonday(+date.slice(0, 4));
 
 export interface CrowdInput { calendar: Calendar; hours?: Hour[]; lifts?: { open: number; total: number } }
 

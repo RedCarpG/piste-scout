@@ -24,6 +24,7 @@ A mark belongs to the picture when it is made of what the picture is made of: li
 | Other open pistes | pale blue `#9ebdee` | blue `#4d80d6` | slate `#667fa3` |
 | Lifts | lilac `#ccadff` | near black | near black |
 | Cameras | ice `#a9e2ff` | deep cyan `#0f6a94` | deep cyan `#0f6a94` |
+| Bus stops, stations | no colour of their own: a filled board in ink | same | paper with an ink edge |
 | Closed or unknown | dotted, in the colour of other pistes, fainter | same | same |
 
 - Gold and red are never used for decoration: not for a headline, not for a border.
@@ -37,11 +38,13 @@ On the mountain:
 
 | Line | Width | Notes |
 |---|---|---|
-| Open piste | 5 m on the ground, never under 2.1 px (1.6 px for pistes that neither suit nor are graded); 55% of that on a phone | A darker edge under every open piste keeps crossings clean. Arrows point downhill once the line is wide enough |
-| What to avoid | drawn over its piste, only along the flat or steep part | |
-| Lift | 1 px, straight, with a round station at both ends | Always thinner than a piste |
+| Open piste | A faint track, 12.5 m wide on the ground for pistes that suit or are graded (never under 3.2 px) and 8 m for the rest (2.2 px), the same on a phone. Bright arrowheads run down it, one place further every second | Borrowed from the guide line of a racing game: the light shows which way is down. No solid colour. A soft shadow sets it on the ground; by night the light of the pistes that suit also falls on the snow. The track fades as the view comes near, where the snow itself shows the piste. On a small screen the arrowheads shrink to moving dashes |
+| What to avoid | a soft-edged line over its piste, only along the flat or steep part | |
+| Lift | A fine cable, 0.75 px, with a round station at both ends and a soft shadow; on the printed map the map-maker's sign, a fine line with short strokes across it | From near, the lift itself appears as small models at real size: stations, pylons where the map has them, cabins or chairs going up on one side and down on the other at the pace of a real lift. A closed lift stands still |
 | Closed | 1.1 px, dotted | |
-| Chosen | 2.6 px with a white edge, drawn on over a second | Pointed at: the same, at once |
+| Chosen, pointed at, the route | a firm line with an edge: 2.6 px with a white edge, drawn on over a second (pointed at: at once); the route 3 px | |
+
+Motion: about twelve pictures a second and only while the map is in sight; none when the system asks for reduced motion, where the arrowheads stand still.
 
 Lines far behind what is looked at fade towards the air of the look, as the mountain does.
 
@@ -64,13 +67,15 @@ By night everything built takes the same moonlight as the trees. On the printed 
 - Within 5 km the corners darken and the top and bottom fifth go out of focus. Names and signs stay sharp. The printed map has neither.
 - In heavy snow (more than 0.5 cm an hour, full from 1.2) fog covers the mountain away from the open pistes and lifts; within about 400 m of them it stays clear. Names lie above it.
 - A computer that stutters gets the coarse ground back, without being asked.
+- While the camera rests, all that stands still is drawn once and kept. What moves (arrowheads, cabins, snow, rain) is drawn over it.
 
 ## Shapes and sizes
 
 - Spacing in steps of 4 px. The edge of the page is 40 px, 18 px on a phone.
 - Corners: 10 px for a panel, 7 px for what sits inside one, half the height for names and numbers. Nothing else is rounded.
 - Type: Jost. 13 px names on the mountain (11.5 on a phone), 14 px secondary, 15 px body, 17 to 25 px headings, 34 px figures, 46 and 92 px for the one name and the one number that matter. Weight 300 for the large sizes, 400 for text, 500 to 600 for what is on or chosen. Numbers have equal widths.
-- A camera opens a small window beside its sign, never over it. It stays with the sign while the mountain moves; the cross, Escape or a click on the mountain closes it. It is the only window of this kind.
+- A camera opens a small window beside its sign, never over it. It stays with the sign while the mountain moves; the cross, Escape or a click on the mountain closes it. A stop opens the same window with its timetable; on a phone that one always hangs below its sign, because it is tall. There is no other window of this kind.
+- A place far outside the map that matters for getting here (Nice) is a signpost at the edge of the picture, on glass, with an arrow. It slides along the skyline as the mountain turns. Nothing else is pinned to the edge.
 - Panels over the picture are glass (`--glass`) with a hairline and a soft shadow. They never get a solid fill: the mountain is the page.
 
 ## Controls
