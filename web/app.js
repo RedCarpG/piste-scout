@@ -115,7 +115,7 @@ let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, topi
 let mountain = null;
 /** Whether only the mountain is shown, and whether something chosen since then says what it is. See only(). */
 let bare = false, told = false;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens')); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#links', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens')); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -591,6 +591,7 @@ function detail() {
 /** Choosing a figure brings its details into view; choosing it again leaves the page where it is. */
 function choose(which) {
   topic = topic === which ? null : which;
+  if (topic === 'snow') wanted_?.();
   detail();
   if (topic) glide($(small.matches ? 'detail' : 'stats'));
 }
@@ -765,6 +766,16 @@ const DEMOS = {
   wind: () => null, dusk: () => null,
 };
 const wanted = new URLSearchParams(location.search).get('weather'), demo = Object.hasOwn(DEMOS, wanted ?? '') ? DEMOS[wanted] : null;
+let wanted_ = null;
+/** Resolves when the table of resorts is within a screen of the window, or the snow depths of all resorts are asked for; `gone` says that nobody waits any more. */
+function nearTable(gone) {
+  return new Promise((done) => {
+    const end = () => { seen.disconnect(); if (wanted_ === end) wanted_ = null; done(); };
+    const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting || gone()) end(); }, { rootMargin: '100% 0px' });
+    wanted_?.(); wanted_ = end;
+    if (topic === 'snow') end(); else seen.observe($('resorts'));
+  });
+}
 let shown = null;
 async function load() {
   unwatch(); keep();
@@ -820,6 +831,9 @@ async function load() {
     if (opening) unveil(); else uncover();
     document.body.dataset.ready = S.resort;
     compare(reports);
+    // The other resorts are only for the table far down the page and for the snow depths: they are read when one of the two comes near, not on a phone that never scrolls there.
+    await nearTable(() => mine !== turn);
+    if (mine !== turn) return;
     await Promise.all(resorts.filter((r) => r.id !== d.resort.id).map((r) => ask(r.id).then((x) => { if (mine !== turn) return; reports.set(r.id, x); compare(reports); if (topic === 'snow') detail(); }, () => {})));
     if (mine === turn) document.body.dataset.compared = S.resort;
   } catch (e) {
@@ -851,3 +865,22 @@ $('bare').onclick = () => only(!bare);
 $('fold-key').onclick = () => { S.noKey = !S.noKey; keep(); panels(); }; $('fold-list').onclick = () => { S.noList = !S.noList; keep(); panels(); };
 if (!mountain) $('camera').hidden = $('key').hidden = $('fold-key').hidden = true;
 load();
+// ?test in the address runs the same moves on every device and says how fast the pictures came, to be copied and sent. See web/test.js.
+if (new URLSearchParams(location.search).has('test')) import('./test.js').then((m) => m.run(() => mountain, () => T.test, () => document.body.dataset.ready === S.resort && !covered), console.warn);
+// On a phone the back key first closes what was opened, one thing at a time, and leaves the page only when nothing is open.
+// One entry of the history stands for "something is open"; it is taken away again when everything was closed by hand.
+const fingers = matchMedia('(max-width: 760px), (pointer: coarse)');
+let held = history.state?.open === 1, undoing = false;
+const openNow = () => $('about').open || live !== null || topic !== null || picked !== null || bare;
+function remember() {
+  if (!fingers.matches || undoing) return;
+  if (openNow() && !held) { history.pushState({ open: 1 }, ''); held = true; }
+  else if (!openNow() && held) { undoing = true; history.back(); }
+}
+addEventListener('popstate', () => {
+  held = history.state?.open === 1;
+  if (undoing) { undoing = false; return; }
+  if ($('about').open) $('about').close(); else if (live !== null) unwatch(); else if (topic !== null) choose(topic); else if (picked !== null) leave(); else if (bare) only(false);
+  remember();
+});
+for (const kind of ['click', 'pointerup', 'keyup']) addEventListener(kind, () => { setTimeout(remember, 0); setTimeout(remember, 400); }, true);

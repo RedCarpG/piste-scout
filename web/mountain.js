@@ -1251,6 +1251,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     /** To be called when panels over the picture come or go. */
     cleared() { measure(); kick(); },
     get camera() { return { ...camera }; },
+    /** For ?test: how the picture is painted right now. */
+    get pace() { const names = gl.getExtension('WEBGL_debug_renderer_info'); return { width: canvas.width, height: canvas.height, every: skip(), slow, flakes: few, card: String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) }; },
     project: (id) => { const r = lineOf(id); return project(r.path[r.path.length >> 1]); },
   };
 }
