@@ -24,7 +24,7 @@ A mark belongs to the picture when it is made of what the picture is made of: li
 | Avoid, a warning | soft red `#ff8f7d` | red `#d61f24` | red `#d61f24` |
 | Other open pistes | pale blue `#9ebdee` | blue `#4d80d6` | slate `#667fa3` |
 | Lifts | lilac `#ccadff` | near black | near black |
-| Leads to a chosen place | mint `#5cebcc` | deep teal `#00786b` | deep teal `#00786b` |
+| Leads to a chosen place | pink `#ff80db` | magenta `#b20f82` | magenta `#b20f82` |
 | Leaves a chosen place | the gold of what is chosen | orange | orange |
 | Cameras | ice `#a9e2ff` | deep cyan `#0f6a94` | deep cyan `#0f6a94` |
 | Bus stops, stations | no colour of their own: a filled board in ink | same | paper with an ink edge |
@@ -47,7 +47,7 @@ On the mountain:
 | Closed | 1.1 px, dotted | |
 | Chosen piste | The same track, wider (15 m, never under 4 px) and filled with its colour, drawn on over a second. Its arrowheads run down, one place every second; its light falls on the snow beside it, and specks of snow fly off it | The one thing that moves plainly |
 | Chosen lift | a firm line with an edge, 2.6 px, and bright beads climbing it, one place in two seconds | |
-| Chosen place | What leads there and what leaves from there, each to its own end: pistes 12.5 m wide, never under 3.4 px, filled, with arrowheads; lifts 2.2 px with beads. Closed ones dotted in the same colour. A piste that passes changes colour at the place | All other lines go pale and to 30% |
+| Chosen place | What leads there and what leaves from there, each to its own end: pistes 12.5 m wide, never under 3.4 px, filled, with arrowheads; lifts 2.2 px with beads. Closed ones dotted in the same colour. A piste that passes changes colour at the place. Neither colour is one of the grades; the grade is the dot before the name, on the mountain and in the list | All other lines go pale and to 30% |
 | Pointed at, the route | a firm line with an edge: 2.1 px at once; the route 3 px | |
 
 Motion: what was chosen moves plainly, everything else four times slower and faintly, so the eye is led to one place. Down is arrowheads, up is round beads. The map repaints about twelve times a second while something is chosen and six times otherwise; under reduced motion nothing moves and no specks fly.

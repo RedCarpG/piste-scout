@@ -4,7 +4,7 @@
    glass: panels over the picture; plate: what a chosen name or a number stands on; hair: thin edges; halo: keeps words readable on the mountain without a box;
    lit: the choice that is on; good, plain, avoid, lift, cam: the colours of the key, the same as the lines on the mountain (TONES in mountain.js). */
 :root { --bg: #070b14; --veil: #070b14; --ink: #eef2f8; --dim: #97a5ba; --line: #1d2738; --gold: #ffcf87; --warn: #ff8f7d;
-  --good: #ffcf87; --plain: #9ebdee; --avoid: #ff8f7d; --lift: #ccadff; --cam: #a9e2ff; --here: #5cebcc; --shut: #7f97be;
+  --good: #ffcf87; --plain: #9ebdee; --avoid: #ff8f7d; --lift: #ccadff; --cam: #a9e2ff; --here: #ff80db; --shut: #7f97be;
   --glass: #0d1626b8; --plate: #0b1322e0; --hair: #9fb7e024; --soft: #ffffff14; --lit: #a9c3f02e; --lit-ink: #f3f6fb; --lit-edge: #b9d0f552; --choice: #a9b8cf; --ring: #ffffff66; --drop: #03060c99;
   --name: #e3ebf7; --name-good: #ffdca6; --name-shut: #93a3ba; --name-avoid: #ffb6aa; --name-lift: #dccaff; --name-cam: #cfeeff; --rim: #060a12c0;
   --halo: 0 0 2px #060a12, 0 0 5px #060a12, 0 0 12px #060a12e0, 0 1px 1px #060a12; --board: #e9eff9; --board-ink: #0b1322; --board-edge: 0 0 0 1.5px #060a12c0, 0 0 14px #cfe0ff66; --corner: #02040a90; --edge: 40px; --stats: 128px; color-scheme: dark; }
@@ -413,7 +413,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 
 /* Day: a painted ski map. Warm snow, blue shadow, dark wood; words in ink with a halo of snow; numbers as on the signs beside a piste. */
 [data-look=day], [data-look=map] { color-scheme: light; --corner: #22386aa0; --focus: #1f5fd6; --ink: #152033; --dim: #4d5b72; --line: #1b2a4426; --gold: #a85800; --warn: #c2271f;
-  --good: #ff8f00; --plain: #4d80d6; --avoid: #d61f24; --lift: #211f29; --cam: #0f6a94; --here: #00786b; --shut: #5f7396;
+  --good: #ff8f00; --plain: #4d80d6; --avoid: #d61f24; --lift: #211f29; --cam: #0f6a94; --here: #b20f82; --shut: #5f7396;
   --glass: #ffffffc7; --plate: #ffffffeb; --plate-on: #1f2d47; --on-sign: #fff; --hair: #1b2a4433; --soft: #1b2a4414; --lit: #1f2d47; --lit-ink: #fff; --lit-edge: transparent; --choice: #4d5b72; --ring: #fff; --drop: #1b2a4466;
   --name: #14203a; --name-good: #964a00; --name-shut: #5b6a82; --name-avoid: #b01c18; --name-lift: #211f29; --name-cam: #0f6a94; --rim: #fff; --name-weight: 600;
   --step-good: #1f9a4a; --step-fair: #b98900; --step-poor: #d9730d; --step-bad: #c2271f; }

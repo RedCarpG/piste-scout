@@ -9,9 +9,9 @@ const N = 1000, EARTH = 6378137, RAD = Math.PI / 180;
 /** The three looks, and the colours of the lines in each: what suits, what to avoid, the other open pistes, lifts, what leads to a chosen place, the dark line under everything open, and what far lines fade into. The key in style.css uses the same colours. */
 const LOOKS = ['night', 'day', 'map'];
 const TONES = [
-  { GOLD: [1, 0.8, 0.5], WARN: [1, 0.52, 0.44], PALE: [0.62, 0.74, 0.93], LIFT: [0.8, 0.68, 1], HERE: [0.36, 0.92, 0.8], NIGHT: [0.02, 0.032, 0.06], MIST: [0.16, 0.22, 0.34] },
-  { GOLD: [1, 0.56, 0], WARN: [0.84, 0.12, 0.14], PALE: [0.13, 0.36, 0.8], LIFT: [0.13, 0.12, 0.16], HERE: [0, 0.47, 0.42], NIGHT: [0.16, 0.26, 0.48], MIST: [0.62, 0.72, 0.88] },
-  { GOLD: [0.93, 0.47, 0], WARN: [0.84, 0.12, 0.14], PALE: [0.24, 0.4, 0.66], LIFT: [0.13, 0.12, 0.16], HERE: [0, 0.45, 0.4], NIGHT: [0.36, 0.28, 0.2], MIST: [0.8, 0.78, 0.74] },
+  { GOLD: [1, 0.8, 0.5], WARN: [1, 0.52, 0.44], PALE: [0.62, 0.74, 0.93], LIFT: [0.8, 0.68, 1], HERE: [1, 0.5, 0.86], NIGHT: [0.02, 0.032, 0.06], MIST: [0.16, 0.22, 0.34] },
+  { GOLD: [1, 0.56, 0], WARN: [0.84, 0.12, 0.14], PALE: [0.13, 0.36, 0.8], LIFT: [0.13, 0.12, 0.16], HERE: [0.72, 0.06, 0.52], NIGHT: [0.16, 0.26, 0.48], MIST: [0.62, 0.72, 0.88] },
+  { GOLD: [0.93, 0.47, 0], WARN: [0.84, 0.12, 0.14], PALE: [0.24, 0.4, 0.66], LIFT: [0.13, 0.12, 0.16], HERE: [0.68, 0.06, 0.48], NIGHT: [0.36, 0.28, 0.2], MIST: [0.8, 0.78, 0.74] },
 ];
 /** The colours on the signs. A black line would vanish at night, so black pistes are drawn dark with a pale edge. */
 // The colours on the signs: light ones for dark ground, deeper ones for snow and paper.
