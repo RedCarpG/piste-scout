@@ -1,7 +1,8 @@
 import type { PisteStatus, TerrainPiste } from './types.ts';
 
 export type Discipline = 'snowboard' | 'ski';
-export type Level = 'beginner' | 'intermediate' | 'advanced';
+/** `any`: nobody in particular, so nothing is judged and no piste is too steep. */
+export type Level = 'beginner' | 'intermediate' | 'advanced' | 'any';
 export interface Rider { discipline: Discipline; level: Level }
 export type Verdict = 'good' | 'ok' | 'avoid' | 'unknown';
 export type Reason = { code: 'steepest' | 'gentle'; pct: number } | { code: 'flat' | 'poling'; m: number } | { code: 'groomed' | 'ungroomed' | 'unmatched' };
@@ -10,7 +11,7 @@ export interface Fit { verdict: Verdict; reasons: Reason[] }
 /** Provisional limits, not taken from any standard. Adjust them against runs you know. */
 export const LIMITS = {
   /** Steepest 50 m a rider of this level should meet, in percent. */
-  maxPct: { beginner: 25, intermediate: 45, advanced: Infinity } satisfies Record<Level, number>,
+  maxPct: { beginner: 25, intermediate: 45, advanced: Infinity, any: Infinity } satisfies Record<Level, number>,
   /** Steepest 50 m that makes a run interesting for an advanced rider. */
   steepPct: 45,
   /** A flat this long means walking on a snowboard. */

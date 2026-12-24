@@ -1,6 +1,7 @@
 # The art of Piste Scout
 
 One page, one question: which pistes should I ride? Everything drawn here serves that answer.
+It is for anyone. At first it shows all pistes alike, in the colours of their grades, and chooses none. Only a reader who switches to "For me" and gives board and level gets advice: then gold, red and "By fit" appear. One tap on "All pistes" takes it away again; board and level are kept.
 These rules hold for the whole page and for all three looks. The values live in `web/style.css` (the names at the top) and in `TONES` in `web/mountain.js`; change them there and here together.
 
 ## Three looks
@@ -28,7 +29,7 @@ A mark belongs to the picture when it is made of what the picture is made of: li
 | Closed or unknown | dotted, in the colour of other pistes, fainter | same | same |
 
 - Gold and red are never used for decoration: not for a headline, not for a border.
-- Grades keep the colours on the signs (green, blue, red, black). They appear as small dots, and as line colours only in "By grade".
+- Grades keep the colours on the signs (green, blue, red, black). They appear as small dots, and as line colours when all pistes are shown and in "By grade".
 - Steps under the map (good, fair, poor, bad) have their own four colours and are always paired with a word and bars, so colour is never the only carrier.
 - Text on the page meets a contrast of 4.5 to 1 against what is behind it; over the mountain the halo provides it.
 
@@ -83,17 +84,18 @@ By night everything built takes the same moonlight as the trees. On the printed 
 - Corners: 10 px for a panel, 7 px for what sits inside one, half the height for names and numbers. Nothing else is rounded.
 - Type: Jost. 13 px names on the mountain (11.5 on a phone), 14 px secondary, 15 px body, 17 to 25 px headings, 34 px figures, 46 and 92 px for the one name and the one number that matter. Weight 300 for the large sizes, 400 for text, 500 to 600 for what is on or chosen. Numbers have equal widths.
 - A camera opens a small window beside its sign, never over it. It stays with the sign while the mountain moves; the cross, Escape or a click on the mountain closes it. A stop opens the same window with its timetable; on a phone that one always hangs below its sign, because it is tall. There is no other window of this kind.
-- Nothing is pinned to the edge of the picture. A place far outside the map (Nice) is named in the window of the stop that serves it. Every stop of the part that is shown is also in the key, below the entrances: choosing it there opens its window and brings it into the picture.
+- Nothing is pinned to the edge of the picture. A place far outside the map (Nice) is named in the window of the stop that serves it. While its kind is switched on, every stop of the part that is shown is also in the key, below the entrances: choosing it there opens its window and brings it into the picture.
 - Panels over the picture are glass (`--glass`) with a hairline and a soft shadow. They never get a solid fill: the mountain is the page.
 
 ## Controls
 
-There are three kinds, and a new control must be one of them.
+There are four kinds, and a new control must be one of them.
 
 | Kind | Looks like | Used for |
 |---|---|---|
-| Switch | Choices side by side in one glass panel, the one that is on lit | Things that are one of several: board, level, look, pistes or route |
-| Sign button | A sign alone, in a glass panel with its neighbours | Actions on the picture: zoom, turn, cameras |
+| Switch | Choices side by side in one glass panel, the one that is on lit | Things that are one of several: all pistes or for me, board, level, look, pistes or route |
+| Key switch | Like a switch, but each choice has its sign and can be on or off by itself; off, the sign fades | Signs that can be taken off the map: cameras, bus stops, stations. It explains the sign and controls it, so it stands in the key; on a phone it stays right below the picture |
+| Sign button | A sign alone, in a glass panel with its neighbours | Actions on the picture: zoom, turn |
 | Text link | Underlined words | Going somewhere or showing more |
 
 A row in a list is a button over its whole width.
@@ -120,6 +122,6 @@ Every control answers in the same four ways.
 ## When adding something
 
 1. Is it one of the meanings in the colour table? Use that colour. If not, it is ink or dim ink.
-2. Is it one of the three controls? If not, reconsider the feature before the control.
+2. Is it one of the four controls? If not, reconsider the feature before the control.
 3. Use the named colours in `style.css`, never a new hex value inside a rule. A new name gets a value in all three looks.
 4. Look at it in the three looks, on a wide screen and at 390 px, in both languages.

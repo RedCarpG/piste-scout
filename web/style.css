@@ -63,7 +63,6 @@ a { color: var(--dim); }
 #rider { align-items: center; flex-wrap: wrap; }
 #rider > div { display: flex; }
 #rider > div + div { margin-left: 4px; padding-left: 4px; border-left: 1px solid var(--hair); }
-#me { padding: 0 10px 0 12px; color: var(--dim); font-size: 14px; }
 #mode { position: absolute; z-index: 3; right: var(--edge); top: 92px; width: 270px; }
 #mode button { flex: 1; text-align: center; }
 #colours { display: flex; align-items: center; gap: 12px; color: var(--dim); font-size: 14px; }
@@ -77,13 +76,20 @@ a { color: var(--dim); }
 #camera button:not(#all)::before, #look button::before { content: ""; position: absolute; inset: 0; background: currentColor; mask: var(--sign) center / 18px no-repeat; }
 #in { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M9 3v12M3 9h12' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E"); }
 #out { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M3 9h12' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E"); }
-#cams { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.500h3.500L8.500 5h7l2 2.500H21V19H3z'/%3E%3Ccircle cx='12' cy='13' r='3.600'/%3E%3C/svg%3E"); }
 #left { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4.500 5.500A6.200 6.200 0 1 1 2.900 10M4.300 1.800v4h4' fill='none' stroke='%23000' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 #right { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M13.500 5.500A6.200 6.200 0 1 0 15.100 10M13.700 1.800v4h-4' fill='none' stroke='%23000' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 #hint { color: var(--dim); font-size: 14px; }
 
 #key { position: absolute; z-index: 2; left: var(--edge); top: 128px; text-shadow: 0 0 14px var(--bg), 0 0 4px var(--bg); }
 #key { width: 420px; }
+/* The signs that can be taken off the map: each entry of the key is its own switch. */
+#layers { margin-top: 10px; }
+#layers button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 11px 0 9px; font-size: 14px; text-shadow: none; }
+#layers button + button { margin-left: 3px; }
+#layers i { transition: opacity .12s; }
+#layers .ride { width: 20px; height: 20px; background: currentColor; }
+#layers .board { width: 20px; height: 20px; }
+#layers [aria-pressed=false] i { opacity: .45; }
 #part { max-width: none; margin-bottom: 12px; }
 #part button { padding: 0 11px; font-size: 14px; }
 #legend, #gates { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; color: var(--dim); font-size: 14px; }
@@ -121,6 +127,7 @@ a { color: var(--dim); }
 .profile .area { fill: rgb(from var(--plain) r g b / .12); }
 .profile .ground { stroke: var(--dim); stroke-width: 1.5; }
 .profile .steep { stroke: var(--good); }
+.profile .steep.plain { stroke: var(--plain); }
 .profile .bad { stroke: var(--avoid); }
 .ends { display: flex; justify-content: space-between; color: var(--dim); font-size: 14px; margin-top: 4px; }
 .facts { display: flex; gap: 30px; margin-top: 10px; }
@@ -142,6 +149,8 @@ a { color: var(--dim); }
 #list small.bad { color: var(--warn); }
 /* A number: by night and on the map a plate with a thin ring, by day a full disc as on the signs beside a piste. */
 .number { --tone: var(--good); display: inline-block; min-width: 20px; height: 20px; border-radius: 10px; background: var(--plate); color: var(--tone); box-shadow: inset 0 0 0 1.5px currentColor; font: 600 13px/20px Jost, system-ui, sans-serif; text-align: center; text-shadow: none; }
+/* A piste shown without advice: the number says nothing about it. */
+.number.ok { --tone: var(--ink); }
 .number.lift, #tags .lift .number { --tone: var(--lift); }
 .stops li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; border-bottom: 1px solid var(--hair); }
 .stops span { color: var(--dim); font-size: 14px; }
@@ -223,7 +232,6 @@ a { color: var(--dim); }
 #tags :is(.over:not(.bare), .on) .ride.camera { background: var(--on-sign, var(--cam)); }
 #tags span.camera:not(.on, .over) { color: var(--name-cam); }
 #tags .ride.camera { background: var(--cam); }
-#cams[aria-pressed=true] { background-color: var(--soft); box-shadow: inset 0 -2px var(--cam); }
 
 #stats { min-height: var(--stats); display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; align-items: center; gap: 16px 24px; padding: 12px var(--edge); border-block: 1px solid var(--line); }
 #stats > div { display: grid; grid-template-columns: 26px 1fr; column-gap: 11px; align-items: start; }
@@ -285,14 +293,23 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 #sources a { color: inherit; }
 
 /* A low window has no room for the whole key above what is chosen: the signs of the lifts say what they are by themselves. */
+@media (min-width: 761px) {
+  /* The two switches of the key share a line. */
+  #key { width: 560px; max-width: 55vw; display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+  #part, #legend, #gates { flex: none; width: 100%; }
+  #part { width: max-content; }
+  #layers { margin: 0; }
+  [data-suit=true] #legend { order: 1; } [data-suit=true] #gates { order: 2; }
+  [data-suit=false] #layers { margin-top: 8px; }
+}
 @media (max-height: 880px) and (min-width: 761px) {
-  #key { width: 500px; }
   #legend li:has(.ride) { display: none; }
 }
 @media (max-height: 820px) and (min-width: 761px) {
   #key { top: 116px; }
   header:has(#message:not(:empty)) ~ #key { top: 140px; }
   #gates button { min-height: 26px; }
+  #part { margin-bottom: 6px; }
   .big b { font-size: 60px; }
   .profile { height: 50px; }
 }
@@ -302,6 +319,11 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #when .demo::before { content: none; }
   #camera { flex-direction: column; align-items: flex-end; gap: 6px; }
   #list { max-height: calc(100% - 250px); }
+}
+/* Board and level need the whole line here, so the rest of the bar goes below and the list makes room. */
+@media (max-width: 1200px) and (min-width: 761px) and (orientation: landscape) {
+  [data-suit=true] #mode { top: 136px; }
+  [data-suit=true] #list { top: 194px; max-height: calc(100% - 294px); }
 }
 @media (max-width: 1150px) {
   main { grid-template-columns: 1fr; gap: 44px; }
@@ -343,19 +365,23 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   [data-mode=route] #run { order: 2; }
   [data-mode=route] #list { order: 1; }
   #mode { order: -2; } #bar { order: -1; }
-  #bar, #mode, #run, #list, #key { position: static; width: auto; margin: 0 var(--edge); }
+  #bar, #mode, #run, #list { position: static; width: auto; margin: 0 var(--edge); }
+  /* The key falls apart: its switches stay with the picture, the rest goes below the list. */
+  #key { display: contents; }
+  #key > * { order: 3; margin: 8px var(--edge) 0; }
+  #key > #colours { margin-top: 26px; }
+  #key > #layers { order: -2; margin-top: 12px; text-shadow: none; }
+  #layers button { min-height: 38px; }
   #bar { max-width: none; margin-top: 12px; justify-content: flex-start; gap: 10px; }
   #lang { position: absolute; top: 14px; right: 18px; }
   #scene > header { right: 60px; }
   .tabs button { min-height: 38px; }
   #mode { margin-top: 12px; }
-  #me { display: none; }
   #rider button { padding: 0 12px; }
   :lang(en) #rider { flex-direction: column; align-items: stretch; width: 100%; }
   :lang(en) #rider button { flex: 1; text-align: center; }
   :lang(en) #rider > div + div { margin: 3px 0 0; padding: 3px 0 0; border: 0; border-top: 1px solid var(--hair); }
   #part { flex-wrap: wrap; max-width: 100%; }
-  #key { order: 3; margin-top: 26px; }
   #list .number { margin-right: 10px; }
   #run { margin-top: 18px; }
   .big b { font-size: 76px; }
@@ -379,11 +405,11 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 [data-look=day] { --bg: #eaf0f8; --veil: #eaf0f8; --halo: 0 0 2px #fff, 0 0 4px #fff, 0 0 9px #ffffffe6, 0 0 14px #ffffffb0; --pin: #1f2d47; --pin-ink: #fff; --pin-edge: 0 0 0 2px #fff, 0 2px 5px #1b2a4480; }
 [data-look=day] { --board: #1f2d47; --board-ink: #fff; --board-edge: 0 0 0 2px #fff, 0 2px 5px #1b2a4480; }
 [data-look=day] .number { background: var(--tone); color: #fff; box-shadow: 0 0 0 2px #fff, 0 2px 5px #1b2a4480; }
-[data-look=day] .number:not(.lift) { --tone: #f28500; }
+[data-look=day] .number:not(.lift, .ok) { --tone: #f28500; }
 /* Map: a printed sheet. Paper, brown contours, pale green wood; names in italic ink. */
 [data-look=map] { --bg: #f1eee5; --veil: #f1eee5; --good: #ee7800; --plain: #667fa3; --gold: #9a4d00; --plate: #f6f3eaf0; --plate-on: #2a2118; --lit: #2a2118; --pin: #2a2118; --pin-ink: #f4f1e8; --pin-edge: none;
   --halo: 0 0 2px #f4f1e8, 0 0 4px #f4f1e8, 0 0 9px #f4f1e8, 0 0 14px #f4f1e8c0; }
 [data-look=map] { --board: #f6f3ea; --board-ink: #2a2118; --board-edge: inset 0 0 0 1.5px #2a2118, 0 0 0 1.5px #f4f1e8; }
 [data-look=map] #tags span:not(.on, .over, .gate) { font-style: italic; }
-[data-look=map] .number:not(.lift) { --tone: #8a4300; }
+[data-look=map] .number:not(.lift, .ok) { --tone: #8a4300; }
 :is([data-look=day], [data-look=map]) .grade.black { background: #10141d; border-color: #10141d; }

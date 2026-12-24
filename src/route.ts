@@ -24,7 +24,7 @@ export type Route =
 const GAP_M = 40, JOIN_M = 50, STATION_M = 150, BOARD_S = 180;
 /** Heights of pistes and stations come from different surveys. */
 const CLIMB_M = 12;
-const RIDE = { beginner: 3, intermediate: 6, advanced: 9 };
+const RIDE = { beginner: 3, intermediate: 6, advanced: 9, any: 6 };
 const speed = (type: string | null) => (/gondola|cable|funicular/.test(type ?? '') ? 5.5 : /chair/.test(type ?? '') ? 2.8 : /carpet/.test(type ?? '') ? 0.7 : 2.8);
 /** Pulled up standing, which is hard work on a snowboard: worth this many seconds of another way. */
 const DRAG_S = 600;

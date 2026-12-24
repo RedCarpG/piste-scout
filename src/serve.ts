@@ -70,7 +70,7 @@ export async function serve(o: ServeOptions): Promise<Server> {
       if (rest.length || (what !== undefined && what !== 'route')) throw new HttpError(404, 'not found');
       const rider: Rider = {
         discipline: pick(q.get('discipline'), ['snowboard', 'ski'] as const, 'snowboard'),
-        level: pick(q.get('level'), ['beginner', 'intermediate', 'advanced'] as const, 'intermediate'),
+        level: pick(q.get('level'), ['beginner', 'intermediate', 'advanced', 'any'] as const, 'intermediate'),
       };
       if (what === 'route') {
         const stops = q.getAll('stop');
