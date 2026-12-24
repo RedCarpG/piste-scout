@@ -33,8 +33,8 @@ node src/cli.ts crowd isola-2000
 node src/cli.ts serve        # dashboard at http://127.0.0.1:8765
 ```
 
-The dashboard shows the real mountain, at its true height. Colour answers one question: which piste should I ride?
-Gold ones suit you, red marks what to avoid, the rest is pale, closed pistes are dotted. Lifts are purple, with a sign
+The dashboard shows the real mountain, at its true height, in three looks: night with the suitable pistes lit, a painted map by day, and a printed contour map. It follows your computer's light or dark setting until you choose one with the three signs at the top. Colour answers one question: which piste should I ride?
+Gold ones (orange by day and on the contour map) suit you, red marks what to avoid, the rest is blue, closed pistes are dotted. Lifts are purple by night and black in the other two looks, with a sign
 for the kind; lettered pins are the entrances. Open pistes carry their names; closed ones show theirs when you zoom in or point at them. Switch to "By grade" for the
 colours on the signs. Drag to move, drag with the right button to turn, scroll to zoom (on a phone: one finger moves, two zoom, turn and tilt), and click a line, a name or a sign for its details. Click an empty place to go back to the whole resort. A phone has no room for names: there the longest pistes that suit you carry numbers, the same as in the list below, and choosing one shows its name and the lifts next to it. Serre Chevalier is long, so it is shown in four parts, one per entrance, or whole. It needs a browser with WebGL 2, loads nothing from other websites and only listens on your own computer.
 

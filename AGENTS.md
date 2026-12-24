@@ -28,7 +28,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 
 `src/` runs both in Node and, with the types stripped, in the browser. Whatever `src/site.ts` imports must not use Node modules, and only syntax that can be stripped is allowed (no enums). There are no runtime dependencies; keep it that way.
 
-The look is decided: real terrain at night, suitable pistes in gold, what to avoid in red, the rest pale. Text on the page exists in English and Chinese (`web/text.js`, `src/text.ts`); both READMEs change together.
+The art is decided and written down in [docs/DESIGN.md](docs/DESIGN.md): three looks (night, day, contour map) that share one set of rules for colour, lines, signs, buttons and feedback. In each, suitable pistes are gold or orange, what to avoid is red, the rest steps back. Follow it; where it is silent, decide as a designer would and add the rule there. Text on the page exists in English and Chinese (`web/text.js`, `src/text.ts`); both READMEs change together.
 
 Trips and alerts are not built here. They belong to a separate plug-in that uses `src/index.ts`.
 

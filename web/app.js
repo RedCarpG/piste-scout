@@ -23,6 +23,8 @@ const S = {
   part: Object(saved.part),
   /** Resort -> stops of the route, see src/route.ts. */
   stops: Object(saved.stops),
+  /** 'night', 'day' or 'map'; null follows the computer: day when it is set to light, else night. */
+  look: ['night', 'day', 'map'].includes(saved.look) ? saved.look : null,
   lang: one(['zh', 'en'], saved.lang, defaults.lang, navigator.language.startsWith('zh') ? 'zh' : 'en'),
 };
 let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, day = 0, opened = new Set();
@@ -66,6 +68,16 @@ function parts() {
   $('part').hidden = !data.parts || S.mode === 'route';
   if (!$('part').hidden) choices('part', [...data.entrances.map((e, i) => [i, `${LETTERS[i]} ${e.name}`]), [-1, T.whole]], part(), (i) => { S.part[S.resort] = i; opened = new Set(); enter(); });
 }
+const bright = matchMedia('(prefers-color-scheme: light)'), lookNow = () => S.look ?? (bright.matches ? 'day' : 'night');
+/** Page and mountain in the same look. */
+function dress() {
+  const now = lookNow();
+  document.documentElement.dataset.look = now; mountain?.look(now);
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  choices('look', ['night', 'day', 'map'].map((v) => [v]), now, (v) => { S.look = v; keep(); dress(); });
+  for (const b of $('look').children) { const v = ['night', 'day', 'map'][[...$('look').children].indexOf(b)]; b.className = v; b.title = T.looks[v]; b.setAttribute('aria-label', T.looks[v]); }
+}
+bright.addEventListener('change', dress);
 function chrome() {
   T = TEXT[S.lang];
   document.documentElement.lang = S.lang === 'zh' ? 'zh-CN' : 'en';
@@ -73,7 +85,7 @@ function chrome() {
   $('resort').replaceChildren(...resorts.map((r) => Object.assign(el('option', '', r.name), { value: r.id, selected: r.id === S.resort })));
   tabs('mode', ['pistes', 'route']); document.body.dataset.mode = S.mode;
   tabs('discipline', ['snowboard', 'ski']); tabs('level', ['beginner', 'intermediate', 'advanced']); tabs('colour', ['fit', 'grade']);
-  $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文';
+  $('lang').textContent = S.lang === 'zh' ? 'EN' : '中文'; dress();
   $('hint').textContent = matchMedia('(hover: hover)').matches ? T.hint : T.hintTouch; $('more').textContent = `${T.more} ↓`; $('all').textContent = T.all; $('me').textContent = T.rider; $('colourName').textContent = T.colour;
   for (const [id, name] of [['in', T.zoomIn], ['out', T.zoomOut], ['left', T.turnLeft], ['right', T.turnRight], ['cams', T.camsOnMap]]) { $(id).setAttribute('aria-label', name); $(id).title = name; }
   $('cams').setAttribute('aria-pressed', camsOn());

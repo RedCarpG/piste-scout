@@ -3,18 +3,22 @@
 
 /**
  * For the shaders of the mountain, the trees and the sky. storm: how bad it is from 0 to 1, the height below which it rains, the height of the clouds, and the distance the camera looks from; metres.
+ * look: 0 for night, 1 for day, 2 for the printed map.
  * sky(y): the colour of the sky at a height of view. air(colour, place, distance): what is left of a colour through the air. wet(height): 1 where it rains.
  */
-export const AIR = `uniform vec4 storm;
-const vec3 GREY=vec3(.128,.152,.196);
-vec3 sky(float y){ return mix(mix(vec3(.060,.092,.158),vec3(.014,.022,.045),smoothstep(-.02,.42,y)),mix(GREY,vec3(.062,.076,.106),smoothstep(.0,.5,y)),storm.x); }
+export const AIR = `uniform vec4 storm; uniform int look;
+#define GREY (look==0?vec3(.128,.152,.196):look==1?vec3(.64,.68,.74):vec3(.84,.83,.80))
+vec3 sky(float y){
+  if(look==2) return mix(vec3(.945,.93,.885),GREY,storm.x*.6);
+  if(look==1) return mix(mix(vec3(.74,.84,.96),vec3(.33,.55,.86),smoothstep(-.02,.42,y)),mix(GREY,vec3(.52,.57,.64),smoothstep(.0,.5,y)),storm.x);
+  return mix(mix(vec3(.040,.062,.110),vec3(.008,.013,.028),smoothstep(-.02,.42,y)),mix(GREY,vec3(.062,.076,.106),smoothstep(.0,.5,y)),storm.x); }
 float wet(float y){ return storm.x*smoothstep(storm.y+90.,storm.y-90.,y); }
 vec3 air(vec3 c,vec3 w,float d){
   if(storm.x<=0.) return c;
   float g=dot(c,vec3(.25,.6,.15)),haze=1.-exp(-pow(d/storm.w*.6,3.));
   float rag=sin(w.x*.0023+1.7*sin(w.z*.0011))*sin(w.z*.0031+1.3*sin(w.x*.0017))+.4*sin(w.x*.0083+w.z*.0061);
   float cloud=.82*smoothstep(-160.,300.,w.y-storm.z+110.+170.*rag);
-  c=mix(c,g*vec3(.86,.98,1.14)*.74+.022,.72*storm.x);
+  c=mix(c,g*vec3(.86,.98,1.14)*(look==0?.74:.9)+.022,.72*storm.x);
   return mix(c,GREY*1.08,max(haze,cloud)*storm.x);
 }`;
 
