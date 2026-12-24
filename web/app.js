@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { createDetails } from './details.js';
 import { createMountain } from './mountain.js';
+import { sheet } from './next.js';
 import { TEXT } from './text.js';
 import { falls } from './weather.js';
 
@@ -864,6 +865,8 @@ $('more').onclick = () => glide($('stats'));
 $('bare').onclick = () => only(!bare);
 $('fold-key').onclick = () => { S.noKey = !S.noKey; keep(); panels(); }; $('fold-list').onclick = () => { S.noList = !S.noList; keep(); panels(); };
 if (!mountain) $('camera').hidden = $('key').hidden = $('fold-key').hidden = true;
+// On trial, ?next on a phone: the mountain fills the screen and the rest is on a sheet. See web/next.js.
+const deck = document.documentElement.dataset.next !== undefined && mountain ? sheet(() => mountain, () => T.sheet) : null;
 load();
 // ?test in the address runs the same moves on every device and says how fast the pictures came, to be copied and sent. See web/test.js.
 if (new URLSearchParams(location.search).has('test')) import('./test.js').then((m) => m.run(() => mountain, () => T.test, () => document.body.dataset.ready === S.resort && !covered), console.warn);
@@ -871,7 +874,7 @@ if (new URLSearchParams(location.search).has('test')) import('./test.js').then((
 // One entry of the history stands for "something is open"; it is taken away again when everything was closed by hand.
 const fingers = matchMedia('(max-width: 760px), (pointer: coarse)');
 let held = history.state?.open === 1, undoing = false;
-const openNow = () => $('about').open || live !== null || topic !== null || picked !== null || bare;
+const openNow = () => $('about').open || live !== null || topic !== null || picked !== null || bare || deck?.at === 'full';
 function remember() {
   if (!fingers.matches || undoing) return;
   if (openNow() && !held) { history.pushState({ open: 1 }, ''); held = true; }
@@ -880,7 +883,7 @@ function remember() {
 addEventListener('popstate', () => {
   held = history.state?.open === 1;
   if (undoing) { undoing = false; return; }
-  if ($('about').open) $('about').close(); else if (live !== null) unwatch(); else if (topic !== null) choose(topic); else if (picked !== null) leave(); else if (bare) only(false);
+  if ($('about').open) $('about').close(); else if (live !== null) unwatch(); else if (topic !== null) choose(topic); else if (deck?.at === 'full') deck.rest('half'); else if (picked !== null) leave(); else if (bare) only(false);
   remember();
 });
 for (const kind of ['click', 'pointerup', 'keyup']) addEventListener(kind, () => { setTimeout(remember, 0); setTimeout(remember, 400); }, true);
