@@ -283,7 +283,7 @@ void main(){
   if(off>1.) discard;
   float a=col.a*(1.-smoothstep(1.-max(1.4/wide,feather),1.,off)); vec3 c=col.rgb;
   // The sign for a cable on a printed map: a fine line with short strokes across it.
-  if(ticks>0.){ float s=exp2(ceil(log2(m*ticks))),k=abs(fract(t/s)-.5)*s/m,h=abs(x)*wide; a*=max(1.-smoothstep(.5,1.3,k),1.-smoothstep(.45,1.2,h)); }
+  if(ticks>0.){ float s=exp2(ceil(log2(m*ticks))),k=abs(fract(t/s)-.5)*s/m,h=abs(x)*wide; a*=max(1.-smoothstep(.6,1.5,k),1.-smoothstep(.8,1.6,h)); }
   // Dots and arrows keep about the same size on the screen: their spacing doubles as the view moves away.
   if(dots>0.){ float s=exp2(ceil(log2(m*dots))); a*=1.-smoothstep(-.6,.6,abs(fract(t/s)-.5)*s/m-s/m*.24); }
   if(arrows>0.){ float s=exp2(ceil(log2(m*arrows))),k=abs(fract((t+abs(x)*wide*m*.7)/s)-.5)*s/m; c=mix(c,c*.18,.75*(1.-smoothstep(.7,1.7,k))*smoothstep(4.5,7.,wide)*(1.-smoothstep(.55,.75,abs(x)))); }
@@ -800,8 +800,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     for (const [id, r] of open) stroke(r, colourOf(id), soft(id), thin(id), { ...shape(id), flow: best(id) ? 1 : 0.4, live: 0.25, feather: 0.2, behind: 0.15 * soft(id) });
     moving ||= open.length > 0 || style.lifts.size > 0;
     for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 1.7, { metres: HALF * 0.6, feather: 0.35, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id) }); }
-    // A lift is a cable: thin and straight, with a soft shadow in place of an edge. On the printed map it is the map-maker's sign, a fine line with strokes across it.
-    for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); if (dress === 2) { stroke(l, PAPER, 0.8 * dim, 0.6, { extra: near ? 1.2 : 3.6 }); stroke(l, LIFT, dim, 0.6, { extra: near ? 0 : 2.4, ticks: near ? 0 : 9, behind: 0.3 * dim }); } else { stroke(l, NIGHT, 0.3 * dim, 0.75, { extra: 2.2, feather: 0.8 }); stroke(l, LIFT, (near ? 0.7 : 1) * dim, near ? 0.5 : 0.75, { behind: 0.3 * dim }); } }
+    // A lift is a cable: straight and firm, with an edge that sets it off from snow, trees and pistes alike: light by day, dark by night. From near, where its pylons and cabins show, it is thin again.
+    // On the printed map it is the map-maker's sign, a line with strokes across it.
+    for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); if (dress === 2) { stroke(l, PAPER, 0.8 * dim, 0.6, { extra: near ? 1.2 : 3.6 }); stroke(l, LIFT, dim, 0.6, { extra: near ? 0 : 2.4, ticks: near ? 0 : 9, behind: 0.3 * dim }); } else { const w = near ? 0.6 : 1.3; stroke(l, dress ? [1, 1, 1] : NIGHT, (dress ? 0.85 : 0.8) * dim, w, { extra: near ? 1 : 1.6, feather: 0.4 }); stroke(l, LIFT, dim, w, { behind: 0.3 * dim }); } }
     // From afar, where no cabin can be seen, faint beads climb every open lift, slowly.
     if (!near) for (const [id, l] of lifts) if (style.lifts.get(id) && !chosen.ids.includes(id)) stroke(l, dress ? LIFT : [1, 0.95, 1], (dress ? 0.95 : 0.8) * soft(id), dress ? 2.5 : 1.9, { beads: 13, live: 0.125 });
     const over = pointed && !chosen.ids.includes(pointed) ? lineOf(pointed) : null;
