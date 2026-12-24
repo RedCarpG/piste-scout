@@ -808,7 +808,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     machinery(storm);
     // Loose snow, when there is wind to carry it: less of it while more falls, and none where it rains up to the top. A printed map has no weather of its own.
-    if (gusts && !(sky && !sky.snowCm) && dress !== 2 && (style.snow?.depth?.[1] ?? 1) > 0) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); air_.blow((u) => { share(storm, closeup(), h)(u); gl.uniform1i(u.heights, 0); gl.uniform1f(u.cell, relief.step); }, clock, gusts * (sky ? 0.6 : 1), blows, phone() || slow ? 0.5 : 1); moving = true; }
+    if (gusts && !(sky && !sky.snowCm) && dress !== 2 && (style.snow?.depth?.[1] ?? 1) > 0) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); air_.blow((u) => { share(storm, closeup(), h)(u); gl.uniform1i(u.heights, 0); gl.uniform1f(u.cell, relief.step); }, clock, gusts * (sky ? 0.6 : 1), blows, slow ? 0.5 : 1); moving = true; }
 
     const { GOLD, WARN, PALE, LIFT, HERE, NIGHT, MIST } = TONES[dress], GRADES = SIGNS[+(dress > 0)];
     const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); gl.uniform1f(P.line.u.space, spacing(h)); gl.uniform3f(P.line.u.mist, ...MIST); };

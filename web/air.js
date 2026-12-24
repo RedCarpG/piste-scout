@@ -28,10 +28,10 @@ void main(){
   float turns=8.+floor(s.y*6.),age=fract(time*turns/${LOOP}.+s.x),swing=6.2832*(time*(1.+floor(s.w*3.))/${LOOP}.+home.x*.0013+home.z*.0009);
   vec3 blow=vec3(wind.x,0,wind.y),cross_=vec3(-wind.y,0,wind.x); float way=age*mix(70.,340.,force)*(.5+.8*s.y);
   vec3 p=home.xyz+cross_*((s.z-.5)*36.+age*12.*sin(swing+s.x*9.))+blow*way+vec3(0,4.+(grain>.5?16.*s.w:30.)*age-34.*age*age*(.6+.8*s.x)+3.*sin(swing*2.+s.y*20.)*age,0);
-  float d=distance(p,eye),pixel=unit*d,real=grain>.5?.28:mix(7.,mix(30.,58.,force),sqrt(age)),size=max(real,(grain>.5?.65:1.)*pixel);
+  float d=distance(p,eye),pixel=unit*d,real=grain>.5?.28:mix(9.,mix(30.,84.,force),sqrt(age)),size=max(real,(grain>.5?.65:1.)*pixel);
   // It comes in gusts, not everywhere at once.
   float gust=.35+.65*smoothstep(-.5,.9,sin(swing)); near=d;
-  a=home.w*force*gust*smoothstep(0.,.05,age)*pow(1.-age,1.5)*(1.-gone(p))*smoothstep(40.,260.,d)*(grain>.5?min(1.,real/size*2.)*smoothstep(5200.,2000.,d):mix(.36,.62,force)*min(1.,real/size));
+  a=home.w*force*gust*smoothstep(0.,.05,age)*pow(1.-age,1.5)*(1.-gone(p))*smoothstep(40.,260.,d)*(grain>.5?min(1.,real/size*2.)*smoothstep(5200.,2000.,d):mix(.36,.72,force)*min(1.,real/size));
   vec3 to=normalize(eye-p),long_=normalize(blow+vec3(0,.05,0)),wide=normalize(cross(to,long_)+vec3(0,1e-4,0));
   p+=long_*q.x*size*(grain>.5?3.5:2.1)+wide*q.y*size; gl_Position=a>.004?m*vec4(p,1):vec4(2,2,2,1); }`, `
 in vec2 q; in float a,near; flat in float grain,seed; out vec4 o; ${AIR}
@@ -48,12 +48,12 @@ layout(location=0) in vec4 s; uniform mat4 m; uniform vec3 eye; uniform vec2 win
 float h(vec2 p){ vec2 g=(p+side*.5)/cell; ivec2 i=ivec2(g); vec2 f=g-vec2(i); return mix(mix(texelFetch(heights,i,0).r,texelFetch(heights,i+ivec2(1,0),0).r,f.x),mix(texelFetch(heights,i+ivec2(0,1),0).r,texelFetch(heights,i+1,0).r,f.x),f.y); }
 void main(){
   q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; seed=s.w; vec2 across=vec2(-wind.y,wind.x);
-  float turns=11.+floor(s.w*7.),age=fract(time*turns/${LOOP}.+s.z),long_=mix(16.,46.,force)*(.6+.8*s.w);
+  float turns=11.+floor(s.w*7.),age=fract(time*turns/${LOOP}.+s.z),long_=mix(18.,64.,force)*(.6+.8*s.w);
   vec2 mid=s.xy+wind*(age-.5)*mix(60.,240.,force)+across*7.*sin(age*5.+s.z*40.),p=mid+wind*q.x*long_;
-  vec3 at=vec3(p.x,h(p),p.y); float d=distance(at,eye),pixel=unit*d,real=mix(3.,8.,fract(s.z*7.1)),size=max(real,.9*pixel);
+  vec3 at=vec3(p.x,h(p),p.y); float d=distance(at,eye),pixel=unit*d,real=mix(3.,8.,fract(s.z*7.1)),size=max(real,1.7*pixel);
   // A front of wind crosses the slope; between two of them it is quiet.
   float front=smoothstep(-.1,.9,sin(6.2832*(time*5./${LOOP}.-dot(mid,wind)*.0011)+1.4*sin(dot(mid,across)*.0031)));
-  a=force*front*sin(3.1416*age)*(1.-gone(at))*smoothstep(60.,300.,d)*min(1.,pow(real/size,.7))*.85;
+  a=force*front*sin(3.1416*age)*(1.-gone(at))*smoothstep(60.,300.,d)*min(1.,pow(real/size,.45))*.95;
   // Along the ground, a little towards the camera so it does not cut it.
   vec3 to=normalize(eye-at),run=normalize(vec3(wind.x,(h(mid+wind*8.)-h(mid-wind*8.))/16.,wind.y)); at.y+=1.5; at+=normalize(cross(to,run))*q.y*size+to*min(d*.05,22.);
   gl_Position=a>.004?m*vec4(at,1):vec4(2,2,2,1); }`, `
