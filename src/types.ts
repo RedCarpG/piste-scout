@@ -125,6 +125,8 @@ export interface TerrainLift {
   oneWay: boolean;
   /** Always from the bottom up. */
   line: LonLat[];
+  /** Where its pylons stand, from OpenStreetMap; missing where none are mapped (`scripts/build-pylons.ts`). */
+  pylons?: LonLat[];
 }
 export interface TerrainFile {
   resort: string;

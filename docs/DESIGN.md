@@ -38,11 +38,13 @@ On the mountain:
 
 | Line | Width | Notes |
 |---|---|---|
-| Open piste | 5 m on the ground, never under 2.1 px (1.6 px for pistes that neither suit nor are graded); 55% of that on a phone | A darker edge under every open piste keeps crossings clean. Arrows point downhill once the line is wide enough |
-| What to avoid | drawn over its piste, only along the flat or steep part | |
-| Lift | 1 px, straight, with a round station at both ends | Always thinner than a piste |
+| Open piste | A faint track, 12.5 m wide on the ground for pistes that suit or are graded (never under 3.2 px) and 8 m for the rest (2.2 px), the same on a phone. Bright arrowheads run down it, one place further every second | Borrowed from the guide line of a racing game: the light shows which way is down. No solid colour. A soft shadow sets it on the ground; by night the light of the pistes that suit also falls on the snow. The track fades as the view comes near, where the snow itself shows the piste. On a small screen the arrowheads shrink to moving dashes |
+| What to avoid | a soft-edged line over its piste, only along the flat or steep part | |
+| Lift | A fine cable, 0.75 px, with a round station at both ends and a soft shadow; on the printed map the map-maker's sign, a fine line with short strokes across it | From near, the lift itself appears as small models at real size: stations, pylons where the map has them, cabins or chairs going up on one side and down on the other at the pace of a real lift. A closed lift stands still |
 | Closed | 1.1 px, dotted | |
-| Chosen | 2.6 px with a white edge, drawn on over a second | Pointed at: the same, at once |
+| Chosen, pointed at, the route | a firm line with an edge: 2.6 px with a white edge, drawn on over a second (pointed at: at once); the route 3 px | |
+
+Motion: about twelve pictures a second and only while the map is in sight; none when the system asks for reduced motion, where the arrowheads stand still.
 
 Lines far behind what is looked at fade towards the air of the look, as the mountain does.
 
