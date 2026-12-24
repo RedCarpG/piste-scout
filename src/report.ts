@@ -8,7 +8,7 @@ import { crowdText, fitText } from './text.ts';
 import { placeOfLifts, places } from './places.ts';
 import { entranceLifts } from './route.ts';
 import { NOTICE, noticeText, notices } from './notices.ts';
-import { gust, sky } from './sky.ts';
+import { gust, sky, windFrom } from './sky.ts';
 import { transit } from './transit.ts';
 import type { Lang } from './text.ts';
 import type { Difficulty, Grooming, OpenState, PisteStatus, Resort, Snapshot, Sourced, TerrainFile, TerrainPiste } from './types.ts';
@@ -81,7 +81,7 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     avalanche: { origin: origin(s.avalanche), data: s.avalanche.ok ? s.avalanche.data : null },
     weather: { origin: origin(s.weather), data: s.weather.ok ? s.weather.data : null },
     /** What falls this hour, or null. */
-    sky: sky(s.weather, r.baseM, r.summitM), gustKmh: gust(s.weather),
+    sky: sky(s.weather, r.baseM, r.summitM), gustKmh: gust(s.weather), windFromDeg: windFrom(s.weather),
     /** Gusts from here on are marked: high lifts may stop. */
     gustLimitKmh: NOTICE.gustKmh,
     detail: origin(s.detail),

@@ -1,7 +1,7 @@
 // The mountain at night: real terrain, contour lines, and pistes drawn by how well they suit the rider.
 // Plain WebGL 2. The mountain is only drawn when something changed.
 
-import { blowing, createAir, crests } from './air.js';
+import { blowing, createAir, crests, heading, slopes } from './air.js';
 import { createScene, FINER, readScene } from './scene.js';
 import { AIR, createWeather, strength } from './weather.js';
 
@@ -167,7 +167,8 @@ void main(){
   vec3 tar=mix(vec3(.10,.115,.15),vec3(.30,.35,.44),smoothstep(.45,.8,noise(w.xz*.21)*.6+noise(w.xz*.9)*.4))*(.45+.75*lit); c=mix(c,tar,road);
   c=mix(c,vec3(.56,.68,.88),max(iso(l.x,20.,0.)*.075,iso(l.x,100.,.2)*.22)*(1.-.4*steep));
   c=mix(c*(1.+.22*fine),tree*(1.+.3*close),wood*.88);
-  c*=1.-.36*wet(w.y);
+  // Below the line where snow turns to rain it lies wet: darker and greyer.
+  c=mix(c,mix(vec3(dot(c,vec3(.3,.55,.15))),c,.7)*vec3(.58,.60,.62),wet(w));
   // The brightest snow stays blue instead of running into white.
   if(c.b>.7) c*=(.7+.24*(1.-exp((.7-c.b)/.24)))/c.b;
   // A little mist where it is low and far away.
@@ -186,7 +187,7 @@ void main(){
     c=mix(c,mix(vec3(.40,.42,.47),vec3(.84,.87,.92),smoothstep(.45,.8,noise(w.xz*.21)*.6+noise(w.xz*.9)*.4))*mix(.72,1.,sun),road);
     c=mix(c,mix(vec3(.07,.16,.19),vec3(.26,.40,.28),sun),wood*.92);
     c=mix(c,vec3(.30,.42,.66),max(iso(l.x,20.,0.)*.05,iso(l.x,100.,.2)*.13));
-    c*=1.-.25*wet(w.y);
+    c=mix(c,c*vec3(.55,.62,.70),wet(w));
     c=mix(c,vec3(.74,.83,.95),.55*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   } else {
     // A printed map: paper, soft grey relief, brown contours, pale green wood. No single trees.
@@ -195,6 +196,7 @@ void main(){
     c=mix(c,vec3(.74,.73,.75)*mix(.62,1.02,sh),max(steep*.55,cliff*fine*.6));
     c=mix(c,vec3(1.,.995,.975)*mix(.80,1.04,sh),run*.75); c*=1.-.16*bank; c=mix(c,vec3(.90,.87,.80),road*.8);
     c=mix(c,vec3(.78,.87,.70)*mix(.80,1.03,sh),wood*.85);
+    c*=1.-.12*wet(w);
     c=mix(c,vec3(.58,.37,.20),max(iso(l.x,20.,0.)*.26,iso(l.x,100.,.2)*.62));
   }
   // Single crystals flash where they happen to face the light. Each is about a pixel, whatever the distance, and goes out as the camera moves on.
@@ -238,7 +240,7 @@ void main(){
   c+=mix(vec3(.10,.125,.165)*smoothstep(.55,1.,up),vec3(.17,.20,.25)*smoothstep(.1,.9,up),fresh)*(1.-.6*at.w);
   if(look==1) c=mix(vec3(.05,.13,.16),vec3(.25,.40,.27),lit)*mix(.6,1.25,up)*mix(.85,1.15,tree.y)+vec3(.5)*smoothstep(.75,1.,up)*fresh; else c*=.76;
   vec3 a=w-eye; c=mix(c,look==1?vec3(.74,.83,.95):vec3(.057,.085,.14),(look==1?.55:.42)*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
-  c=air(c*(1.-.3*wet(w.y)),w,d); c=mix(c,sky(a.y/d),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8));
+  c=air(c*(1.-.3*wet(w)),w,d); c=mix(c,sky(a.y/d),max(smoothstep(.28,.487,length(w.xz)/side),smoothstep(.9,1.7,d/side)*.8));
   gl_Position=m*vec4(w,1);
 }`, `
 in vec3 c; out vec4 o; void main(){ o=vec4(c,1); }`];
@@ -350,9 +352,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
-  let dress = 0, scene = null, mask = null, tiles = null, known_ = null, gear = null, near = false, moving = false, calm = true, clock = 0, timed = false, before = null, kept = false, air_ = null, lamps = null, lit = null, gusts = 0;
+  let dress = 0, scene = null, mask = null, tiles = null, known_ = null, gear = null, near = false, moving = false, calm = true, clock = 0, timed = false, before = null, kept = false, air_ = null, lamps = null, lit = null, gusts = 0, blows = heading(null), loose = {};
   let surface, lines, squares = [], signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
-  const start = () => { P = { terrain: program(TERRAIN), split: program(SPLIT(TERRAIN)), closer: program(SPLIT(CLOSER)), stars: program(STARS), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; before = null; air_ = createAir(gl, program); };
+  const start = () => { P = { terrain: program(TERRAIN), split: program(SPLIT(TERRAIN)), closer: program(SPLIT(CLOSER)), stars: program(STARS), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; before = null; air_ = createAir(gl, program); loose = {}; };
   start();
 
   function upload(target, data) { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); }
@@ -519,9 +521,16 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   }
   /** The corners of the finer ground: west, north, east and south. Where a resort has none, everything counts as inside. */
   const inset = () => (detail ? [detail.x, detail.z, detail.x + (detail.w - 1) * detail.cell, detail.z + (detail.h - 1) * detail.cell] : [-1e6, -1e6, 1e6, 1e6]);
+  /** Where the wind finds loose snow: off the ridges that lie across it, and over open slopes. Without wind it is not looked for. */
+  function loosen() {
+    const from = `${blows}`; if (!gusts || !relief || (loose.relief === relief && loose.detail === detail && loose.from === from)) return;
+    loose = { relief, detail, from };
+    air_.ridges(detail ? crests(relief.h, N, relief.step, 500, blows, inset()).map(([x, y, z, sharp]) => [x, y + Math.max(0, gap(x, z)), z, sharp]) : [], 16);
+    air_.drifts(detail ? slopes(relief.h, N, relief.step, 700, inset(), (x, z) => { const i = Math.round((x - detail.x) / detail.cell), j = Math.round((z - detail.z) / detail.cell); return Math.abs(detail.pairs[2 * (j * detail.w + i) + 1] ?? 0) < 1; }) : [], 6);
+  }
   /** Puts the finer grid on the graphics card, or an empty one while there is none. */
   function refine() {
-    layOut(); furnish(); plant(); lamps = null; air_.ridges(detail ? crests(relief.h, N, relief.step, 500, inset()).map(([x, y, z, sharp]) => [x, y + Math.max(0, gap(x, z)), z, sharp]) : [], 16);
+    layOut(); furnish(); plant(); lamps = null; loosen();
     gl.deleteTexture(ground_); ground_ = detail ? texture(detail.w, detail.h, detail.pairs) : texture(1, 1, new Float32Array(2));
     if (!detail) return;
     // Smaller copies, each point the mean of four: seen from afar the fine one would flicker.
@@ -798,8 +807,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     falling.bring(!!sky);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     machinery(storm);
-    // Snow off the ridges, when there is wind and snow to carry. While it snows the air is full already, and a printed map has no weather of its own.
-    if (gusts && !sky && dress !== 2 && (style.snow?.depth?.[1] ?? 1) > 0) { air_.blow(share(storm, closeup(), h), clock, gusts, phone() || slow ? 0.5 : 1); moving = true; }
+    // Loose snow, when there is wind to carry it: less of it while more falls, and none where it rains up to the top. A printed map has no weather of its own.
+    if (gusts && !(sky && !sky.snowCm) && dress !== 2 && (style.snow?.depth?.[1] ?? 1) > 0) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); air_.blow((u) => { share(storm, closeup(), h)(u); gl.uniform1i(u.heights, 0); gl.uniform1f(u.cell, relief.step); }, clock, gusts * (sky ? 0.6 : 1), blows, phone() || slow ? 0.5 : 1); moving = true; }
 
     const { GOLD, WARN, PALE, LIFT, HERE, NIGHT, MIST } = TONES[dress], GRADES = SIGNS[+(dress > 0)];
     const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); gl.uniform1f(P.line.u.space, spacing(h)); gl.uniform3f(P.line.u.mist, ...MIST); };
@@ -1038,7 +1047,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       next();
     }
     if (!sky || !falling) return;
-    falling.draw(now, sky, eye, camera.far, (phone() ? 18_000 : 42_000) * few, { known: known(), wide: relief.side, look: dress });
+    falling.draw(now, sky, eye, camera.far, (phone() ? 18_000 : 42_000) * few, { known: known(), wide: relief.side, look: dress, to: blows });
     if (still.matches || !visible) return;
     // Fewer of them where the pictures come too slowly.
     const gap = now - aired; aired = now; pace = gap < 250 ? pace * 0.95 + gap * 0.05 : 0;
@@ -1207,8 +1216,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     /** 'night', 'day' or 'map': how the mountain and the lines are painted. */
     look(name) { dress = Math.max(0, LOOKS.indexOf(name)); kick(); },
     /** What falls, as in src/sky.ts, with `cloudM`, the height of the clouds; null for nothing. */
-    /** what: what falls, or null; gustKmh: gusts at the top, or null when unknown. */
-    weather(what, gustKmh = null) { sky = what; gusts = blowing(gustKmh); kick(); },
+    /** what: what falls, or null; gustKmh: gusts at the top; fromDeg: where the wind comes from; null when unknown. */
+    weather(what, gustKmh = null, fromDeg = null) { sky = what; gusts = blowing(gustKmh); blows = heading(fromDeg); if (air_ && relief) loosen(); kick(); },
     get camera() { return { ...camera }; },
     project: (id) => { const r = lineOf(id); return project(r.path[r.path.length >> 1]); },
   };

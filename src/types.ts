@@ -78,6 +78,8 @@ export interface Hour {
   snowfallCm: number | null;
   rainMm: number | null;
   gustKmh: number | null;
+  /** Where the wind comes from, in degrees: 0 north, 90 east. */
+  windFromDeg: number | null;
   freezingLevelM: number | null;
   visibilityM: number | null;
 }

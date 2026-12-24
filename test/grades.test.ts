@@ -5,7 +5,7 @@ import { RESORTS } from '../src/resorts.ts';
 import type { Hour } from '../src/types.ts';
 
 const status = { state: 'open' as const, snowSummitCm: 89, snowBaseCm: 66, lastSnowfall: null, liftsOpen: 12, liftsTotal: 17, pistesOpen: 41, pistesTotal: 45 };
-const hour = (snowfallCm: number): Hour => ({ time: '', tempC: 0, snowfallCm, rainMm: 0, gustKmh: 0, freezingLevelM: null, visibilityM: null });
+const hour = (snowfallCm: number): Hour => ({ time: '', tempC: 0, snowfallCm, rainMm: 0, gustKmh: 0, windFromDeg: null, freezingLevelM: null, visibilityM: null });
 
 test('grades: steps for each figure', () => {
   const g = grades(status, { level: 2, massif: null, validUntil: null, bands: [] }, [hour(6), hour(6)], 'busy');
