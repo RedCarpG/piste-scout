@@ -284,6 +284,11 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 #sources { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 18px var(--edge) 30px; color: var(--dim); font-size: 13px; }
 #sources a { color: inherit; }
 
+/* A low window has no room for the whole key above what is chosen: the signs of the lifts say what they are by themselves. */
+@media (max-height: 880px) and (min-width: 761px) {
+  #key { width: 500px; }
+  #legend li:has(.ride) { display: none; }
+}
 @media (max-height: 820px) and (min-width: 761px) {
   #key { top: 116px; }
   header:has(#message:not(:empty)) ~ #key { top: 140px; }
