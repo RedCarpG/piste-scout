@@ -1206,18 +1206,23 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   for (const e of [canvas, ...panels]) resized.observe(e);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
 
+  let ahead = null;
+  const readFine = async (resort) => {
+    const d = await readDetail(`terrain/${resort}.detail.gz`);
+    if (d) d.scene = await readScene(`terrain/${resort}.scene.gz`, d.w, d.h).catch((e) => { console.warn(e); return null; });
+    return d;
+  };
   return {
-    read: (resort, heard) => readRelief(`terrain/${resort}.relief.gz`, heard),
+    /** The heights of a resort. The finer part is asked for at the same moment, so that it is not a second wait. */
+    read(resort, heard) { ahead = { resort, fine: readFine(resort) }; ahead.fine.catch(() => {}); return readRelief(`terrain/${resort}.relief.gz`, heard); },
     /** Shows another resort, with what read() gave. `next` as in show(). */
     load(t, first, next, r) {
       relief = r; terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
       pointed = null; held = new Map(); build(); measure(); camera = home(); kick();
-      // The mountain is there already; the finer part follows when it has arrived.
-      readDetail(`terrain/${t.resort}.detail.gz`).then(async (d) => {
-        if (!d) return;
-        d.scene = await readScene(`terrain/${t.resort}.scene.gz`, d.w, d.h).catch((e) => { console.warn(e); return null; });
-        if (terrain === t) { detail = d; if (d.scene) clearHouses(d.scene.houses); refine(); kick(); }
-      }, (e) => console.warn(e));
+      // The mountain is there already; the finer part follows when it has arrived. The promise says when, for whoever keeps the picture covered until then.
+      const fine = ahead?.resort === t.resort ? ahead.fine : readFine(t.resort);
+      ahead = null;
+      return fine.then((d) => { if (d && terrain === t) { detail = d; if (d.scene) clearHouses(d.scene.houses); refine(); kick(); } }, (e) => console.warn(e));
     },
     /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; place: { arrive, leave }, each [{ id, from, to, open }], what leads to a chosen place and away from it, or null; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
     show(next) { style = next; kick(); },
