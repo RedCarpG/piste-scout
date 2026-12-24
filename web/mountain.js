@@ -845,21 +845,6 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
    */
   /** Signs that stand beside their place and may move a little to stay visible. */
   const stands = (kind) => kind === 'camera' || kind === 'halt';
-  /** Where the signpost to a place far outside the map stands: on the skyline above it, else at the edge of the picture on that side. Null when there is no room. */
-  function signpost({ at, text }, w, h, small) {
-    const [x, z] = relief.place(at), k = 40_000 / Math.hypot(x, z), far = [x * k, 1500, z * k], v = sub(far, eye.at), ahead = dot(v, eye.z) < 0, p = project(far);
-    const long = widthOf(text, false) + 68, low = small ? 106 : 60, high = h * 0.7, wish = clamp(ahead ? p[1] : h * 0.36, low, high);
-    const middle = ahead ? p[0] : dot(v, eye.x) > 0 ? w * 2 : -w;
-    // Where a panel leaves no room, just below or above it.
-    const ys = [wish, ...blocked.flatMap(([, b, , d]) => [d + 14, b - 14]).filter((y) => y >= low && y <= high).sort((a, b) => Math.abs(a - wish) - Math.abs(b - wish))];
-    for (const y of ys) {
-      let [left, right] = [8, w - 8];
-      for (const [a, b, c, d] of blocked) if (b < y + 14 && d > y - 14) { if (a + c < w) left = Math.max(left, c); else right = Math.min(right, a); }
-      if (right - left < long) continue;
-      return { x: clamp(middle - long / 2, left, right - long), y, long, turn: middle - long / 2 < left ? -90 : middle + long / 2 > right ? 90 : 0 };
-    }
-    return null;
-  }
   function names(rest = false) {
     const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], count = new Map(), seen = camera_();
     rest ||= !held.size || seen === stood; stood = seen; signs = [];
@@ -873,15 +858,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     const first = ({ n, on }) => (on ? 0 : n.letter || n.kind === 'halt' ? 1 : small && n.number ? 2 : 3);
     all.sort((a, b) => first(a) - first(b) || !!b.was?.shown - !!a.was?.shown || a.i - b.i);
     const keep = new Map([...tags.children].map((e) => [e.dataset.key, e])), now = new Map(), out = [];
-    for (const { n: item, key, on, at: over } of all) {
-      const post = item.away && signpost(item, w, h, small);
-      if (!post) continue;
-      taken.push([post.x - 6, post.y - 17, post.x + post.long + 6, post.y + 17]);
-      signs.push({ id: item.id, x: post.x, y: post.y, to: post.x + post.long, half: 14 });
-      out.push([item, key, post.x, post.y - 14, on, true, over && !on, true, post.turn]);
-    }
     for (const { n: item, key, was, on, at: over } of all) {
-      if (item.away) continue;
       const { text, ids = [], kind, at, part, number, letter, icon, minor } = item, forced = on || over;
       // A phone shows the whole mountain in a few centimetres: names there wait until it is closer.
       const wanted = !(minor && !on && camera.far > (small ? CLOSE : 3000)) && !(small && !on && !letter && !number && !item.always && !stands(kind) && camera.far > 5600);
@@ -922,17 +899,15 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     }
     held = now;
     // One element for each name, which only changes its look, so that it can fade.
-    const elements = out.map(([{ text, kind, grade, number, letter, icon }, key, x, y, on, open, over, shown, turn]) => {
+    const elements = out.map(([{ text, kind, grade, number, letter, icon }, key, x, y, on, open, over, shown]) => {
       const s = keep.get(key) ?? document.createElement('span'), look = [text, kind, grade, number, letter, icon, open].join('|');
       if (s.dataset.look !== look) {
         s.replaceChildren(); s.dataset.key = key; s.dataset.look = look;
         const mark = (c, words = '') => { const e = document.createElement('i'); e.className = c; e.textContent = words; s.append(e); };
         if (letter) mark('pin', letter); else if (number) mark(`number ${kind}`, number);
-        if (kind === 'origin') { mark('board bus'); mark('board train'); } else if (icon) mark(`${kind === 'halt' ? 'board' : 'ride'} ${icon}`); else if (!letter && !number) mark(`grade ${grade ?? ''}`);
+        if (icon) mark(`${kind === 'halt' ? 'board' : 'ride'} ${icon}`); else if (!letter && !number) mark(`grade ${grade ?? ''}`);
         if (open) s.append(text);
-        if (kind === 'origin') mark('way');
       }
-      if (kind === 'origin') s.lastChild.style.rotate = `${turn}deg`;
       s.className = [kind, on && 'on', over && 'over', open ? 'open' : 'bare', !shown && 'off'].filter(Boolean).join(' ');
       s.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
       return s;
