@@ -256,8 +256,8 @@ void main(){
     float sun=smoothstep(.04,.72,lit),high=smoothstep(low+150.,low+1100.,w.y),warm=dusk*(1.-storm.x); sun*=mix(1.,mix(.35,1.,high),warm);
     c=mix(mix(vec3(.47,.60,.86),vec3(.40,.47,.76),warm),mix(vec3(1.,.985,.95),vec3(1.,.80,.64),warm),sun);
     c=mix(c,mix(vec3(.27,.29,.36),mix(vec3(.63,.59,.55),vec3(.72,.50,.39),warm),sun),steep*.8);
-    c=mix(c,mix(vec3(.07,.16,.19),vec3(.26,.40,.28),sun),wood*.3);
-    c=mix(c,mix(vec3(.74,.83,.95),vec3(.66,.68,.86),warm),.55*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
+    c=mix(c,mix(vec3(.07,.16,.19),vec3(.26,.40,.28),sun),wood*.45);
+    c=mix(c,mix(vec3(.74,.83,.95),vec3(.66,.68,.86),warm),.3*smoothstep(low+450.,low-150.,w.y)*smoothstep(1500.,9000.,d));
   } else {
     float sh=smoothstep(-.25,.9,dot(nn,moon));
     c=vec3(.955,.94,.895)*mix(.70,1.05,sh); c=mix(c,vec3(.74,.73,.75)*mix(.62,1.02,sh),steep*.55); c=mix(c,vec3(.78,.87,.70)*mix(.80,1.03,sh),wood*.3);
@@ -1293,7 +1293,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   for (const e of [canvas, ...panels]) resized.observe(e);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
 
-  let ahead = null;
+  let ahead = null, risen = false;
   /** The coarser mountains of a valley that several resorts share (group: its name, '' for none). They arrive when they arrive; until then the rim fades into the sky. */
   const surrounded = (group) => {
     wanted = group.toLowerCase().replace(/[^a-z0-9]+/g, '-'); around = null;
@@ -1311,13 +1311,34 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     /** The heights of a resort. The finer part is asked for at the same moment, so that it is not a second wait. */
     read(resort, heard) { ahead = { resort, fine: readFine(resort) }; ahead.fine.catch(() => {}); return readRelief(`terrain/${resort}.relief.gz`, heard); },
     /** Shows another resort, with what read() gave. `next` as in show(). */
-    load(t, first, next, r, group = '') {
-      relief = r; surrounded(group); terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 };
-      pointed = null; held = new Map(); build(); measure(); camera = home(); kick();
+    load(t, first, next, r, group = '', pass = false) {
+      // Passing: the resort before lies in the same mountains, so the camera stays where it is in them and travels to the new one.
+      const old = pass && relief && camera && around ? { ...camera, x: (camera.x / relief.k + relief.cx - r.cx) * r.k, z: (camera.z / relief.k - relief.cy + r.cy) * r.k } : null;
+      relief = r; if (!old) surrounded(group); terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 }; risen = false;
+      pointed = null; held = new Map(); build(); measure(); camera = home();
+      if (old) { const to = camera; camera = old; fly(to, clamp(1500 + Math.hypot(to.x - old.x, to.z - old.z) / 7, 1800, 3600)); }
+      kick();
       // The mountain is there already; the finer part follows when it has arrived. The promise says when, for whoever keeps the picture covered until then.
       const fine = ahead?.resort === t.resort ? ahead.fine : readFine(t.resort);
       ahead = null;
       return fine.then((d) => { if (d && terrain === t) { detail = d; if (d.scene) clearHouses(d.scene.houses); refine(); kick(); } }, (e) => console.warn(e));
+    },
+    /** Whether a change to a resort of this group can be a journey through mountains both stand in. */
+    passable: (group) => !!around && !!relief && !still.matches && wanted === group.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    /** Up, to where the mountains around are seen, before such a journey. */
+    rise() { if (!relief || risen) return; risen = true; fly({ far: reach(Math.max(camera.far * 1.8, 13_000)), above: Math.max(camera.above, 38) }, 900); },
+    /** How long the camera is still on its way, in milliseconds. */
+    travel: () => (flight ? Math.max(0, flight.at + flight.ms - performance.now()) : 0),
+    /** Down again, when the journey does not take place. */
+    land() { if (relief && risen) { risen = false; fly(home()); } },
+    /** When the finer ground of the resort that read() was last asked for has arrived. */
+    fine: (resort) => (ahead?.resort === resort ? ahead.fine.then(() => {}, () => {}) : Promise.resolve()),
+    /** The picture as it is now, to lay over the next one while that takes its place. */
+    picture() {
+      if (!relief || gl.isContextLost()) return null;
+      cancelAnimationFrame(frame); tick(performance.now());
+      const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0);
+      return c;
     },
     /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; place: { arrive, leave }, each [{ id, from, to, open }], what leads to a chosen place and away from it, or null; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
     show(next) { style = next; kick(); },

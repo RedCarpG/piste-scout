@@ -97,17 +97,21 @@ function unveil() {
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 /** The name of the resort, which is also where another is chosen. It says the one asked for, also while that is still on its way. */
 const named = () => $('resort').replaceChildren(chooser('', T.resort, S.resort, [...Map.groupBy(resorts, (r) => r.group)].map(([name, rs]) => [name, rs.map((r) => [r.id, r.name])]), (v) => { S.resort = v; load(); }));
+/** Whether the resort asked for stands in the same mountains as the one shown, so that the camera can travel there instead of the picture being covered. */
+const near = () => { const to = resorts.find((r) => r.id === S.resort)?.group; return !!to && shown === data?.resort.id && data.resort.group === to && !!mountain?.passable(to); };
+let passing = false;
 function cover() {
   if (!covered) coveredAt = performance.now();
+  passing = near(); if (passing) mountain.rise();
   covered = true; board = shift; got = { code: 1 };
   delete shift.dataset.failed; for (const b of shift.querySelectorAll('button')) b.hidden = true;
   shift.querySelector('strong').textContent = resorts.find((r) => r.id === S.resort)?.name ?? '';
-  shift.setAttribute('aria-hidden', 'false'); document.body.dataset.shifting = ''; named();
+  shift.setAttribute('aria-hidden', 'false'); document.body.dataset.shifting = passing ? 'pass' : ''; named();
   progress('code');
 }
 function uncover() {
   if (!covered) return;
-  covered = false; shift.setAttribute('aria-hidden', 'true');
+  covered = false; passing = false; shift.setAttribute('aria-hidden', 'true'); mountain?.land();
   // Two pictures later the new mountain is on the screen.
   requestAnimationFrame(() => requestAnimationFrame(() => { if (!covered) delete document.body.dataset.shifting; }));
 }
@@ -786,7 +790,9 @@ async function load() {
     if (mine !== turn) return;
     if (staged) progress('relief');
     // The cover is fully there before anything under it changes.
-    if (moving) { await wait(Math.max(0, (calm.matches ? 0 : 300) - (performance.now() - coveredAt))); if (mine !== turn) return; }
+    if (moving) { await wait(Math.max(0, (calm.matches ? 0 : passing ? 950 : 300) - (performance.now() - coveredAt))); if (mine !== turn) return; }
+    // On a journey nothing covers the picture, so the houses and the fine ground are waited for before the new resort takes its place.
+    if (passing && relief) { await Promise.race([mountain.fine(t.resort), wait(8000)]); if (mine !== turn) return; progress('detail'); }
     clearTimeout(word);
     const same = data?.resort.id === d.resort.id, sameRider = same && data.rider.discipline === d.rider.discipline && data.rider.level === d.rider.level, name = picked?.name, id = picked?.runs[0], spot = same && picked?.place && picked;
     let fine = null;
@@ -806,7 +812,13 @@ async function load() {
       }
       way = null; if (S.mode === 'route') { picked = null; checkStops(); }
       reports = new Map([[d.resort.id, d]]); stats(); detail(); notices(); legend(); run(); list();
-      if (relief) { fine = mountain.load(t, d.resort.view, drawing(), relief, d.resort.group); shown = t.resort; }
+      if (relief) {
+        // The picture before lies over the new one and clears: what was drawn finely goes back into the mountains around it.
+        const ghost = passing ? mountain.picture() : null, box = $('mountain').getBoundingClientRect();
+        if (ghost) { ghost.className = 'ghost'; Object.assign(ghost.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }); $('mountain').after(ghost); }
+        fine = mountain.load(t, d.resort.view, drawing(), relief, d.resort.group, !!ghost); shown = t.resort;
+        if (ghost) { requestAnimationFrame(() => requestAnimationFrame(() => { ghost.style.opacity = 0; })); setTimeout(() => ghost.remove(), 900); }
+      }
       if (S.mode !== 'route') pick(picked, false);
       $('message').textContent = !mountain ? T.noView : d.detail.ok ? '' : T.noStatus;
       makeRoom();
@@ -817,6 +829,8 @@ async function load() {
     // Houses, rock and the fine ground arrive after the heights. Behind a cover they are waited for, though not for ever: the mountain without them is still true.
     if (staged && fine) { await Promise.race([fine, wait(8000)]); if (mine !== turn) return; mountain.now(); }
     if (staged) { progress('detail'); progress('picture'); }
+    // On a journey the words come back when the camera has arrived.
+    if (passing) { await wait(mountain.travel()); if (mine !== turn) return; }
     if (opening) unveil(); else uncover();
     document.body.dataset.ready = S.resort;
     compare(reports);
