@@ -1,3 +1,5 @@
+<img src="web/icon.svg" width="72" alt="">
+
 # Piste Scout
 
 Which pistes are open today, and do they suit your board or skis?
