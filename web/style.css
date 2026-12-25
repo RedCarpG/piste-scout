@@ -533,6 +533,8 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   .row:is(:has(#gates), :has(#halts)) { width: auto; }
   .big b { font-size: 60px; }
   .hill { --tall: 72px; }
+  /* What is off the pistes has more to say than a piste: the words stay, the picture of the slope goes. */
+  #run:has(> h2 .way-off) .figure { display: none; }
 }
 @media (max-height: 880px) and (min-width: 761px) {
   #rides { display: none; }
@@ -548,6 +550,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #part, #who { margin-bottom: 4px; }
   .hill { --tall: 48px; }
   .shades { display: none; }
+  #run:has(> h2 .way-off) .facts > div { display: flex; align-items: baseline; gap: 7px; }
   [data-suit=true] .big b { font-size: 44px; }
 }
 @media (max-width: 1400px) and (min-width: 761px) and (orientation: landscape) {
