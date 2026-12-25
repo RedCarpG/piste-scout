@@ -826,7 +826,7 @@ async function load() {
     if (moving) { await wait(Math.max(0, (calm.matches ? 0 : passing ? 950 : 300) - (performance.now() - coveredAt))); if (mine !== turn) return; }
     // On a journey nothing covers the picture, so the houses and the fine ground are waited for before the new resort takes its place.
     if (passing && relief) {
-      await Promise.race([mountain.fine(t.resort), wait(8000)]); if (mine !== turn) return; progress('detail');
+      await Promise.race([mountain.fine(t.resort), wait(12_000)]); if (mine !== turn) return; progress('detail');
       // The resort that is left keeps its pistes while the camera travels, and goes into the mountains as it arrives; only then does the next one take its place.
       await wait(mountain.toward(relief, d.resort.view, d.resort.group)); if (mine !== turn) return;
     }
