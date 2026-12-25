@@ -69,7 +69,7 @@ Only the map look has them (`web/heights.js`, `heightSigns()` in `web/mountain.j
 | Summit | A small filled triangle in ink with the height below it, so that the number lies on its own mountain and not on what is behind. To the metre where the finer ground is known, to 10 m beyond it |
 | Lift station | The height in ink beside the station. In the whole view only the tops of lifts that climb 250 m or more; within 4.5 km all stations. On a phone only from near. With a part of the resort chosen, only its own |
 
-Each has one fixed place on the ground. Coming nearer adds numbers between those that are there and never moves one. They come last: names, signs and panels take their room first, and a height that is covered fades like a name.
+Each has one fixed place on the ground. Coming nearer adds numbers between those that are there and never moves one. They lie below the veil behind the panels and the title, as the lines do, so towards the edges they pale with the mountain; names and signs, which can be clicked, lie above it. They come last: names, signs and panels take their room first, and a height that is covered fades like a name.
 
 ## Close up
 

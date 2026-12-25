@@ -34,8 +34,8 @@ a { color: var(--dim); }
 #shift[data-pass]:not([data-failed]) { background: none; align-items: end; padding-bottom: 14vh; pointer-events: none; }
 #shift[data-pass]:not([data-failed]) > div { padding: 14px 22px 10px; border-radius: 14px; background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(10px); }
 #shift[data-pass]:not([data-failed]) strong { font-size: 20px; }
-#tags { transition: opacity .4s; }
-[data-shifting] #tags { opacity: 0; }
+:is(#heights, #tags) { transition: opacity .4s; }
+[data-shifting] :is(#heights, #tags) { opacity: 0; }
 @media (max-width: 760px) { #shift[data-pass]:not([data-failed]) { padding-bottom: 14px; } #shift[data-pass]:not([data-failed]) > div { padding: 8px 16px 6px; gap: 6px; width: min(200px, 60vw); } #shift[data-pass]:not([data-failed]) strong { font-size: 16px; } #shift[data-pass]:not([data-failed]) p { display: none; } }
 #shift > div { display: grid; justify-items: center; gap: 14px; width: min(260px, 70vw); text-align: center; }
 #shift strong { font-weight: 300; font-size: 28px; letter-spacing: .02em; }
@@ -166,7 +166,7 @@ body > .picklist.two { display: grid; }
 [data-bare=true] #scene::after { opacity: 0; }
 /* Only the mountain: the canvas covers the window, the page below keeps its place. */
 .wide #scene { z-index: 1; }
-.wide :is(#mountain, #tags, #lens, #shift) { position: fixed; inset: 0; height: 100%; }
+.wide :is(#mountain, #heights, #tags, #lens, #shift) { position: fixed; inset: 0; height: 100%; }
 .wide :is(#scene > header, #live), [data-bare=true] #camera { position: fixed; }
 [data-bare=true] #run { position: fixed; bottom: 14px; width: auto; max-width: 400px; padding: 12px 18px 14px; border-radius: 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair); }
 [data-bare=true] #run :is(.go, .shades) { display: none; }
@@ -573,7 +573,7 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
 @media (max-width: 760px) {
   :root { --edge: 18px; --picture: min(118vw, 60svh); }
   #scene { height: auto; min-height: 0; overflow: visible; padding-top: var(--picture); }
-  #mountain, #tags, #lens, #shift { height: var(--picture); inset: 0 0 auto; }
+  #mountain, #heights, #tags, #lens, #shift { height: var(--picture); inset: 0 0 auto; }
   /* Close up, lines and signs run under the name and the date: the veil is firm behind the two lines of words and lets go below them. */
   #scene::after { inset: 0 0 auto; height: calc(124px + env(safe-area-inset-top, 0px)); background: linear-gradient(rgb(from var(--v) r g b / .92) 0 44%, rgb(from var(--v) r g b / 0)); }
   #scene > header { top: calc(12px + env(safe-area-inset-top, 0px)); right: 18px; }
@@ -599,7 +599,7 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
   #bar[inert] { opacity: 1; visibility: visible; }
   #links { transition: opacity .28s, visibility .28s; }
   [data-bare=true] #links { opacity: 0; visibility: hidden; }
-  .wide :is(#mountain, #tags, #lens, #shift) { z-index: 5; }
+  .wide :is(#mountain, #heights, #tags, #lens, #shift) { z-index: 5; }
   .wide #scene::after { z-index: 5; }
   .wide :is(#scene > header, #links, #camera, #run:not([inert]), #live) { z-index: 6; }
   [data-bare=true] #camera { top: auto; right: 14px; bottom: 18px; }
@@ -690,13 +690,15 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
   --halo: 0 0 2px #f4f1e8, 0 0 4px #f4f1e8, 0 0 9px #f4f1e8, 0 0 14px #f4f1e8c0; }
 [data-look=map] { --line-ink: #7b4216; --board: #f6f3ea; --board-ink: #2a2118; --board-edge: inset 0 0 0 1.5px #2a2118, 0 0 0 1.5px #f4f1e8; }
 [data-look=map] #tags span:not(.on, .over, .gate) { font-style: italic; }
-/* Heights: numbers in the brown of the lines, lying on them; summits and stations upright, in ink. */
-#tags span.height { padding: 0; height: auto; line-height: 1; border-radius: 0; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--line-ink); }
-[data-look=map] #tags span.height { font-style: normal; }
-#tags span.height:is(.main, .summit) { font-size: 14px; }
-#tags span.height:is(.summit, .station) { color: var(--name); }
-#tags span.summit { flex-direction: column; gap: 3px; }
-#tags span.summit::before { content: ""; width: 11px; height: 9px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+/* Heights: numbers in the brown of the lines, lying on them; summits and stations upright, in ink. They are printed on the sheet: the veil behind the panels lies over them (no z-index), so they pale with it. */
+#heights { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#heights span { position: absolute; left: 0; top: 0; display: flex; align-items: center; line-height: 1; white-space: nowrap; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--line-ink); text-shadow: var(--halo); transition: opacity .22s, visibility .22s; }
+#heights .off { opacity: 0; visibility: hidden; }
+@starting-style { #heights span { opacity: 0; } }
+#heights :is(.main, .summit) { font-size: 14px; }
+#heights :is(.summit, .station) { color: var(--name); }
+#heights .summit { flex-direction: column; gap: 3px; }
+#heights .summit::before { content: ""; width: 11px; height: 9px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 [data-look=map] .number:not(.lift, .ok) { --tone: #8a4300; }
 :is([data-look=day], [data-look=map]) .grade.black { background: #10141d; border-color: #10141d; }
 /* The part of the Alps above its resorts. */
@@ -706,7 +708,7 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
 @media (max-width: 760px) {
   [data-next], [data-next] body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   [data-next] #scene { position: fixed; inset: 0; display: block; padding: 0; height: auto; }
-  [data-next] :is(#mountain, #tags, #lens, #shift) { height: 100%; inset: 0; }
+  [data-next] :is(#mountain, #heights, #tags, #lens, #shift) { height: 100%; inset: 0; }
   [data-next] #camera { position: fixed; top: auto; right: 10px; bottom: calc(min(var(--sheet, 104px), 45dvh) + 12px); transition: bottom .3s cubic-bezier(.3, 0, .2, 1), opacity .28s, visibility .28s; }
   [data-next] :is(#left, #right, #out, #in), [data-next] #tools > div:has(#bare) { display: none; }
   [data-next] #camera button { min-height: 44px; }
