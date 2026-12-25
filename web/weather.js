@@ -8,7 +8,9 @@
  * sky(y): the colour of the sky at a height of view. air(colour, place, distance): what is left of a colour through the air.
  * wet(place): 1 where it rains, over a wide and uneven band as on a real mountain.
  */
-export const AIR = `uniform vec4 storm; uniform int look; uniform float dusk;
+export const AIR = `uniform vec4 storm; uniform int look; uniform float dusk; uniform sampler2D behind;
+// What lies beyond the mountain that is shown: the sky, or the coarser mountains around it where the picture of those (behind) has any. at: 0 to 1 across the picture.
+vec3 beyond(vec3 sky_,vec2 at){ vec4 b=textureLod(behind,at,0.); return mix(sky_,b.rgb,b.a); }
 #define GREY (look==0?vec3(.128,.152,.196):look==1?vec3(.64,.68,.74):vec3(.84,.83,.80))
 vec3 sky(float y){
   if(look==2) return mix(vec3(.945,.93,.885),GREY,storm.x*.6);
@@ -88,7 +90,7 @@ uniform highp sampler2D scene,depth; out vec4 o; void main(){ ivec2 at=ivec2(gl_
 // Before it is kept: outside the finer ground the mountain is only known roughly, so there it goes out of focus and into thin haze:
 // the more, the further out, and the larger its rough points are in the picture. What is drawn afterwards, pistes, names and signs, stays sharp.
 const SOFT = [VEIL[0], `
-${WORLD} uniform highp sampler2D scene; uniform int look; uniform vec4 inset; uniform float cell,unit,most; out vec4 o;
+${WORLD} uniform highp sampler2D scene; uniform int look; uniform vec4 inset; uniform float cell,unit,most,thin; out vec4 o;
 float rough(float z,vec2 p){ if(z>=1.) return -1.; vec3 w=eye+(ahead+right*(p.x+lens.z)/lens.x+up*(p.y+lens.w)/lens.y)*away(z); vec2 e=max(inset.xy-w.xz,w.xz-inset.zw); return max(0.,length(max(e,0.))+min(0.,max(e.x,e.y))+200.); }
 void main(){
   ivec2 at=ivec2(gl_FragCoord.xy); vec2 size=vec2(textureSize(scene,0)),uv=gl_FragCoord.xy/size; float z=texelFetch(depth,at,0).r; vec3 c=texelFetch(scene,at,0).rgb;
@@ -105,7 +107,7 @@ void main(){
       c=sum/n;
     }
   }
-  if(!open_) c=mix(c,look==0?vec3(.045,.067,.115):look==1?vec3(.75,.84,.95):vec3(.945,.93,.885),smoothstep(100.,3200.,out_)*(look==2?.6:.42));
+  if(!open_) c=mix(c,look==0?vec3(.045,.067,.115):look==1?vec3(.75,.84,.95):vec3(.945,.93,.885),smoothstep(100.,3200.,out_)*(look==2?.6:.42)*thin);
   o=vec4(c,1);
 }`];
 
@@ -149,12 +151,13 @@ export function createWeather(gl, program) {
      * Ends what open began, and keeps the picture for as long as nothing in it changes.
      * inset: the corners of the finer ground, west, north, east and south in metres; cell: between the points outside it; most: the widest blur in pixels.
      */
-    keep(eye, look, inset, cell, most) {
+    /** thin: how much of the haze outside the finer ground stays, less where mountains are drawn around the resort. */
+    keep(eye, look, inset, cell, most, thin = 1) {
       if (!still) rested(); settle(rest);
       const { p, u } = soft; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, softened); gl.useProgram(p);
       gl.uniform1i(u.scene, 2); gl.uniform1i(u.depth, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, still[1]); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, still[2]); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0);
       gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.right, ...eye.x); gl.uniform3f(u.up, ...eye.y); gl.uniform3f(u.ahead, ...eye.z.map((v) => -v)); gl.uniform4f(u.lens, ...eye.lens); gl.uniform2f(u.ends, ...eye.ends);
-      gl.uniform1i(u.look, look); gl.uniform4f(u.inset, ...inset); gl.uniform1f(u.cell, cell); gl.uniform1f(u.unit, 2 / (eye.lens[1] * height)); gl.uniform1f(u.most, most);
+      gl.uniform1i(u.look, look); gl.uniform4f(u.inset, ...inset); gl.uniform1f(u.cell, cell); gl.uniform1f(u.unit, 2 / (eye.lens[1] * height)); gl.uniform1f(u.most, most); gl.uniform1f(u.thin, thin);
       gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     /** Puts the kept picture, with its depths, under what is drawn next: on the screen, or in the picture that snow and rain fall over. */
