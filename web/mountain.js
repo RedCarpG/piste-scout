@@ -2,6 +2,7 @@
 // Plain WebGL 2. The mountain is only drawn when something changed.
 
 import { blowing, createAir, crests, heading, lowSun, shine, slopes, villages } from './air.js';
+import { MAIN, numbers, stations, summits } from './heights.js';
 import { createScene, FINER, readScene } from './scene.js';
 import { AIR, createWeather, strength } from './weather.js';
 
@@ -217,7 +218,7 @@ void main(){
     c=mix(c,vec3(1.,.995,.975)*mix(.80,1.04,sh),run*.75); c*=1.-.16*bank; c=mix(c,vec3(.90,.87,.80),road*.8);
     c=mix(c,vec3(.78,.87,.70)*mix(.80,1.03,sh),wood*.85);
     c*=1.-.12*wet(w);
-    c=mix(c,vec3(.58,.37,.20),max(iso(l.x,20.,0.)*.26,iso(l.x,100.,.2)*.62));
+    c=mix(c,vec3(.58,.37,.20),max(iso(l.x,20.,0.)*.26,max(iso(l.x,100.,.2)*.62,iso(l.x,500.,1.3)*.85)));
   }
   // Light of a village on the snow around it: strongest on open snow, little on wood and rock.
   if(look==0&&fine>0.){ float g=texture(glow,(w.xz-inset.xy)/(inset.z*(vec2(textureSize(ground,0))-1.))).r; if(g>.004) c+=vec3(1.,.72,.44)*pow(g,1.4)*mix(.62,1.,smoothstep(700.,3200.,d))*(.10+.95*dot(c,vec3(.3,.55,.15)))*(1.-.6*wood)*fine; }
@@ -262,7 +263,7 @@ void main(){
   } else {
     float sh=smoothstep(-.25,.9,dot(nn,moon));
     c=vec3(.955,.94,.895)*mix(.70,1.05,sh); c=mix(c,vec3(.74,.73,.75)*mix(.62,1.02,sh),steep*.55); c=mix(c,vec3(.78,.87,.70)*mix(.80,1.03,sh),wood*.3);
-    c=mix(c,vec3(.58,.37,.20),max(iso(w.y,20.,0.)*.26,iso(w.y,100.,.2)*.62));
+    c=mix(c,vec3(.58,.37,.20),max(iso(w.y,20.,0.)*.26,max(iso(w.y,100.,.2)*.62,iso(w.y,500.,1.3)*.85)));
   }
   // Below the snow the land is bare, and the sea is the sea. Seen from as high as the camera goes between resorts far apart.
   float bare=smoothstep(1000.,350.,w.y),sea=step(w.y,.5);
@@ -424,7 +425,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
   let dress = 0, scene = null, mask = null, tiles = null, known_ = null, gear = null, near = false, moving = false, calm = true, clock = 0, timed = false, before = null, kept = false, air_ = null, lamps = null, lit = null, shone = null, gusts = 0, evening = null, dusk = 0, blows = heading(null), loose = {};
-  let surface, lines, squares = [], signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0;
+  let surface, lines, squares = [], signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0, figured = null, stated = new Map();
   const start = () => { P = { terrain: program(TERRAIN), split: program(SPLIT(TERRAIN)), closer: program(SPLIT(CLOSER)), stars: program(STARS), backdrop: program(BACKDROP), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; before = null; air_ = createAir(gl, program); loose = {}; behind = null; if (around) around.heights = null; if (afar) afar.heights = null; };
   start();
 
@@ -1125,6 +1126,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       out.push([item, key, x, spot_.y - high / 2, on, open, over && !on, shown]);
     }
     held = now;
+    const figures = dress === 2 ? heightSigns(taken, rest, keep) : [];
     // One element for each name, which only changes its look, so that it can fade.
     const elements = out.map(([{ text, kind, grade, number, letter, icon }, key, x, y, on, open, over, shown]) => {
       const s = keep.get(key) ?? document.createElement('span'), look = [text, kind, grade, number, letter, icon, open].join('|');
@@ -1140,11 +1142,73 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       return s;
     });
     // Moving an element in the page would restart its fade, so new ones are only added and old ones removed.
+    elements.push(...figures);
     const stay = new Set(elements);
     for (const e of [...tags.children]) if (!stay.has(e)) e.remove();
     for (const e of elements) if (!e.parentNode) tags.append(e);
     clearTimeout(resting_); if (!rest) resting_ = setTimeout(() => { if (eye && relief) names(true); }, 260);
   }
+  /** What the printed map says about heights, found once for a resort and again when its finer ground has arrived. */
+  function heightsOf() {
+    if (figured?.relief === relief && figured.detail === detail) return figured;
+    const [a, b, c, d] = inset(), area = [a + 200, b + 200, c - 200, d - 200], wide = [a - 600, b - 600, c + 600, d + 600], real = (x, z) => drawn(x, z) + (detail ? gap(x, z) : 0), all = [];
+    const add = (kind, k, p, more) => all.push({ key: `height|${kind}|${k}`, kind, ...p, ...more });
+    // Beyond the finer ground a summit is only known to a few metres.
+    const known = (p) => detail && p.x > a && p.z > b && p.x < c && p.z < d;
+    summits(relief, N, wide, real).forEach((p, k) => add('summit', k, p, { metres: known(p) ? p.metres : Math.round(p.metres / 10) * 10 }));
+    stations(terrain.lifts.map((l) => ({ ...l, path: lifts.get(l.id).path }))).forEach((p, k) => add('station', k, p, { x: p.at[0], z: p.at[2] }));
+    for (const [k, p] of numbers(relief, N, area, [...runs.values(), ...lifts.values()].map((o) => o.path)).entries()) {
+      // The line is painted from the finest heights: the number moves up or down the slope until it is on it.
+      let { x, z } = p; const [ax, az] = p.along;
+      for (let i = 0; i < 4; i++) { const by = clamp((p.metres - real(x, z)) / p.steep, -15, 15) * 0.8; x += az * by; z -= ax * by; }
+      if (Math.abs(real(x, z) - p.metres) < 4) add('contour', k, p, { x, z });
+    }
+    return (figured = { relief, detail, all });
+  }
+  /** Heights take the room that names and signs leave. Each has one place, where it fades in and out like a name. */
+  function heightSigns(taken, rest, keep) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), out = [], now = new Map();
+    for (const { key, kind, x, z, at, along, metres, apart, climb, top, ids } of heightsOf().all) {
+      // Of the part that is shown, like the names.
+      if (ids && style.focus && !ids.some((id) => style.focus.has(id))) continue;
+      const was = stated.get(key), far = camera.far / (was?.shown ? 1.08 : 1), main = kind === 'contour' && metres % MAIN === 0;
+      // From how far away it is shown.
+      const until = kind === 'station' ? (climb < 250 || small || !top ? 4500 : 1e9) : apart * (kind === 'summit' ? 14 : 16);
+      if (!was && far > until * 1.25) continue;
+      let why = far > until;
+      const p3 = at ?? [x, drawn(x, z) + (detail && closeup() ? gap(x, z) : 0) + 2, z], p = project(p3), text = main || kind !== 'contour' ? `${metres} m` : `${metres}`, long = figureWidth(text, main || kind === 'summit' ? 14 : 12.5);
+      let turn = 0, side = was?.side ?? 0;
+      if (p[2] <= 0) continue;
+      if (along) {
+        const q = project([x + along[0] * 20, p3[1], z + along[1] * 20]); turn = Math.atan2(q[1] - p[1], q[0] - p[0]);
+        if (turn > Math.PI / 2) turn -= Math.PI; else if (turn < -Math.PI / 2) turn += Math.PI;
+        // A number that stands nearly upright is not read.
+        why ||= Math.abs(turn) > (was?.shown ? 1.05 : 0.95);
+      }
+      const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), more = was?.shown ? -3 : 2;
+      /** The middle of the words. Those of a summit or a station stand beside its sign. */
+      const middle = (k) => (kind === 'contour' ? [p[0], p[1]] : kind === 'summit' ? [p[0], p[1] + 14] : [[p[0] + long / 2 + 9, p[1]], [p[0] - long / 2 - 9, p[1]], [p[0], p[1] - 16], [p[0], p[1] + 16]][k]);
+      const free = (k) => {
+        const [mx, my] = middle(k), a = (long * c + 14 * s) / 2 + more, b = (kind === 'summit' ? 15 : (14 * c + long * s) / 2) + more, box = [mx - a, my - b, mx + a, my + b];
+        // The ring of a station lies in the middle of its own height, which stands close beside it.
+        const own = ([a, b, c, d]) => kind === 'station' && c - a < 45 && a < p[0] && c > p[0] && b < p[1] && d > p[1];
+        if (box[0] < 4 || box[2] > w - 4 || box[1] < 4 || box[3] > h - 4 || [...blocked, ...taken].some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1] && !own(o))) return false;
+        taken.push(box); return true;
+      };
+      why ||= !inSight(p3, was?.shown ? 45 : 14);
+      if (!why) { if (free(side)) why = false; else { const other = rest && !was?.shown && kind === 'station' ? [0, 1, 2, 3].find((k) => k !== side && free(k)) : undefined; if (other === undefined) why = true; else side = other; } }
+      if (why && !was) continue;
+      now.set(key, { shown: !why, side });
+      const e = keep.get(key) ?? document.createElement('span'), [mx, my] = middle(side), name = `height ${kind}${main ? ' main' : ''}${why ? ' off' : ''}`;
+      if (e.textContent !== text) { e.dataset.key = key; e.textContent = text; }
+      if (e.className !== name) e.className = name;
+      e.style.transform = `translate(${mx.toFixed(1)}px,${my.toFixed(1)}px) translate(-50%,-50%) rotate(${turn.toFixed(3)}rad)`;
+      out.push(e);
+    }
+    stated = now;
+    return out;
+  }
+  const figureWidth = (text, size) => { const key = `figure ${size} ${text}`; if (!widths.has(key)) { letters.font = `600 ${size}px Jost, system-ui, sans-serif`; widths.set(key, letters.measureText(text).width); } return widths.get(key); };
   const camera_ = () => JSON.stringify([camera, base, drop, canvas.clientHeight]);
   const signAt = (x, y, more = 4) => {
     const off = (s) => Math.hypot(Math.max(0, s.x - x, x - s.to), Math.max(0, Math.abs(y - s.y) - s.half)) - s.more;
@@ -1387,7 +1451,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       // Passing: the resort before lies in the same mountains, so the camera stays where it is in them and travels to the new one.
       const old = pass && relief && camera && (around || afar) ? { ...camera, x: (camera.x / relief.k + relief.cx - r.cx) * r.k, z: (camera.z / relief.k - relief.cy + r.cy) * r.k, far: (camera.far * r.k) / relief.k } : null, speed = old && motion(), lit = view?.from;
       relief = r; surrounded(group); terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 }; risen = false;
-      pointed = null; held = new Map(); build(); measure(); camera = home();
+      pointed = null; held = new Map(); stated = new Map(); build(); measure(); camera = home();
       present = 1; fade = null; lightFrom = null; if (!old) { parted = 0; part = null; }
       if (old) {
         const to_ = camera;

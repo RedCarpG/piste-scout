@@ -683,8 +683,15 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
 /* Map: a printed sheet. Paper, brown contours, pale green wood; names in italic ink. */
 [data-look=map] { --bg: #f1eee5; --veil: #f1eee5; --good: #ee7800; --plain: #667fa3; --gold: #9a4d00; --plate: #f6f3eaf0; --plate-on: #2a2118; --lit: #2a2118; --pin: #2a2118; --pin-ink: #f4f1e8; --pin-edge: none;
   --halo: 0 0 2px #f4f1e8, 0 0 4px #f4f1e8, 0 0 9px #f4f1e8, 0 0 14px #f4f1e8c0; }
-[data-look=map] { --board: #f6f3ea; --board-ink: #2a2118; --board-edge: inset 0 0 0 1.5px #2a2118, 0 0 0 1.5px #f4f1e8; }
+[data-look=map] { --line-ink: #7b4216; --board: #f6f3ea; --board-ink: #2a2118; --board-edge: inset 0 0 0 1.5px #2a2118, 0 0 0 1.5px #f4f1e8; }
 [data-look=map] #tags span:not(.on, .over, .gate) { font-style: italic; }
+/* Heights: numbers in the brown of the lines, lying on them; summits and stations upright, in ink. */
+#tags span.height { padding: 0; height: auto; line-height: 1; border-radius: 0; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--line-ink); }
+[data-look=map] #tags span.height { font-style: normal; }
+#tags span.height:is(.main, .summit) { font-size: 14px; }
+#tags span.height:is(.summit, .station) { color: var(--name); }
+#tags span.summit { flex-direction: column; gap: 3px; }
+#tags span.summit::before { content: ""; width: 11px; height: 9px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 [data-look=map] .number:not(.lift, .ok) { --tone: #8a4300; }
 :is([data-look=day], [data-look=map]) .grade.black { background: #10141d; border-color: #10141d; }
 /* The valley that a ski area belongs to, after its name in lists. */
