@@ -1,5 +1,6 @@
 // Builds data/terrain/<resort>.scene.gz: what stands and lies on the mountain close up: buildings, roads, the width of the pistes, bare rock.
 // Usage: npm run scene [-- resort ...], after npm run detail. Reads about 100 MB from Overture Maps the first time, kept in .cache/.
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -31,9 +32,11 @@ const wanted = process.argv.slice(2), todo = RESORTS.filter((r) => !wanted.lengt
 const frames = new Map(await Promise.all(RESORTS.map(async (r) => [r.id, await frame(r.id)] as const)));
 const boxes = [...frames.values()].map((f) => f.box);
 await mkdir('.cache', { recursive: true });
+/** The kept files hold only what lies in the boxes they were read for. */
+const patch = createHash('sha1').update(JSON.stringify(boxes)).digest('hex').slice(0, 8);
 const release = process.env.OVERTURE ?? await newest();
 async function rows(theme: string, type: string, columns: string[]): Promise<Row[]> {
-  const file = `.cache/overture-${release}-${type}.json`;
+  const file = `.cache/overture-${release}-${patch}-${type}.json`;
   if (!existsSync(file)) await writeFile(file, JSON.stringify(await read(release, theme, type, columns, boxes), (_, v: unknown) => (typeof v === 'bigint' ? Number(v) : v)));
   return JSON.parse(await readFile(file, 'utf8')) as Row[];
 }

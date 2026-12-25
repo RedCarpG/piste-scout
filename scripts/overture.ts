@@ -29,8 +29,8 @@ export async function read(release: string, theme: string, type: string, columns
   const files = [...xml.matchAll(/<Key>([^<]+\.parquet)<\/Key><LastModified>[^<]*<\/LastModified>.*?<Size>(\d+)<\/Size>/gs)].map((m) => ({ url: BUCKET + m[1]!, byteLength: Number(m[2]) }));
   if (!files.length) throw new Error(`Overture: no files for ${theme}/${type}`);
   const out: Row[] = [];
-  const one = async ({ url, byteLength }: { url: string; byteLength: number }) => {
-    const file = await asyncBufferFromUrl({ url, byteLength }), metadata = await parquetMetadataAsync(file);
+  const one = async ({ url, byteLength }: { url: string; byteLength: number }): Promise<Row[]> => {
+    const found: Row[] = [], file = await asyncBufferFromUrl({ url, byteLength }), metadata = await parquetMetadataAsync(file);
     let start = 0;
     for (const g of metadata.row_groups) {
       const count = Number(g.num_rows), edge = (name: string, side: 'min_value' | 'max_value') => {
@@ -40,12 +40,16 @@ export async function read(release: string, theme: string, type: string, columns
       const around = { xmin: edge('xmin', 'min_value'), xmax: edge('xmax', 'max_value'), ymin: edge('ymin', 'min_value'), ymax: edge('ymax', 'max_value') };
       if (boxes.some((b) => touches(around, b))) {
         const rows = await parquetReadObjects({ file, metadata, compressors, columns: ['geometry', 'bbox', ...columns], rowStart: start, rowEnd: start + count }) as Row[];
-        for (const r of rows) if (boxes.some((b) => touches(r.bbox, b))) out.push(r);
+        for (const r of rows) if (boxes.some((b) => touches(r.bbox, b))) found.push(r);
       }
       start += count;
     }
+    return found;
   };
   const queue = [...files];
-  await Promise.all(Array.from({ length: 16 }, async () => { for (let f = queue.pop(); f; f = queue.pop()) await one(f); }));
+  await Promise.all(Array.from({ length: 16 }, async () => { for (let f = queue.pop(); f; f = queue.pop()) {
+    // A broken connection should not cost the whole download.
+    for (let tries = 1; ; tries++) try { out.push(...await one(f)); break; } catch (e) { if (tries === 4) throw e; }
+  } }));
   return out;
 }
