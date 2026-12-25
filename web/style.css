@@ -34,7 +34,8 @@ a { color: var(--dim); }
 [data-shifting=pass] #shift:not([data-failed]) { background: none; align-items: end; padding-bottom: 14vh; pointer-events: none; }
 [data-shifting=pass] #shift:not([data-failed]) > div { padding: 14px 22px 10px; border-radius: 14px; background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(10px); }
 [data-shifting=pass] #shift:not([data-failed]) strong { font-size: 20px; }
-[data-shifting] #tags { opacity: 0; transition: opacity .28s; }
+#tags { transition: opacity .4s; }
+[data-shifting] #tags { opacity: 0; }
 @media (max-width: 760px) { [data-shifting=pass] #shift:not([data-failed]) { padding-bottom: 14px; } [data-shifting=pass] #shift:not([data-failed]) > div { padding: 8px 16px 6px; gap: 6px; width: min(200px, 60vw); } [data-shifting=pass] #shift:not([data-failed]) strong { font-size: 16px; } [data-shifting=pass] #shift:not([data-failed]) p { display: none; } }
 #shift > div { display: grid; justify-items: center; gap: 14px; width: min(260px, 70vw); text-align: center; }
 #shift strong { font-weight: 300; font-size: 28px; letter-spacing: .02em; }
@@ -44,12 +45,16 @@ a { color: var(--dim); }
 #shift span { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 #shift button { font: inherit; font-size: 14px; color: inherit; background: none; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 999px; padding: 7px 18px; cursor: pointer; }
 #shift button:hover { border-color: currentColor; }
+/* They leave as the camera lifts and are back as it lands, each to and from its own side, the same way as when they are put away by hand: never at once. */
 [data-shifting] :is(#key, #mode, #list, #run, #camera, #more, .fold, #live) { opacity: 0; visibility: hidden; }
-#camera, #live { transition: opacity .28s, visibility .28s; }
+[data-shifting] #key { translate: -24px; }
+[data-shifting] :is(#mode, #list) { translate: 24px; }
+[data-shifting] :is(#run, #more, #camera, #live) { translate: 0 14px; }
+#camera, #live { transition: opacity .4s cubic-bezier(.3, 0, .2, 1), translate .4s cubic-bezier(.3, 0, .2, 1), visibility .4s; }
 /* The figures below are still those of the resort that is leaving. */
 #stats, main { transition: opacity .28s; }
 [data-shifting] :is(#stats, main) { opacity: .3; pointer-events: none; }
-@media (max-width: 760px) { [data-shifting] #look { opacity: 0; visibility: hidden; } }
+@media (max-width: 760px) { #look { transition: opacity .4s, visibility .4s; } [data-shifting] #look { opacity: 0; visibility: hidden; } }
 #lens { --close: 0; position: absolute; inset: 0; pointer-events: none; opacity: var(--close); background: radial-gradient(ellipse 78% 82% at 50% 52%, transparent 52%, var(--corner) 118%); }
 #lens i { display: block; position: absolute; left: 0; right: 0; height: 20%; backdrop-filter: blur(3px); mask: linear-gradient(#000 20%, transparent); }
 #lens i:first-child { top: 0; }
@@ -136,15 +141,16 @@ a { color: var(--dim); }
 #fold-key[aria-expanded=false] { flex-direction: row-reverse; }
 :is(#fold-key[aria-expanded=false], #fold-list[aria-expanded=true])::before { rotate: 225deg; translate: -2px; }
 /* What is put away fades and slides a little to its side. It is gone for the pointer at once (inert) and hidden at the end. */
-#key, #mode, #list, #run, #bar, #resort, #message, #hint, #moves, #more, .fold { transition: opacity .28s, translate .28s, visibility .28s, color .12s, background-color .12s; }
+#key, #mode, #list, #run, #bar, #resort, #message, #hint, #moves, #more, .fold { transition: opacity .4s cubic-bezier(.3, 0, .2, 1), translate .4s cubic-bezier(.3, 0, .2, 1), visibility .4s, color .12s, background-color .12s; }
 :is(#key, #mode, #list, #run, #bar, #resort, #message, #hint, #moves, #more, .fold)[inert] { opacity: 0; visibility: hidden; }
 #key[inert] { translate: -24px; }
 :is(#mode, #list)[inert] { translate: 24px; }
-#when { transition: opacity .28s, visibility .28s, color .28s, text-shadow .28s; }
+:is(#run, #more, #bar, #moves, #hint)[inert] { translate: 0 14px; }
+#when { transition: opacity .4s, visibility .4s, color .4s, text-shadow .4s; }
 [data-bare=true] #when:has(.demo) { color: transparent; text-shadow: none; }
 [data-bare=true] #when:not(:has(.demo)) { opacity: 0; visibility: hidden; }
 [data-bare=true] #when .demo::before { content: none; }
-#scene::after { transition: opacity .28s, --left .28s, --right .28s; }
+#scene::after { transition: opacity .4s, --left .4s, --right .4s; }
 [data-nokey=true] #scene::after { --left: .3; }
 [data-nolist=true] #scene::after { --right: .25; }
 [data-bare=true] #scene::after { opacity: 0; }
@@ -710,6 +716,6 @@ small.of { color: var(--dim); font-size: 13px; white-space: pre; }
   #layers-panel #key > #shown { margin: 8px 0 0; }
   #layers-panel #shown > span { display: none; }
   [data-shifting] :is(#sheet, #layers-open) { opacity: 0; visibility: hidden; }
-  #sheet, #layers-open { transition: opacity .28s, visibility .28s; }
+  #sheet, #layers-open { transition: opacity .4s, visibility .4s; }
 }
 

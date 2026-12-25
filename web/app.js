@@ -840,7 +840,8 @@ async function load() {
     if (staged && fine) { await Promise.race([fine, wait(8000)]); if (mine !== turn) return; mountain.now(); }
     if (staged) { progress('detail'); progress('picture'); }
     // On a journey the words come back when the camera has arrived.
-    if (passing) { await wait(mountain.travel()); if (mine !== turn) return; }
+    // The panels start back a little before the camera has landed, so that both come to rest together.
+    if (passing) { await wait(Math.max(0, mountain.travel() - 350)); if (mine !== turn) return; }
     if (opening) unveil(); else uncover();
     document.body.dataset.ready = S.resort;
     compare(reports);

@@ -927,7 +927,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     gl.viewport(0, 0, w, h);
     if (!kept) {
       surround(storm, w, h); falling.open(w, h); world(storm, h); kept = true;
-      falling.keep(eye, dress, inset(), relief.step, 16 * scale(), around || afar ? 0.3 : 1);
+      // From as high as the camera goes between resorts the whole picture lies outside the resort, so the soft focus and the thin haze kept for what lies outside let go, or nothing would be sharp.
+      const aloft = around || afar ? clamp((camera.far - 14_000) / 26_000, 0, 1) : 0;
+      falling.keep(eye, dress, inset(), relief.step, 16 * scale() * (1 - 0.85 * aloft), around || afar ? 0.3 * (1 - 0.8 * aloft) : 1);
     }
     falling.bring(!!sky);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
