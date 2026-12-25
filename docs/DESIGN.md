@@ -109,7 +109,7 @@ There are six kinds, and a new control must be one of them.
 | Sign button | A sign alone, in a glass panel with its neighbours | Actions on the picture: zoom, turn |
 | Handle | An arrow alone at the edge of the window, a glass tab when pointed at; once the panel is away, a tab with its name | Putting the key or the list away and getting it back; remembered for the next visit. Not on a phone, where nothing lies over the picture |
 | Text link | Underlined words; "Lift pass" has its sign before it, a filled board like a stop | Going somewhere or showing more |
-| List to choose from | The choice in words with a small chevron; the list opens under it on a plate (`--plate`) with round corners, the choice that is on lit and ticked, the one pointed at a shade lighter | One of many, or of a number that will grow: the resort, a stop on the route. Never the browser's own list, which cannot wear the three looks (`chooser` in `web/app.js`) |
+| List to choose from | The choice in words with a small chevron; the list opens under it on a plate (`--plate`) with round corners, the choice that is on lit and ticked, the one pointed at a shade lighter | One of many, or of a number that will grow: the resort, a stop on the route. Never the browser's own list, which cannot wear the three looks (`chooser` in `web/app.js`) The resorts stand in four groups by region, in two columns, on every screen, so that all are seen at once; the comparison below keeps the same groups |
 
 "About" and the language are plain words at the end of the top bar, quieter than the controls. "About" opens the only window that covers the page: what this is, its data and its author. It closes with ×, Escape or a click beside it.
 

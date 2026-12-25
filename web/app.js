@@ -232,7 +232,7 @@ function legend() {
   parts(); layers();
   $('legend').replaceChildren(...(byGrade() ? GRADES.map((d) => line(d, T[d])) : [line('good', T.good), line('plain', known ? T.otherOpen : T.otherAll), ...(boards() ? [line('warn', T.longFlat)] : S.level === 'beginner' ? [line('warn', T.tooSteep)] : [])]), line('closed', known ? T.closedLine : T.noGrade));
   document.querySelector('#rides ul').replaceChildren(...['cabin', 'chair', 'drag'].map((k) => line(`ride ${k}`, T.rides[k])));
-  $('gates').replaceChildren(...data.entrances.map((e, i) => part() >= 0 && part() !== i ? null : el('li', '', button('', () => arrive(i), el('i', 'pin', LETTERS[i]), placeOf(i)))).filter(Boolean));
+  $('gates').replaceChildren(...data.entrances.map((e, i) => part() >= 0 && part() !== i ? null : el('li', '', button('', () => arrive(i), el('i', 'pin', LETTERS[i]), data.entrances.length > 4 ? e.name : placeOf(i)))).filter(Boolean));
   // Of a whole resort in parts there are too many: they are listed with their part.
   $('halts').replaceChildren(...(data.parts && part() < 0 ? [] : haltsHere()).map(({ h, i }) => el('li', '', button('', () => toHalt(i), el('i', `board ${h.kind}`), haltName(h)))));
   $('halts').parentElement.hidden = !$('halts').children.length;
