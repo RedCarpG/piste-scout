@@ -8,6 +8,7 @@ import { append, latest } from '../src/history.ts';
 import { cachedGetter } from '../src/http.ts';
 import type { GetJson } from '../src/http.ts';
 import { RESORTS } from '../src/resorts.ts';
+import { parseSummary } from '../src/sources/liftradar.ts';
 import type { Resort, Snapshot } from '../src/types.ts';
 
 const fixture = async (n: string) => JSON.parse(await readFile(new URL(`fixtures/${n}.json`, import.meta.url), 'utf8')) as unknown;
@@ -155,4 +156,15 @@ test('one place in a valley takes its own part of the shared report', async () =
   const alone = await collect(r, web([['details', later], ['liftradar', whole]]));
   assert.ok(!alone.detail.ok && alone.summary.ok, 'LiftRadar alone cannot tell which part of the valley a lift is in');
   assert.equal(alone.summary.data.liftsOpen, null);
+});
+
+test('the depth at the base is one of the resort, not of a town far below', () => {
+  const arcs = RESORTS.find((x) => x.id === 'les-arcs')!, station = (name: string, elevation_m: number, depth_cm: number | null) => ({ name, elevation_m, depth_cm });
+  const low = (valley_cm: number | null, ...stations: object[]) => { const { data } = parseSummary({ status: 'open', snow: { mountain_cm: 247, valley_cm, stations } }, arcs); return [data.snowBaseCm, data.snowBaseAt?.m ?? null]; };
+  const top = station('GRAND COL', 3000, 247), town = station('BOURG ST MAURICE', 800, 0), village = station('ARC 1600', 1600, 48);
+  assert.deepEqual(low(0, top, station('ARC 1800', 1800, 49), village, town), [48, 1600]);
+  assert.deepEqual(low(0, top, town), [null, null], 'the top is not the base');
+  assert.deepEqual(low(48, top, village), [48, 1600]);
+  assert.deepEqual(low(48), [48, null]);
+  assert.deepEqual(low(null, top), [null, null]);
 });

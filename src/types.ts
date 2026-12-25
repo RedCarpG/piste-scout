@@ -67,6 +67,8 @@ export interface Summary {
   state: 'open' | 'closed' | 'no_report';
   snowSummitCm: number | null;
   snowBaseCm: number | null;
+  /** Where the lower depth was measured, when the report says so. */
+  snowBaseAt: { name: string; m: number } | null;
   lastSnowfall: string | null;
   liftsOpen: number | null;
   liftsTotal: number | null;

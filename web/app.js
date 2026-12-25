@@ -596,13 +596,13 @@ function stats() {
   const top = d?.snowSummitCm ?? null, base = d?.snowBaseCm ?? null;
   $('stats').replaceChildren(
     stat('i-lift', 'lifts', T.lifts, d?.liftsOpen?.toString(), `/ ${d?.liftsTotal ?? '?'}`, G.lifts), stat('i-piste', 'pistes', T.pistes, d?.pistesOpen?.toString(), `/ ${d?.pistesTotal ?? '?'}`, G.pistes),
-    top === null && base !== null ? stat('i-depth', 'snow', T.snowBase, String(base), 'cm', G.snow) : stat('i-depth', 'snow', data.resort.group ? T.snowValley : T.snow, top?.toString(), `cm${base === null ? '' : S.lang === 'zh' ? `，${T.base} ${base}` : `, ${T.base} ${base}`}`, G.snow),
+    top === null && base !== null ? stat('i-depth', 'snow', T.snowBase, String(base), 'cm', G.snow) : stat('i-depth', 'snow', data.resort.group ? T.snowValley : T.snow, top?.toString(), `cm${base === null ? '' : `${S.lang === 'zh' ? '，' : ', '}${d.snowBaseAt ? T.measuredAt(d.snowBaseAt.m, base) : `${T.base} ${base}`}`}`, G.snow),
     stat('i-flake', 'newSnow', T.newSnow, next.length ? next.reduce((s, h) => s + (h.snowfallCm ?? 0), 0).toFixed(0) : null, `cm${S.lang === 'zh' ? '，' : ', '}${T.gust} ${Math.max(0, ...next.map((h) => h.gustKmh ?? 0)).toFixed(0)} km/h`, G.newSnow),
     stat('i-avalanche', 'avalanche', T.avalanche, a ? String(a.level) : null, `/ 5${low && number[low.level] ? `${S.lang === 'zh' ? '，' : ', '}${T.below(low.toM, number[low.level])}` : ''}`, G.avalanche),
     stat('i-people', 'crowd', T.today, T[data.crowd[0].level], T.guess, G.crowd, ''));
 }
 /** Under the figures: the details of the chosen one, or the main points of today. */
-const under = createDetails({ el, link, button, grade, now: () => ({ T, S, data, resorts, reports }), on, age, runsOf, rideOf, api, namePiste: (p) => (p.runs.length ? nice(p) : tidy(p.name)),
+const under = createDetails({ el, link, button, grade, tidy, now: () => ({ T, S, data, resorts, reports }), on, age, runsOf, rideOf, api, namePiste: (p) => (p.runs.length ? nice(p) : tidy(p.name)),
   nameLift: (l) => { const line = terrain.lifts.find((x) => x.id === l.line); return { line, name: plate(line?.name || l.name) }; },
   show(id) { glide($('scene')); pick(found(id)); }, failed: () => { $('message').textContent = T.failed; }, redraw: () => detail() });
 const glide = (e) => e.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });

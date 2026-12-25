@@ -67,7 +67,7 @@ export async function collect(r: Resort, get: GetJson, last?: Snapshot): Promise
     return fallback(last?.detail, error) ?? { ok: false, source: 'open-piste and LiftRadar', url: first.url, error };
   };
   // One after the other: both come from the same file, so the second read is served from the cache.
-  const summary = await read(get, 'LiftRadar', lr, liftradar.parseSummary, last?.summary);
+  const summary = await read(get, 'LiftRadar', lr, (body) => liftradar.parseSummary(body, r), last?.summary);
   const [avalanche, det, weather] = await Promise.all([
     read(get, 'Météo-France via LiftRadar', lr, liftradar.parseAvalanche, last?.avalanche),
     detail(),

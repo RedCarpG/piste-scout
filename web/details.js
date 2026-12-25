@@ -2,7 +2,7 @@
  * What lies under the row of figures: the details of the one that is chosen, or else what matters most today.
  * `tools` are the helpers of app.js; `now()` gives the words, the data and the reports of the other resorts as they are at that moment.
  */
-export function createDetails({ el, link, button, grade, now, on, age, show, nameLift, namePiste, runsOf, rideOf, api, failed, redraw }) {
+export function createDetails({ el, link, button, grade, now, on, age, show, nameLift, namePiste, runsOf, rideOf, tidy, api, failed, redraw }) {
   let day = 0, hourDay = 0;
   const running = (s) => s === 'open' || s === 'scheduled', comma = () => (now().S.lang === 'zh' ? '，' : ', '), end = () => (now().S.lang === 'zh' ? '。' : '. ');
   const note = (...text) => el('p', 'note', ...text), from = (...origins) => note(`${now().T.sourceOf}${now().S.lang === 'zh' ? '：' : ': '}`, ...origins.flatMap((o, i) => [i ? comma() : '', ...age(o)]));
@@ -51,7 +51,7 @@ export function createDetails({ el, link, button, grade, now, on, age, show, nam
     const bar = (kind, v) => { const i = el('i', kind); i.style.width = `${((v ?? 0) / most) * 100}%`; return i; };
     const ago = d?.lastSnowfall ? Math.round((Date.parse(data.crowd[0].date) - Date.parse(d.lastSnowfall.slice(0, 10))) / 864e5) : null;
     return [
-      d ? el('dl', 'facts', fact(T.snow, cm(d.snowSummitCm), 'cm'), fact(T.snowBase, cm(d.snowBaseCm), 'cm'), d.lastSnowfall ? fact(T.lastSnow, on(d.lastSnowfall.slice(0, 10), { month: 'long', day: 'numeric' }), ago >= 0 ? T.daysAgo(ago) : '') : null) : note(T.noReport),
+      d ? el('dl', 'facts', fact(T.snow, cm(d.snowSummitCm), 'cm'), fact(T.snowBase, cm(d.snowBaseCm), d.snowBaseAt ? `cm${comma()}${[tidy(d.snowBaseAt.name), `${d.snowBaseAt.m} m`].filter(Boolean).join(comma())}` : 'cm'), d.lastSnowfall ? fact(T.lastSnow, on(d.lastSnowfall.slice(0, 10), { month: 'long', day: 'numeric' }), ago >= 0 ? T.daysAgo(ago) : '') : null) : note(T.noReport),
       el('h3', '', T.depthAll),
       el('ul', 'depths', ...[...Map.groupBy(rows, (x) => x.r.region)].flatMap(([region, some]) => [el('li', 'region', T.regions[region]), ...some.map(({ r, loading, top, base }) => el('li', r.id === data.resort.id ? 'here' : '', el('span', '', r.name), el('span', 'pair', bar('top', top), bar('base', base)),
         el('small', '', loading ? '…' : top === null && base === null ? T.noReport : [top !== null && `${T.topShort} ${top} cm`, base !== null && `${T.base} ${base} cm`].filter(Boolean).join(comma()))))])),
