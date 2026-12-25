@@ -665,10 +665,11 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     gl.useProgram(P.gear.p); gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.gone, gone * 1.6); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.dusk, dusk);
     for (const g of [gear.fixed, gear.riding]) { gl.bindVertexArray(g.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, g.count); }
   }
+  let grid = null;
   function build() {
     for (const b of buffers) gl.deleteBuffer(b);
     gl.deleteVertexArray(surface ?? null); gl.deleteVertexArray(lines ?? null); buffers = [];
-    const { h, step, side, ground, place } = relief, skip = coarse = phone() ? 2 : 1, n = Math.floor((N - 1) / skip) + 1, points = new Float32Array(n * n * 3), corners = new Uint32Array((n - 1) ** 2 * 6);
+    const { h, step, side, ground, place } = relief, skip = coarse = phone() ? 2 : 1, n = Math.floor((N - 1) / skip) + 1, points = new Float32Array(n * n * 3), fresh = grid?.n !== n, corners = fresh ? new Uint32Array((n - 1) ** 2 * 6) : null;
     for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const a = i * skip, b = j * skip, k = b * N + a;
       points[o++] = a * step - side / 2; points[o++] = h[k]; points[o++] = b * step - side / 2;
@@ -677,12 +678,13 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     squares = [];
     for (let b = 0, o = 0; b < n - 1; b += SQUARE) for (let a = 0; a < n - 1; a += SQUARE) {
       const first = o, i1 = Math.min(n - 1, a + SQUARE), j1 = Math.min(n - 1, b + SQUARE); let y0 = Infinity, y1 = -Infinity;
-      for (let j = b; j < j1; j++) for (let i = a; i < i1; i++) { const k = j * n + i, y = points[3 * k + 1]; y0 = Math.min(y0, y); y1 = Math.max(y1, y); corners[o++] = k; corners[o++] = k + n; corners[o++] = k + 1; corners[o++] = k + 1; corners[o++] = k + n; corners[o++] = k + n + 1; }
+      for (let j = b; j < j1; j++) for (let i = a; i < i1; i++) { const k = j * n + i, y = points[3 * k + 1]; y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (fresh) { corners[o] = k; corners[o + 1] = k + n; corners[o + 2] = k + 1; corners[o + 3] = k + 1; corners[o + 4] = k + n; corners[o + 5] = k + n + 1; } o += 6; }
       const wide = SQUARE * skip * step; squares.push({ first: first * 4, count: o - first, middle: [a * skip * step - side / 2 + wide / 2, (y0 + y1) / 2, b * skip * step - side / 2 + wide / 2], radius: Math.hypot(wide * 0.71, (y1 - y0) / 2 + 40) });
     }
     surface = gl.createVertexArray(); gl.bindVertexArray(surface); upload(gl.ARRAY_BUFFER, points);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-    upload(gl.ELEMENT_ARRAY_BUFFER, corners);
+    // Which points make which triangles is the same for every resort, and six million numbers: kept from one to the next, or a change of resort would stand still for it.
+    if (fresh) { gl.deleteBuffer(grid?.buffer ?? null); grid = { n, buffer: gl.createBuffer() }; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, grid.buffer); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, corners, gl.STATIC_DRAW); } else gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, grid.buffer);
     const both = new Float32Array(N * N * 2); dark = shadows();
     for (let i = 0; i < N * N; i++) { both[2 * i] = h[i]; both[2 * i + 1] = dark[i]; }
     gl.deleteTexture(heights); heights = texture(N, N, both);
@@ -714,13 +716,15 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       return { first, count: data.length / 12 - first, path, length: length ?? total };
     };
     const traces = terrain.pistes.map((r) => trace(r.line)), stations = terrain.lifts.flatMap((l) => [l.line[0], l.line.at(-1)].map(place));
+    for (const o of traces) { o.box = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, z] of o.flat) { o.box[0] = Math.min(o.box[0], x); o.box[1] = Math.min(o.box[1], z); o.box[2] = Math.max(o.box[2], x); o.box[3] = Math.max(o.box[3], z); } }
     for (const { flat } of traces) for (const back of [false, true]) {
       // Rounding a bend moves a piste away from the ones that start or end on it: those follow, so junctions stay closed.
       const at = (i) => flat[back ? flat.length - 1 - i : i], [x, z] = at(0);
       let best = JOIN, to = null;
-      for (const o of traces) if (o.flat !== flat) for (let i = 1; i < o.flat.length; i++) {
-        const [a, b] = o.flat[i - 1], [c, d] = o.flat[i], t = clamp(((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1), 0, 1), q = [a + (c - a) * t, b + (d - b) * t], far = Math.hypot(q[0] - x, q[1] - z);
-        if (far < best) { best = far; to = q; }
+      // Thousands of ends against thousands of pieces: only pistes whose box comes near are looked at, and nothing is made on the way, or putting a resort in place would hold the picture for half a second.
+      for (const o of traces) if (o.flat !== flat && x > o.box[0] - JOIN && x < o.box[2] + JOIN && z > o.box[1] - JOIN && z < o.box[3] + JOIN) for (let i = 1, f = o.flat; i < f.length; i++) {
+        const a = f[i - 1][0], b = f[i - 1][1], c = f[i][0], d = f[i][1], t = clamp(((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1), 0, 1), qx = a + (c - a) * t, qz = b + (d - b) * t, far = Math.hypot(qx - x, qz - z);
+        if (far < best) { best = far; to = [qx, qz]; }
       }
       if (to) [1, 0.65, 0.35, 0.12].slice(0, flat.length - 1).forEach((k, i) => { const p = at(i); p[0] += (to[0] - x) * k; p[1] += (to[1] - z) * k; });
       else {
@@ -1163,6 +1167,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   const next = () => { if (!frame && relief && !gl.isContextLost()) frame = requestAnimationFrame(tick); };
   const kick = () => { timed = false; dirty = true; next(); };
   // window.__clock, in seconds, holds the time still for filming.
+  let beat = 0;
   let ran = 0, pulse = 0, every = 1, nth = 0, eased = 0, worst = 0;
   // Whatever moves, moves with the pictures the screen shows, at one steady pace: a clock of its own made the map fast after a click and slow a moment later.
   // Every picture where something was chosen, cabins are near or snow blows; every second one on a phone, and where only the faint arrows drift, which move a fraction of a pixel in that time.
@@ -1210,6 +1215,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       if (late > 36 && !slow) { slow = true; if (tries++ < 2) setTimeout(() => { slow = false; late = 0; last = 0; kick(); }, 20_000 * tries); }
     }
     if (slow && !timed) { late ||= 1; clearTimeout(resting); resting = setTimeout(() => { late = 0; last = 0; kick(); }, 220); }
+    // A picture that took long (a resort being put in place) must not make what is moving jump ahead: it waits for it.
+    const here = performance.now(), lost = beat && here - beat > 120 ? here - beat - 34 : 0; beat = here;
+    if (lost) for (const a of [flight, fade, part]) if (a && a.made < here - lost) a.at += lost;
     if (flight) {
       const t = still.matches ? 1 : clamp((now - flight.at) / flight.ms, 0, 1);
       Object.assign(camera, along(flight, t));
@@ -1278,7 +1286,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   const turn = (dx, dy) => { camera.from += dx * 0.25; camera.above = clamp(camera.above + dy * 0.2, 16, 75); };
   function fly(to, ms = 1100, speed = motion()) {
     const turn = (((to.from ?? camera.from) - camera.from + 540) % 360 + 360) % 360 - 180;
-    flight = { start: { ...camera }, to: { ...camera, ...to, from: camera.from + turn }, at: performance.now(), ms, speed }; kick();
+    flight = { start: { ...camera }, to: { ...camera, ...to, from: camera.from + turn }, at: performance.now(), ms, speed, made: performance.now() }; kick();
   }
   /** Where a flight is after the part t of its time. One that set out from rest eases in and out; one that took over from another keeps the speed that one had (per millisecond), and loses it on the way. */
   const along = (f, t) => {
@@ -1294,8 +1302,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     return v;
   };
   /** The resort goes into the mountains around it (to 0) or comes out of them (to 1); light: [from, to] in degrees, where the light turns meanwhile. */
-  const mist = (to, ms, wait = 0) => { if (to !== parted || part) { part = { from: parted, to, at: performance.now() + wait, ms }; kick(); } };
-  const dissolve = (to, ms, wait = 0, light = null) => { fade = { from: present, to, at: performance.now() + wait, ms, light }; kick(); };
+  const mist = (to, ms, wait = 0) => { if (to !== parted || part) { part = { from: parted, to, at: performance.now() + wait, ms, made: performance.now() }; kick(); } };
+  const dissolve = (to, ms, wait = 0, light = null) => { fade = { from: present, to, at: performance.now() + wait, ms, light, made: performance.now() }; kick(); };
   const reach = (far) => clamp(far, 500, relief.side);
   const fingers = new Map();
   let moved = 0, pinch = null, grip = null, turning = false, slack = false;
@@ -1350,7 +1358,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     onPick(id);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { buffers = []; gear = null; start(); surface = lines = undefined; heights = ground_ = mask = null; patches = []; scene = tiles = known_ = shone = lamps = null; if (relief) { build(); kick(); } });
+  canvas.addEventListener('webglcontextrestored', () => { buffers = []; grid = null; gear = null; start(); surface = lines = undefined; heights = ground_ = mask = null; patches = []; scene = tiles = known_ = shone = lamps = null; if (relief) { build(); kick(); } });
   const resized = new ResizeObserver(() => { measure(); kick(); });
   for (const e of [canvas, ...panels]) resized.observe(e);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
@@ -1377,21 +1385,23 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     /** Shows another resort, with what read() gave. `next` as in show(). */
     load(t, first, next, r, group = '', pass = false) {
       // Passing: the resort before lies in the same mountains, so the camera stays where it is in them and travels to the new one.
-      const old = pass && relief && camera && (around || afar) ? { ...camera, x: (camera.x / relief.k + relief.cx - r.cx) * r.k, z: (camera.z / relief.k - relief.cy + r.cy) * r.k } : null, speed = old && motion(), lit = view?.from;
+      const old = pass && relief && camera && (around || afar) ? { ...camera, x: (camera.x / relief.k + relief.cx - r.cx) * r.k, z: (camera.z / relief.k - relief.cy + r.cy) * r.k, far: (camera.far * r.k) / relief.k } : null, speed = old && motion(), lit = view?.from;
       relief = r; surrounded(group); terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 }; risen = false;
       pointed = null; held = new Map(); build(); measure(); camera = home();
       present = 1; fade = null; lightFrom = null; if (!old) { parted = 0; part = null; }
       if (old) {
-        const to = camera, ms = clamp(1300 + Math.hypot(to.x - old.x, to.z - old.z) / 6, 1700, 3600), turn = ((first.from - lit + 540) % 360 + 360) % 360 - 180;
+        const to_ = camera;
+        const way = Math.hypot(to_.x - old.x, to_.z - old.z), to = to_, ms = way > 15_000 ? 2800 : clamp(1300 + way / 6, 1700, 3600), turn = ((first.from - lit + 540) % 360 + 360) % 360 - 180;
         camera = old; fly(to, ms, speed); present = 0; lightFrom = lit; dissolve(1, Math.min(1100, ms * 0.6), 0, [lit, lit + turn]);
         // The mist closes again over the last part of the way down, when the resort itself fills the picture.
-        mist(0, ms * 0.42, ms * 0.5);
+        mist(0, ms * 0.55, ms * 0.38);
       }
       kick();
       // The mountain is there already; the finer part follows when it has arrived. The promise says when, for whoever keeps the picture covered until then.
       const fine = ahead?.resort === t.resort ? ahead.fine : readFine(t.resort);
       ahead = null;
-      return fine.then((d) => { if (d && terrain === t) { detail = d; if (d.scene) clearHouses(d.scene.houses); refine(); kick(); } }, (e) => console.warn(e));
+      // On a journey the two halves of the work are not done in one go: a picture is painted between them, so the camera is held twice briefly and not once for long.
+      return fine.then(async (d) => { if (old) await new Promise((done) => setTimeout(done, 90)); if (d && terrain === t) { detail = d; if (d.scene) clearHouses(d.scene.houses); refine(); kick(); } }, (e) => console.warn(e));
     },
     /** Whether a change to a resort of this group can be a journey through mountains both stand in. */
     passable: (group) => !!relief && !still.matches && (afar ? true : !!around && !!group && wanted === group.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
@@ -1405,11 +1415,13 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
      */
     toward(r, first, group = '') {
       if (!relief) return 0;
-      const x = (r.cx - relief.cx) * relief.k, z = -(r.cy - relief.cy) * relief.k, way = Math.hypot(x - camera.x, z - camera.z), long = way > 30_000, ms = clamp(1400 + way / 6, 1800, long ? 4600 : 3800);
+      const x = (r.cx - relief.cx) * relief.k, z = -(r.cy - relief.cy) * relief.k, way = Math.hypot(x - camera.x, z - camera.z), long = way > 30_000, ms = long ? 3000 : clamp(1400 + way / 6, 1800, 3800);
       // Between resorts far apart the camera goes up until both are in the picture; its height is then about half the way.
-      risen = true; mist(1, 500); fly({ x, z, y: r.ground(0, 0), from: first?.from ?? camera.from, above: Math.max(first?.above ?? camera.above, long ? 48 : 30), ...(long ? { far: clamp(way * 0.55, camera.far, 150_000) } : {}) }, ms);
+      risen = true; mist(1, 500); fly({ x, z, y: r.ground(0, 0), from: first?.from ?? camera.from, above: Math.max(first?.above ?? camera.above, long ? 48 : 30), ...(long ? { far: clamp(way * 0.8, camera.far, 150_000) } : {}) }, ms);
       if (group) back(group.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
       // Towards the end, when it is far behind and the camera has slowed down, it goes into the mountains; then the next one can take its place unseen.
+      // Between resorts far apart that moment is half way and high up, where the camera is fastest and neither resort is more than a speck: the camera never comes to rest over mountains that are only coarse.
+      if (long) { dissolve(0, ms * 0.25, ms * 0.2); return ms * 0.5; }
       dissolve(0, ms * 0.36, ms * 0.5);
       return ms * 0.87;
     },
