@@ -14,6 +14,9 @@ export async function grid(crs: string, bbox: number[], width: number, height: n
       const buf = await res.arrayBuffer();
       if (res.ok && buf.byteLength === width * height * 4) return new Float32Array(buf);
       throw new Error(`terrain ${bbox.join(',')}: HTTP ${res.status}, ${buf.byteLength} bytes`);
-    } catch (e) { if (tries === 3) throw e; }
+    } catch (e) {
+      if (tries === 5) throw e;
+      await new Promise((r) => setTimeout(r, tries * 5000)); // too many requests at once are refused with 429
+    }
   }
 }
