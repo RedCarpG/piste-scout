@@ -5,9 +5,13 @@ export type Grooming = 'groomed' | 'partial' | 'none' | 'unknown';
 
 export type Zone = 'A' | 'B' | 'C';
 
+/** Where people look for a resort: the groups of the menu. */
+export type Region = 'nice' | 'south' | 'chamonix' | 'savoie';
+
 export interface Resort {
   id: string;
   name: string;
+  region: Region;
   lat: number;
   lon: number;
   baseM: number;
