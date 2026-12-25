@@ -1553,7 +1553,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
         if (!(await pause())) return;
         if (d.scene) for (let k = 0; k < d.scene.houses.length; k += 1500) { clearHouses(d.scene.houses, d, k, k + 1500); if (!(await pause())) return; }
         if (!d.halves) { d.halves = []; for (const half of halves(d)) { d.halves.push(half); if (!(await pause())) return; } }
-        detail = d; const built = refine(); kick(); await built; gentle = false;
+        // Behind a cover the houses are waited for. On a journey they are not: they go on being built while the camera comes down, and the panels must not wait for a village.
+        detail = d; const built = refine(); kick();
+        if (gentle) built?.then(() => { if (detail === d) gentle = false; }); else await built;
       }, (e) => console.warn(e));
     },
     /** Whether a change to a resort of this group can be a journey through mountains both stand in. */
