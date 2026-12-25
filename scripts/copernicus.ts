@@ -4,11 +4,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
 /** Copernicus 30 m heights cover what the French model leaves out, such as the Italian side of a ridge. */
-async function square(lat: number, lon: number): Promise<Float32Array> {
+export async function square(lat: number, lon: number): Promise<Float32Array> {
   const name = `Copernicus_DSM_COG_10_N${String(lat).padStart(2, '0')}_00_E${String(lon).padStart(3, '0')}_00_DEM`, file = `.cache/${name}.tif`;
   if (!existsSync(file)) {
     await mkdir('.cache', { recursive: true });
     const res = await fetch(`https://copernicus-dem-30m.s3.amazonaws.com/${name}/${name}.tif`);
+    if (res.status === 404) return new Float32Array(3600 * 3600); // nothing but sea
     if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
     await writeFile(file, Buffer.from(await res.arrayBuffer()));
   }
