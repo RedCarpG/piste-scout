@@ -394,9 +394,10 @@ void main(){ float r=length(gl_PointCoord-.5)*size,R=size*.5; o=vec4(mix(col,vec
 /**
  * onPick(id): a piste, lift or entrance was clicked; null for a place with nothing there. panels: elements over the picture that names must keep clear of.
  * lens: an element over the canvas and under the names; its --close goes from 0 far away to 1 close up.
+ * sheet: an element for the heights of the printed map, below the veil behind the panels, so that they pale with the mountain.
  * Throws when the browser has no WebGL 2.
  */
-export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
+export function createMountain(canvas, tags, onPick, panels = [], lens = null, sheet = null) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
   if (!gl) throw new Error('WebGL 2 is not available');
   const still = matchMedia('(prefers-reduced-motion: reduce)'), phone = () => innerWidth <= 760, tall = () => innerWidth < 1100 && innerHeight > innerWidth;
@@ -1179,7 +1180,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       out.push([item, key, x, spot_.y - high / 2, on, open, over && !on, shown]);
     }
     held = now;
-    const figures = dress === 2 ? heightSigns(taken, rest, keep) : [];
+    heightSigns(taken, rest);
     // One element for each name, which only changes its look, so that it can fade.
     const elements = out.map(([{ text, kind, grade, number, letter, icon }, key, x, y, on, open, over, shown]) => {
       const s = keep.get(key) ?? document.createElement('span'), look = [text, kind, grade, number, letter, icon, open].join('|');
@@ -1195,7 +1196,6 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       return s;
     });
     // Moving an element in the page would restart its fade, so new ones are only added and old ones removed.
-    elements.push(...figures);
     const stay = new Set(elements);
     for (const e of [...tags.children]) if (!stay.has(e)) e.remove();
     for (const e of elements) if (!e.parentNode) tags.append(e);
@@ -1241,9 +1241,11 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     }
   }
   /** Heights take the room that names and signs leave. Each has one place, where it fades in and out like a name. */
-  function heightSigns(taken, rest, keep) {
+  function heightSigns(taken, rest) {
+    if (!sheet || (dress !== 2 && !sheet.firstChild)) return;
+    const keep = new Map([...sheet.children].map((e) => [e.dataset.key, e]));
     const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), out = [], now = new Map();
-    for (const { key, kind, x, z, at, along, metres, apart, climb, top, ids } of heightsOf().all) {
+    for (const { key, kind, x, z, at, along, metres, apart, climb, top, ids } of dress === 2 ? heightsOf().all : []) {
       // Of the part that is shown, like the names.
       if (ids && style.focus && !ids.some((id) => style.focus.has(id))) continue;
       const was = stated.get(key), far = camera.far / (was?.shown ? 1.08 : 1), main = kind === 'contour' && metres % MAIN === 0;
@@ -1274,14 +1276,17 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       if (!why) { if (free(side)) why = false; else { const other = rest && !was?.shown && kind === 'station' ? [0, 1, 2, 3].find((k) => k !== side && free(k)) : undefined; if (other === undefined) why = true; else side = other; } }
       if (why && !was) continue;
       now.set(key, { shown: !why, side });
-      const e = keep.get(key) ?? document.createElement('span'), [mx, my] = middle(side), name = `height ${kind}${main ? ' main' : ''}${why ? ' off' : ''}`;
+      const e = keep.get(key) ?? document.createElement('span'), [mx, my] = middle(side), name = `${kind}${main ? ' main' : ''}${why ? ' off' : ''}`;
       if (e.textContent !== text) { e.dataset.key = key; e.textContent = text; }
       if (e.className !== name) e.className = name;
       e.style.transform = `translate(${mx.toFixed(1)}px,${my.toFixed(1)}px) translate(-50%,-50%) rotate(${turn.toFixed(3)}rad)`;
       out.push(e);
     }
     stated = now;
-    return out;
+    // Like the names: only added and removed, never moved, so that a fade is not started again.
+    const stay = new Set(out);
+    for (const e of [...sheet.children]) if (!stay.has(e)) e.remove();
+    for (const e of out) if (!e.parentNode) sheet.append(e);
   }
   const figureWidth = (text, size) => { const key = `figure ${size} ${text}`; if (!widths.has(key)) { letters.font = `600 ${size}px Jost, system-ui, sans-serif`; widths.set(key, letters.measureText(text).width); } return widths.get(key); };
   const camera_ = () => JSON.stringify([camera, base, drop, canvas.clientHeight]);

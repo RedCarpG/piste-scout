@@ -8,6 +8,7 @@ import { append, latest } from '../src/history.ts';
 import { cachedGetter } from '../src/http.ts';
 import type { GetJson } from '../src/http.ts';
 import { RESORTS } from '../src/resorts.ts';
+import { parseSummary } from '../src/sources/liftradar.ts';
 import type { Resort, Snapshot } from '../src/types.ts';
 
 const fixture = async (n: string) => JSON.parse(await readFile(new URL(`fixtures/${n}.json`, import.meta.url), 'utf8')) as unknown;
@@ -155,4 +156,26 @@ test('one place in a valley takes its own part of the shared report', async () =
   const alone = await collect(r, web([['details', later], ['liftradar', whole]]));
   assert.ok(!alone.detail.ok && alone.summary.ok, 'LiftRadar alone cannot tell which part of the valley a lift is in');
   assert.equal(alone.summary.data.liftsOpen, null);
+});
+
+test('the depth at the base is one of the resort, not of a town far below', () => {
+  const arcs = RESORTS.find((x) => x.id === 'les-arcs')!, station = (name: string, elevation_m: number, depth_cm: number | null) => ({ name, elevation_m, depth_cm });
+  const low = (valley_cm: number | null, ...stations: object[]) => { const { data } = parseSummary({ status: 'open', snow: { mountain_cm: 247, valley_cm, stations } }, arcs); return [data.snowBaseCm, data.snowBaseAt?.m ?? null]; };
+  const top = station('GRAND COL', 3000, 247), town = station('BOURG ST MAURICE', 800, 0), village = station('ARC 1600', 1600, 48);
+  assert.deepEqual(low(0, top, station('ARC 1800', 1800, 49), village, town), [48, 1600]);
+  assert.deepEqual(low(0, top, town), [null, null], 'the top is not the base');
+  assert.deepEqual(low(48, top, village), [48, 1600]);
+  assert.deepEqual(low(48), [48, null]);
+  assert.deepEqual(low(null, top), [null, null]);
+});
+
+test('each place in a valley has its own depth, and the only depth of a village is not that of the top', () => {
+  const at = (name: string, elevation_m: number, depth_cm: number) => ({ name, elevation_m, depth_cm });
+  const read = (id: string, mountain_cm: number, valley_cm: number | null, stations: object[]) => { const d = parseSummary({ status: 'open', snow: { mountain_cm, valley_cm, stations } }, by(id)).data; return [d.snowSummitCm, d.snowBaseCm, d.snowBaseAt?.m ?? null]; };
+  // As reported on 25 December 2026.
+  const valley = [at('Chamonix', 1035, 5), at('Aiguille du Midi', 3842, 320), at('Montenvers', 1913, 85), at('Brévent', 2525, 164), at('Flégère', 2385, 195), at('Balme Tour-Vallorcine', 2270, 100), at('Les Houches', 1900, 55), at('Grands Montets', 2765, 290)];
+  assert.deepEqual(['brevent-flegere', 'grands-montets', 'balme', 'les-houches'].map((id) => read(id, 320, 5, valley)), [[164, null, null], [290, null, null], [100, null, null], [55, null, null]]);
+  assert.deepEqual(read('balme', 320, 5, []), [null, null, null], 'the figure of the valley is not used instead');
+  assert.deepEqual(read('valberg', 40, null, [at('STATION', 1700, 40)]), [null, 40, 1700]);
+  assert.deepEqual(read('serre-chevalier', 180, 35, [at('Bas station', 1400, 35), at('Haut station', 2800, 180), at('Intermédiaire', 2100, 90)]), [180, 35, 1400]);
 });

@@ -23,8 +23,8 @@ export interface Resort {
   cameras: Camera[];
   liftradar: string;
   openpiste: string;
-  /** One of several places that share a single report, such as the ski areas of a valley: the name of the whole, and the sectors of open-piste's report that are this place. */
-  shared?: { name: string; sectors: string[] };
+  /** One of several places that share a single report, such as the ski areas of a valley: the name of the whole, the sectors of open-piste's report that are this place, and the places in LiftRadar's list of snow depths that lie in it. */
+  shared?: { name: string; sectors: string[]; snow: string[] };
   /** Ski area names in OpenSkiData. */
   areas: string[];
   /** For two linked resorts that are one ski area there: the ridge between them from north to south, the side this one is on, and names that belong to the other side of the ridge than they lie on. Drawn by hand so that every piste named in only one of their reports falls to that resort. */
@@ -67,6 +67,8 @@ export interface Summary {
   state: 'open' | 'closed' | 'no_report';
   snowSummitCm: number | null;
   snowBaseCm: number | null;
+  /** Where the lower depth was measured, when the report says so. */
+  snowBaseAt: { name: string; m: number } | null;
   lastSnowfall: string | null;
   liftsOpen: number | null;
   liftsTotal: number | null;

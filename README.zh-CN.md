@@ -57,7 +57,8 @@ node src/cli.ts serve        # 看板：http://127.0.0.1:8765
 - **对不上地图的雪道**标为 `unknown`，不猜。
 - **相连的雪场分开算。** Vars 和 Risoul、Tignes 和 Val d'Isère 在地图上各是一整片，但各报各的，所以沿两边之间的山脊切开（`src/resorts.ts` 的 `divide`），路线不会跨过去。和没收进来的雪场相连的地方也一样。Val d'Allos 只有 La Foux：Le Seignus 单独卖票，两个来源都没有它的报告。
 - **大雪场会把一条雪道分段报**（「Arpette 1」「Orange haut」），地图上没有分段。这些只列在清单里，不画在山上，因为可能一段开一段关。Les Arcs 最多。
-- **霞慕尼分成四处**，因为它们之间没有雪道相连。四处共用一份报告：缆车和雪道分开计数，雪深只有整个山谷一个数，不能代表某一处。哪条缆车属于哪一处只有 open-piste 写明，读不到它时就不显示清单。谷里的两个小雪坡 Planards、La Poya 和 Aiguille du Midi 的野雪线路没有收进来。
+- **山脚雪深量的是雪场里的地方**，页面写明海拔。Les Arcs 还报山下 800 米的小镇 Bourg-Saint-Maurice，这个数不用，改取 Arc 1600。Valberg 只报村里的雪深，所以写成山脚，不写成山顶。
+- **霞慕尼分成四处**，因为它们之间没有雪道相连。四处共用一份报告：缆车和雪道分开计数，雪深取那一处自己的测点，不用全山谷最高的数（Aiguille du Midi，3842 米）；山脚雪深没有人报。Brévent-Flégère 取的是 Brévent 的，Flégère 自己的数没有显示。哪条缆车属于哪一处只有 open-piste 写明，读不到它时就不显示清单。谷里的两个小雪坡 Planards、La Poya 和 Aiguille du Midi 的野雪线路没有收进来。
 - **Auron** 目前没有来源能读到的当天报告，看板能显示各条雪道适不适合你，但不知道哪些开放。
 
 ## 许可

@@ -123,7 +123,7 @@ let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, topi
 let mountain = null;
 /** Whether only the mountain is shown, and whether something chosen since then says what it is. See only(). */
 let bare = false, told = false;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#links', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens')); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#links', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens'), $('heights')); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -596,13 +596,13 @@ function stats() {
   const top = d?.snowSummitCm ?? null, base = d?.snowBaseCm ?? null;
   $('stats').replaceChildren(
     stat('i-lift', 'lifts', T.lifts, d?.liftsOpen?.toString(), `/ ${d?.liftsTotal ?? '?'}`, G.lifts), stat('i-piste', 'pistes', T.pistes, d?.pistesOpen?.toString(), `/ ${d?.pistesTotal ?? '?'}`, G.pistes),
-    top === null && base !== null ? stat('i-depth', 'snow', T.snowBase, String(base), 'cm', G.snow) : stat('i-depth', 'snow', data.resort.group ? T.snowValley : T.snow, top?.toString(), `cm${base === null ? '' : S.lang === 'zh' ? `，${T.base} ${base}` : `, ${T.base} ${base}`}`, G.snow),
+    top === null && base !== null ? stat('i-depth', 'snow', T.snowBase, String(base), 'cm', G.snow) : stat('i-depth', 'snow', T.snow, top?.toString(), `cm${base === null ? '' : `${S.lang === 'zh' ? '，' : ', '}${d.snowBaseAt ? T.measuredAt(d.snowBaseAt.m, base) : `${T.base} ${base}`}`}`, G.snow),
     stat('i-flake', 'newSnow', T.newSnow, next.length ? next.reduce((s, h) => s + (h.snowfallCm ?? 0), 0).toFixed(0) : null, `cm${S.lang === 'zh' ? '，' : ', '}${T.gust} ${Math.max(0, ...next.map((h) => h.gustKmh ?? 0)).toFixed(0)} km/h`, G.newSnow),
     stat('i-avalanche', 'avalanche', T.avalanche, a ? String(a.level) : null, `/ 5${low && number[low.level] ? `${S.lang === 'zh' ? '，' : ', '}${T.below(low.toM, number[low.level])}` : ''}`, G.avalanche),
     stat('i-people', 'crowd', T.today, T[data.crowd[0].level], T.guess, G.crowd, ''));
 }
 /** Under the figures: the details of the chosen one, or the main points of today. */
-const under = createDetails({ el, link, button, grade, now: () => ({ T, S, data, resorts, reports }), on, age, runsOf, rideOf, api, namePiste: (p) => (p.runs.length ? nice(p) : tidy(p.name)),
+const under = createDetails({ el, link, button, grade, tidy, now: () => ({ T, S, data, resorts, reports }), on, age, runsOf, rideOf, api, namePiste: (p) => (p.runs.length ? nice(p) : tidy(p.name)),
   nameLift: (l) => { const line = terrain.lifts.find((x) => x.id === l.line); return { line, name: plate(line?.name || l.name) }; },
   show(id) { glide($('scene')); pick(found(id)); }, failed: () => { $('message').textContent = T.failed; }, redraw: () => detail() });
 const glide = (e) => e.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -751,7 +751,7 @@ function only(on) {
   unwatch();
   const scene = $('scene');
   if (on && scene.getBoundingClientRect().bottom < 200) scrollTo(0, 0);
-  const mine = ++opening, ms = calm.matches ? 0 : 320, knob = $('bare').getBoundingClientRect(), covers = [$('mountain'), $('tags'), $('lens')];
+  const mine = ++opening, ms = calm.matches ? 0 : 320, knob = $('bare').getBoundingClientRect(), covers = [$('mountain'), $('heights'), $('tags'), $('lens')];
   // The usual place and height of the picture, which the page keeps meanwhile.
   document.body.classList.remove('wide');
   const usual = $('mountain').getBoundingClientRect(), top = usual.top, height = usual.height;
