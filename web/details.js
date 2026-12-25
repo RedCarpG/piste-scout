@@ -55,7 +55,7 @@ export function createDetails({ el, link, button, grade, now, on, age, show, nam
       el('h3', '', T.depthAll),
       el('ul', 'depths', ...[...Map.groupBy(rows, (x) => x.r.region)].flatMap(([region, some]) => [el('li', 'region', T.regions[region]), ...some.map(({ r, loading, top, base }) => el('li', r.id === data.resort.id ? 'here' : '', el('span', '', r.name), el('span', 'pair', bar('top', top), bar('base', base)),
         el('small', '', loading ? '…' : top === null && base === null ? T.noReport : [top !== null && `${T.topShort} ${top} cm`, base !== null && `${T.base} ${base} cm`].filter(Boolean).join(comma()))))])),
-      rows.some((x) => x.top !== null) ? note(T.depthNote) : null, data.resort.group ? note(T.depthShared(data.resort.group)) : null, from(data.summary.origin)];
+      rows.some((x) => x.top !== null) ? note(T.depthNote) : null, from(data.summary.origin)];
   }
 
   /** The forecast by day. An amount belongs to the hour before the time it carries, so midnight ends a day. */

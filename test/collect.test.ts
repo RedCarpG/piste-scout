@@ -168,3 +168,14 @@ test('the depth at the base is one of the resort, not of a town far below', () =
   assert.deepEqual(low(48), [48, null]);
   assert.deepEqual(low(null, top), [null, null]);
 });
+
+test('each place in a valley has its own depth, and the only depth of a village is not that of the top', () => {
+  const at = (name: string, elevation_m: number, depth_cm: number) => ({ name, elevation_m, depth_cm });
+  const read = (id: string, mountain_cm: number, valley_cm: number | null, stations: object[]) => { const d = parseSummary({ status: 'open', snow: { mountain_cm, valley_cm, stations } }, by(id)).data; return [d.snowSummitCm, d.snowBaseCm, d.snowBaseAt?.m ?? null]; };
+  // As reported on 25 December 2026.
+  const valley = [at('Chamonix', 1035, 5), at('Aiguille du Midi', 3842, 320), at('Montenvers', 1913, 85), at('Brévent', 2525, 164), at('Flégère', 2385, 195), at('Balme Tour-Vallorcine', 2270, 100), at('Les Houches', 1900, 55), at('Grands Montets', 2765, 290)];
+  assert.deepEqual(['brevent-flegere', 'grands-montets', 'balme', 'les-houches'].map((id) => read(id, 320, 5, valley)), [[164, null, null], [290, null, null], [100, null, null], [55, null, null]]);
+  assert.deepEqual(read('balme', 320, 5, []), [null, null, null], 'the figure of the valley is not used instead');
+  assert.deepEqual(read('valberg', 40, null, [at('STATION', 1700, 40)]), [null, 40, 1700]);
+  assert.deepEqual(read('serre-chevalier', 180, 35, [at('Bas station', 1400, 35), at('Haut station', 2800, 180), at('Intermédiaire', 2100, 90)]), [180, 35, 1400]);
+});

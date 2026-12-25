@@ -41,7 +41,7 @@ function newer<T extends { name: string; state: OpenState }>(old: T[], now: T[])
 const update = (old: Detail, now: Detail): Detail => ({ lifts: newer(old.lifts, now.lifts), pistes: newer(old.pistes, now.pistes) });
 const within = <T extends { name: string }>(all: T[], some: T[]): T[] => { const names = new Set(some.map((x) => key(x.name))); return all.filter((x) => names.has(key(x.name))); };
 
-/** The report of a whole valley, with the lifts and pistes of one place in it counted from its own list. Snow depths stay those of the valley. */
+/** The report of a whole valley, with the lifts and pistes of one place in it counted from its own list. */
 function ownCounts(whole: Snapshot['summary'], detail: Snapshot['detail']): Snapshot['summary'] {
   if (!whole.ok || whole.data.state === 'no_report') return whole;
   const none = { liftsOpen: null, liftsTotal: null, pistesOpen: null, pistesTotal: null };
