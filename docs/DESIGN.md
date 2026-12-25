@@ -117,7 +117,21 @@ The six figures under the map are buttons with a small arrow. Choosing one bring
 
 A row in a list is a button over its whole width.
 
-Sizes: 34 px high with a mouse; at least 44 px for a finger (38 px inside a switch that has its own panel around it).
+Sizes: 34 px high with a mouse; at least 44 px for a finger (38 px inside a switch that has its own panel around it). The tools on the picture are 44 px wide and 40 px high on a phone, inside their glass.
+
+### The phone
+
+A window up to 760 px wide gets its own arrangement (`web/next.js`). The one before it, a long page with the mountain on its upper half, is still there with `?old` in the address, for comparing.
+
+- The mountain fills the screen and never scrolls away. A finger on it moves the mountain and nothing else.
+- Everything else is on one sheet at the bottom, which rests at three heights: a strip of 104 px, a little under half the screen, and all but 128 px. Pulled anywhere, it follows the finger and settles at the nearest rest, or the next one in the direction of a pull of more than 44 px. At full height its contents scroll and only the grip pulls; a touch on the mountain brings it back to the middle.
+- The sheet goes where it is needed by itself: to the middle for a piste, a place, a camera or a stop, so that the mountain shows above what is said about it; to the top for the details of a figure.
+- At the top of the sheet stand, in this order: what is chosen, the six figures in one line that is pushed sideways, pistes or route, all pistes or mine, the list, and below it what was at the bottom of the page. For a route the list comes first.
+- The picture is as large as the screen is wide allows and is centred in what the sheet leaves free, up to the middle rest.
+- What the map shows and how it is painted (cameras, stops, the three looks, the key) are behind one button under the links, "Layers". Turning and zooming have no buttons there: two fingers do it. "Whole resort" stays.
+- A phone held sideways is wide enough for the wide page and gets it; the page starts again when the phone is turned. That page is not arranged for so low a window yet.
+
+On a phone the back key undoes the last thing opened, one at a time: the window of a camera or a stop, the details of a figure, what was chosen on the mountain, hidden panels. Only with nothing open does it leave the page. The words at the top of the picture stand on a veil that is firm behind them and lets go below, in every look, because close up lines and signs pass under them; signs give way to the two links at the top right as they do to panels. The page keeps clear of the cut-outs of the screen.
 
 ## Feedback
 

@@ -1168,7 +1168,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     if (timed) last = 0;
     else {
       const took = now - last; last = now;
-      late = took < 250 ? late * 0.8 + took * 0.2 : late && 1;
+      // One long picture is a hitch (a resort arriving, a look changed, a piste chosen), not a slow computer: each counts for 60 ms at most and
+      // only about half a second of them in a row says slow. A phone that painted 80 pictures a second was found slow three times over by its hitches.
+      late = took < 250 ? late * 0.9 + Math.min(took, 60) * 0.1 : late && 1;
       // A computer found slow gets another try after a while, twice: one bad moment must not cost it the trees and the fine ground for the whole visit.
       if (late > 36 && !slow) { slow = true; if (tries++ < 2) setTimeout(() => { slow = false; late = 0; last = 0; kick(); }, 20_000 * tries); }
     }
@@ -1316,7 +1318,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       const old = pass && relief && camera && around ? { ...camera, x: (camera.x / relief.k + relief.cx - r.cx) * r.k, z: (camera.z / relief.k - relief.cy + r.cy) * r.k } : null;
       relief = r; if (!old) surrounded(group); terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 }; risen = false;
       pointed = null; held = new Map(); build(); measure(); camera = home();
-      if (old) { const to = camera; camera = old; fly(to, clamp(1500 + Math.hypot(to.x - old.x, to.z - old.z) / 7, 1800, 3600)); }
+      if (old) { const to = camera; camera = old; fly(to, clamp(1000 + Math.hypot(to.x - old.x, to.z - old.z) / 7, 1300, 3600)); }
       kick();
       // The mountain is there already; the finer part follows when it has arrived. The promise says when, for whoever keeps the picture covered until then.
       const fine = ahead?.resort === t.resort ? ahead.fine : readFine(t.resort);
@@ -1329,6 +1331,16 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     rise() { if (!relief || risen) return; risen = true; fly({ far: reach(Math.max(camera.far * 1.8, 13_000)), above: Math.max(camera.above, 38) }, 900); },
     /** How long the camera is still on its way, in milliseconds. */
     travel: () => (flight ? Math.max(0, flight.at + flight.ms - performance.now()) : 0),
+    /**
+     * The journey itself, before the resort is changed: over to where the next one (r: what read() gave; first: its view) lies, turned the way it will be looked at.
+     * The resort that is left stays as it is, pistes and all, and falls behind. Says how long that takes, in milliseconds.
+     */
+    toward(r, first) {
+      if (!relief) return 0;
+      const x = (r.cx - relief.cx) * relief.k, z = -(r.cy - relief.cy) * relief.k, ms = clamp(1400 + Math.hypot(x - camera.x, z - camera.z) / 6, 1800, 3800);
+      risen = true; fly({ x, z, y: r.ground(0, 0), from: first?.from ?? camera.from, above: Math.max(first?.above ?? camera.above, 30) }, ms);
+      return ms;
+    },
     /** Down again, when the journey does not take place. */
     land() { if (relief && risen) { risen = false; fly(home()); } },
     /** When the finer ground of the resort that read() was last asked for has arrived. */
@@ -1367,6 +1379,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     /** To be called when panels over the picture come or go. */
     cleared() { measure(); kick(); },
     get camera() { return { ...camera }; },
+    /** For ?test: how the picture is painted right now. */
+    get pace() { const names = gl.getExtension('WEBGL_debug_renderer_info'); return { width: canvas.width, height: canvas.height, every: skip(), slow, flakes: few, card: String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) }; },
     project: (id) => { const r = lineOf(id); return project(r.path[r.path.length >> 1]); },
   };
 }

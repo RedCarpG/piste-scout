@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { createDetails } from './details.js';
 import { createMountain } from './mountain.js';
+import { sheet } from './next.js';
 import { TEXT } from './text.js';
 import { falls } from './weather.js';
 
@@ -119,7 +120,7 @@ let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, topi
 let mountain = null;
 /** Whether only the mountain is shown, and whether something chosen since then says what it is. See only(). */
 let bare = false, told = false;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens')); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#links', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens')); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -571,7 +572,7 @@ function stats() {
   const top = d?.snowSummitCm ?? null, base = d?.snowBaseCm ?? null;
   $('stats').replaceChildren(
     stat('i-lift', 'lifts', T.lifts, d?.liftsOpen?.toString(), `/ ${d?.liftsTotal ?? '?'}`, G.lifts), stat('i-piste', 'pistes', T.pistes, d?.pistesOpen?.toString(), `/ ${d?.pistesTotal ?? '?'}`, G.pistes),
-    top === null && base !== null ? stat('i-depth', 'snow', T.snowBase, String(base), 'cm', G.snow) : stat('i-depth', 'snow', T.snow, top?.toString(), `cm${base === null ? '' : S.lang === 'zh' ? `，${T.base} ${base}` : `, ${T.base} ${base}`}`, G.snow),
+    top === null && base !== null ? stat('i-depth', 'snow', T.snowBase, String(base), 'cm', G.snow) : stat('i-depth', 'snow', data.resort.group ? T.snowValley : T.snow, top?.toString(), `cm${base === null ? '' : S.lang === 'zh' ? `，${T.base} ${base}` : `, ${T.base} ${base}`}`, G.snow),
     stat('i-flake', 'newSnow', T.newSnow, next.length ? next.reduce((s, h) => s + (h.snowfallCm ?? 0), 0).toFixed(0) : null, `cm${S.lang === 'zh' ? '，' : ', '}${T.gust} ${Math.max(0, ...next.map((h) => h.gustKmh ?? 0)).toFixed(0)} km/h`, G.newSnow),
     stat('i-avalanche', 'avalanche', T.avalanche, a ? String(a.level) : null, `/ 5${low && number[low.level] ? `${S.lang === 'zh' ? '，' : ', '}${T.below(low.toM, number[low.level])}` : ''}`, G.avalanche),
     stat('i-people', 'crowd', T.today, T[data.crowd[0].level], T.guess, G.crowd, ''));
@@ -595,6 +596,7 @@ function detail() {
 /** Choosing a figure brings its details into view; choosing it again leaves the page where it is. */
 function choose(which) {
   topic = topic === which ? null : which;
+  if (topic === 'snow') wanted_?.();
   detail();
   if (topic) glide($(small.matches ? 'detail' : 'stats'));
 }
@@ -769,6 +771,16 @@ const DEMOS = {
   wind: () => null, dusk: () => null,
 };
 const wanted = new URLSearchParams(location.search).get('weather'), demo = Object.hasOwn(DEMOS, wanted ?? '') ? DEMOS[wanted] : null;
+let wanted_ = null;
+/** Resolves when the table of resorts is within a screen of the window, or the snow depths of all resorts are asked for; `gone` says that nobody waits any more. */
+function nearTable(gone) {
+  return new Promise((done) => {
+    const end = () => { seen.disconnect(); if (wanted_ === end) wanted_ = null; done(); };
+    const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting || gone()) end(); }, { rootMargin: '100% 0px' });
+    wanted_?.(); wanted_ = end;
+    if (topic === 'snow') end(); else seen.observe($('resorts'));
+  });
+}
 let shown = null;
 async function load() {
   unwatch(); keep();
@@ -792,7 +804,11 @@ async function load() {
     // The cover is fully there before anything under it changes.
     if (moving) { await wait(Math.max(0, (calm.matches ? 0 : passing ? 950 : 300) - (performance.now() - coveredAt))); if (mine !== turn) return; }
     // On a journey nothing covers the picture, so the houses and the fine ground are waited for before the new resort takes its place.
-    if (passing && relief) { await Promise.race([mountain.fine(t.resort), wait(8000)]); if (mine !== turn) return; progress('detail'); }
+    if (passing && relief) {
+      await Promise.race([mountain.fine(t.resort), wait(8000)]); if (mine !== turn) return; progress('detail');
+      // The resort that is left keeps its pistes until the camera is over the next one; only there does one take the place of the other.
+      await wait(mountain.toward(relief, d.resort.view)); if (mine !== turn) return;
+    }
     clearTimeout(word);
     const same = data?.resort.id === d.resort.id, sameRider = same && data.rider.discipline === d.rider.discipline && data.rider.level === d.rider.level, name = picked?.name, id = picked?.runs[0], spot = same && picked?.place && picked;
     let fine = null;
@@ -834,6 +850,9 @@ async function load() {
     if (opening) unveil(); else uncover();
     document.body.dataset.ready = S.resort;
     compare(reports);
+    // The other resorts are only for the table far down the page and for the snow depths: they are read when one of the two comes near, not on a phone that never scrolls there.
+    await nearTable(() => mine !== turn);
+    if (mine !== turn) return;
     await Promise.all(resorts.filter((r) => r.id !== d.resort.id).map((r) => ask(r.id).then((x) => { if (mine !== turn) return; reports.set(r.id, x); compare(reports); if (topic === 'snow') detail(); }, () => {})));
     if (mine === turn) document.body.dataset.compared = S.resort;
   } catch (e) {
@@ -864,4 +883,25 @@ $('more').onclick = () => glide($('stats'));
 $('bare').onclick = () => only(!bare);
 $('fold-key').onclick = () => { S.noKey = !S.noKey; keep(); panels(); }; $('fold-list').onclick = () => { S.noList = !S.noList; keep(); panels(); };
 if (!mountain) $('camera').hidden = $('key').hidden = $('fold-key').hidden = true;
+// On a phone the mountain fills the screen and the rest is on a sheet. See web/next.js.
+const deck = document.documentElement.dataset.next !== undefined && mountain ? sheet(() => mountain, () => T.sheet) : null;
 load();
+// ?test in the address runs the same moves on every device and says how fast the pictures came, to be copied and sent. See web/test.js.
+if (new URLSearchParams(location.search).has('test')) import('./test.js').then((m) => m.run(() => mountain, () => T.test, () => document.body.dataset.ready === S.resort && !covered), console.warn);
+// On a phone the back key first closes what was opened, one thing at a time, and leaves the page only when nothing is open.
+// One entry of the history stands for "something is open"; it is taken away again when everything was closed by hand.
+const fingers = matchMedia('(max-width: 760px), (pointer: coarse)');
+let held = history.state?.open === 1, undoing = false;
+const openNow = () => $('about').open || live !== null || topic !== null || picked !== null || bare || deck?.at === 'full';
+function remember() {
+  if (!fingers.matches || undoing) return;
+  if (openNow() && !held) { history.pushState({ open: 1 }, ''); held = true; }
+  else if (!openNow() && held) { undoing = true; history.back(); }
+}
+addEventListener('popstate', () => {
+  held = history.state?.open === 1;
+  if (undoing) { undoing = false; return; }
+  if ($('about').open) $('about').close(); else if (live !== null) unwatch(); else if (topic !== null) choose(topic); else if (deck?.at === 'full') deck.rest('half'); else if (picked !== null) leave(); else if (bare) only(false);
+  remember();
+});
+for (const kind of ['click', 'pointerup', 'keyup']) addEventListener(kind, () => { setTimeout(remember, 0); setTimeout(remember, 400); }, true);

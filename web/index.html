@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b14">
 <meta name="description" content="Real terrain, open pistes and honest advice for snowboarders and skiers: Isola 2000, Valberg, Auron, Serre Chevalier and Chamonix.">
 <title>Piste Scout</title>
@@ -33,7 +33,7 @@
 </style>
 <script>
 // The look and the language of the last visit, before anything else is fetched, so the first picture does not change its colours a moment later.
-(() => { let s = {}; try { s = JSON.parse(localStorage.getItem('piste-scout')) || {}; } catch {} const d = document.documentElement; d.dataset.look = ['night', 'day', 'map'].includes(s.look) ? s.look : matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night'; if ((s.lang || (navigator.language.startsWith('zh') ? 'zh' : 'en')) === 'en') d.lang = 'en'; })();
+(() => { let s = {}; try { s = JSON.parse(localStorage.getItem('piste-scout')) || {}; } catch {} const d = document.documentElement; d.dataset.look = ['night', 'day', 'map'].includes(s.look) ? s.look : matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night'; if (!new URLSearchParams(location.search).has('old') && matchMedia('(max-width: 760px)').matches) d.dataset.next = ''; if ((s.lang || (navigator.language.startsWith('zh') ? 'zh' : 'en')) === 'en') d.lang = 'en'; })();
 </script>
 <link rel="preload" href="jost.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">

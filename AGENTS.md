@@ -26,6 +26,8 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | One screen of data | `src/report.ts` |
 | Buildings, roads, piste widths, rock | `scripts/build-scene.ts` makes them, `web/scene.js` draws them |
 | Lamps, blown snow | `web/air.js` |
+| Speed test on a real device, `?test` | `web/test.js` |
+| Phone arrangement (the earlier one: `?old`) | `web/next.js`, the last block of `web/style.css` |
 | Page | `web/`; `web/api.js` talks to the local server, `src/site.ts` replaces it on the public website |
 | For other programs | `src/index.ts` |
 

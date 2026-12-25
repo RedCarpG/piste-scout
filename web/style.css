@@ -534,12 +534,15 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #list { top: calc(50% + 54px); max-height: calc(50% - 74px); }
   #more { display: none; }
 }
+/* The page may reach under the cut-outs of a phone held sideways; its sides stay clear of them. */
+body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
 @media (max-width: 760px) {
   :root { --edge: 18px; --picture: min(118vw, 60svh); }
   #scene { height: auto; min-height: 0; overflow: visible; padding-top: var(--picture); }
   #mountain, #tags, #lens, #shift { height: var(--picture); inset: 0 0 auto; }
-  #scene::after { inset: 0 0 auto; height: 110px; background: linear-gradient(rgb(from var(--v) r g b / .85), rgb(from var(--v) r g b / 0)); }
-  #scene > header { top: 12px; right: 18px; }
+  /* Close up, lines and signs run under the name and the date: the veil is firm behind the two lines of words and lets go below them. */
+  #scene::after { inset: 0 0 auto; height: calc(124px + env(safe-area-inset-top, 0px)); background: linear-gradient(rgb(from var(--v) r g b / .92) 0 44%, rgb(from var(--v) r g b / 0)); }
+  #scene > header { top: calc(12px + env(safe-area-inset-top, 0px)); right: 18px; }
   #resort { font-size: 32px; }
   #resort .pick > button::after { width: 8px; height: 8px; margin: 0 5px 5px 3px; }
   #when, #message { font-size: 14px; }
@@ -547,7 +550,12 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #when span::before { content: none; }
   #when small { display: block; }
   #when .demo a { padding: 8px 13px 8px 0; }
-  #camera { top: calc(var(--picture) - 50px); right: 10px; bottom: auto; }
+  #camera { top: calc(var(--picture) - 58px); right: 10px; bottom: auto; }
+  /* A finger needs more than a pointer: 44 px wide everywhere, 40 px high inside the glass of the tools, 38 px inside a switch. */
+  #camera button { min-width: 44px; min-height: 40px; }
+  #look button { min-width: 44px; min-height: 38px; }
+  #sources a { display: inline-block; padding-block: 8px; }
+  #sources { gap: 0 22px; padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)); }
   #hint, .fold { display: none; }
   #tools { gap: 6px; }
   #bare { min-width: 44px !important; justify-content: center; }
@@ -593,7 +601,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #shown > span { display: none; }
   #layers button { min-height: 38px; }
   #bar { flex: none; order: 0; max-width: none; margin: 12px 0 0 var(--edge); justify-content: flex-start; gap: 10px; }
-  #links { position: absolute; top: 14px; right: 14px; gap: 2px; }
+  #links { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; gap: 2px; }
   #about { padding: 14px 18px 22px; }
   #about .close, #about .go a { min-width: 44px; min-height: 44px; }
   #about li { padding: 5px 0; }
@@ -651,3 +659,58 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 /* The valley that a ski area belongs to, after its name in lists. */
 small.of { color: var(--dim); font-size: 13px; white-space: pre; }
 @media (max-width: 760px) { #resorts small.of { display: block; line-height: 1.2; white-space: normal; } }
+
+/* On trial (?next, web/next.js): on a phone the mountain fills the screen and stays; the rest is on a sheet pulled up from the bottom. */
+@media (max-width: 760px) {
+  [data-next], [data-next] body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  [data-next] #scene { position: fixed; inset: 0; display: block; padding: 0; height: auto; }
+  [data-next] :is(#mountain, #tags, #lens, #shift) { height: 100%; inset: 0; }
+  [data-next] #camera { position: fixed; top: auto; right: 10px; bottom: calc(min(var(--sheet, 104px), 45dvh) + 12px); transition: bottom .3s cubic-bezier(.3, 0, .2, 1), opacity .28s, visibility .28s; }
+  [data-next] :is(#left, #right, #out, #in), [data-next] #tools > div:has(#bare) { display: none; }
+  [data-next] #camera button { min-height: 44px; }
+  [data-next] #bar { margin: 0; }
+  [data-next] #links { z-index: 6; }
+  [data-next] #scene > header { z-index: 6; }
+  #sheet { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; height: calc(100dvh - 128px); display: flex; flex-direction: column; translate: 0 calc(100% - var(--sheet, 104px)); border-radius: 18px 18px 0 0; background: var(--bg); box-shadow: 0 -1px 0 var(--hair), 0 -12px 40px rgb(from var(--drop) r g b / .45); touch-action: none; will-change: translate; }
+  #sheet-grip { flex: none; display: grid; place-items: center; width: 100%; height: 26px; touch-action: none; }
+  #sheet-grip i { width: 40px; height: 4px; border-radius: 2px; background: var(--dim); opacity: .7; }
+  #sheet-body { flex: 1; min-height: 0; overflow: hidden; padding: 0 var(--edge) calc(28px + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
+  #sheet[data-at=full] #sheet-body { overflow-y: auto; touch-action: pan-y; }
+  #sheet-body { display: flex; flex-direction: column; }
+  #sheet-body > * { position: static; flex: none; order: 5; width: auto; max-width: none; margin-inline: 0; }
+  #sheet-body > #live { order: 0; } #sheet-body > #run { order: 1; } #sheet-body > #stats { order: 2; } #sheet-body > #mode { order: 3; } #sheet-body > #who { order: 4; }
+  #sheet-body > main { order: 6; } #sheet-body > #sources { order: 7; }
+  /* A route is made in the list, so there the list comes first and the way out of it stays in sight. */
+  [data-mode=route] #sheet-body > #mode { order: 1; } [data-mode=route] #sheet-body > #list { order: 2; margin: 0 0 18px; } [data-mode=route] #sheet-body > #run { order: 3; } [data-mode=route] #sheet-body > #who { order: 3; } [data-mode=route] #sheet-body > #stats { order: 4; }
+  #sheet-body > #live { translate: none !important; margin: 0 0 18px; padding: 0 0 16px; border-radius: 0; background: none; backdrop-filter: none; box-shadow: 0 1px 0 var(--hair); animation: none; }
+  #sheet-body > #run { margin: 0 0 18px; pointer-events: auto; text-shadow: none; }
+  #sheet-body > #run:empty { display: none; }
+  /* The six figures in one line that is pushed sideways: what is open and how much snow, before anything is pulled up. */
+  #sheet-body > #stats { display: flex; grid-template-columns: none; justify-content: flex-start; gap: 4px; min-height: 0; margin: 0 calc(-1 * var(--edge)) 14px; padding: 0 var(--edge) 10px; border: 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; scroll-snap-type: x proximity; scroll-padding-inline: var(--edge); }
+  #sheet-body > #stats > button { flex: none; display: block; margin: 0; padding: 4px 14px 6px 0; min-width: 96px; text-align: left; scroll-snap-align: start; }
+  #sheet-body > #stats > button::before { display: none; }
+  #sheet-body > #stats .name { display: block; font-size: 13px; white-space: nowrap; }
+  #sheet-body > #stats .value { display: block; white-space: nowrap; }
+  #sheet-body > #stats b { font-size: 24px; }
+  #sheet-body > #stats small { display: inline; margin-left: 4px; font-size: 13px; }
+  #sheet-body > #stats .value > :not(b, small) { display: none; }
+  #sheet-body > #mode { margin: 0 0 10px; }
+  #sheet-body > #who { margin: 0 0 6px; gap: 8px; }
+  #sheet-body > #list { margin-top: 14px; text-shadow: none; overflow: visible; }
+  #sheet-body > main { min-height: 0; padding: 30px 0 20px; }
+  #sheet-body > #sources { padding-inline: 0; }
+  #layers-open { position: fixed; z-index: 7; top: calc(66px + env(safe-area-inset-top, 0px)); right: 10px; width: 46px; height: 46px; border-radius: 12px; background: var(--glass); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px rgb(from var(--drop) r g b / .4); color: var(--choice); }
+  #layers-open::before { content: ""; position: absolute; inset: 0; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M10 3.200 17 7l-7 3.800L3 7z'/%3E%3Cpath d='M3.400 10.400 10 14l6.600-3.600M3.400 13.400 10 17l6.600-3.600'/%3E%3C/g%3E%3C/svg%3E") center / 22px no-repeat; }
+  #layers-open[aria-expanded=true] { color: var(--lit-ink); background: var(--lit); }
+  #layers-panel { position: fixed; z-index: 30; top: calc(118px + env(safe-area-inset-top, 0px)); right: 10px; width: min(330px, calc(100vw - 20px)); max-height: calc(100dvh - 240px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 12px; border-radius: 14px; background: var(--plate); backdrop-filter: blur(18px); box-shadow: inset 0 0 0 1px var(--hair), 0 12px 40px rgb(from var(--drop) r g b / .5); animation: appear .16s ease-out; }
+  #layers-panel[hidden] { display: none; }
+  #layers-panel #look { display: flex; width: 100%; margin-bottom: 14px; }
+  #layers-panel #look button { flex: 1; min-height: 44px; }
+  #layers-panel #key { display: grid; position: static; width: auto; max-width: none; gap: 2px; text-shadow: none; }
+  #layers-panel #key > * { margin: 0; }
+  #layers-panel #key > #shown { margin: 8px 0 0; }
+  #layers-panel #shown > span { display: none; }
+  [data-shifting] :is(#sheet, #layers-open) { opacity: 0; visibility: hidden; }
+  #sheet, #layers-open { transition: opacity .28s, visibility .28s; }
+}
+
