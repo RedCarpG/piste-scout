@@ -21,6 +21,8 @@ Live cameras are only linked: Stations Nice Côte d’Azur (Isola 2000, Auron), 
 
 Bus and train times in `src/transit.ts` are facts copied by hand, on 24 December 2026, from the timetables that the operators publish for the winter of 2026-27: [Lignes d'Azur](https://www.lignesdazur.com/preparer-mon-voyage/aller-a-la-montagne/dans-les-stations-de-ski/) (100% Neige, 91, 92), [Zou!](https://zou.maregionsud.fr/zou-neige-vers-valberg-greolieres-les-neiges) (50, 55, 76, 83, 670) and [AltiGo](https://www.monaltigo.fr/lignes/6/horaires) (6) and [Chamonix Mobilité](https://en.chamonix.com/usual-information-services/transports/public-transports) (1, 2 and the ski buses). The places of the stops come from the operators' open data, read through BusMaps and nice-transports.fr, and for Prorel and the valley of Chamonix from OpenStreetMap.
 
+Lift pass prices and the ways to buy in `src/passes.ts` are facts copied by hand, on 25 December 2026, from the pages of the lift companies: [Isola 2000](https://isola2000.com/en/ski-pass/), [Auron](https://www.auron-skipass.com/fr/), [Valberg](https://www.valberg.com/app/uploads/2024/03/valberg-tarifs-forfaits-hiver26-27-2.pdf), [Serre Chevalier](https://www.serrechevalier-pass.com/fr/grille-tarifaire), [Chamonix](https://domaineschamonix.montblancnaturalresort.com/en/ticketing/chamonix-lepass) and [Les Houches](https://leshouches.montblancnaturalresort.com/en/ticketing/houches-saint-gervais-pass).
+
 The `.json` and `.scene.gz` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL.
 
 The dashboard uses the typeface [Jost](https://github.com/indestructible-type/Jost) (`web/jost.woff2`), under the SIL Open Font License 1.1, see `web/jost-LICENSE.txt`.

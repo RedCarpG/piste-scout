@@ -16,6 +16,7 @@ export { planRoute } from './route.ts';
 export type { Route, Step, Stop } from './route.ts';
 export { crowdDays, pisteRows, report } from './report.ts';
 export type { Report } from './report.ts';
+export { passes } from './passes.ts';
 export { transit } from './transit.ts';
 export { crowdLevelText, crowdText, fitText } from './text.ts';
 export type { Lang } from './text.ts';
