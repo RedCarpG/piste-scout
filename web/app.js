@@ -98,8 +98,8 @@ function unveil() {
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 /** The name of the resort, which is also where another is chosen. It says the one asked for, also while that is still on its way. */
 const named = () => $('resort').replaceChildren(chooser('', T.resort, S.resort, [...Map.groupBy(resorts, (r) => r.group)].map(([name, rs]) => [name, rs.map((r) => [r.id, r.name])]), (v) => { S.resort = v; load(); }));
-/** Whether the resort asked for stands in the same mountains as the one shown, so that the camera can travel there instead of the picture being covered. */
-const near = () => { const to = resorts.find((r) => r.id === S.resort)?.group; return !!to && shown === data?.resort.id && data.resort.group === to && !!mountain?.passable(to); };
+/** Whether the camera can travel to the resort asked for instead of the picture being covered: through the valley both share, or over the wider mountains once those have arrived. */
+const near = () => { const to = resorts.find((r) => r.id === S.resort)?.group ?? ''; return shown === data?.resort.id && !!mountain?.passable(data.resort.group === to ? to : ''); };
 let passing = false;
 function cover() {
   if (!covered) coveredAt = performance.now();
@@ -807,7 +807,7 @@ async function load() {
     if (passing && relief) {
       await Promise.race([mountain.fine(t.resort), wait(8000)]); if (mine !== turn) return; progress('detail');
       // The resort that is left keeps its pistes while the camera travels, and goes into the mountains as it arrives; only then does the next one take its place.
-      await wait(mountain.toward(relief, d.resort.view)); if (mine !== turn) return;
+      await wait(mountain.toward(relief, d.resort.view, d.resort.group)); if (mine !== turn) return;
     }
     clearTimeout(word);
     const same = data?.resort.id === d.resort.id, sameRider = same && data.rider.discipline === d.rider.discipline && data.rider.level === d.rider.level, name = picked?.name, id = picked?.runs[0], spot = same && picked?.place && picked;
