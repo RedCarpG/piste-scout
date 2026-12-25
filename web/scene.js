@@ -99,12 +99,16 @@ const BLOCK = 500;
 /**
  * ground: { fine(x, z): the finer height, gap(x, z): how far it lies above the surface that is drawn from afar }.
  * Returns lamps, the places of the street lamps, and draw(kind, eye, set): kind 'houses' or 'roads'; set(uniforms) puts in what the mountain shares.
+ * Nothing is built yet when it returns: more(ms) builds for that long and says whether all is there. A village is thousands of houses, and
+ * building them in one go held the picture for half a second.
  */
 export function createScene(gl, program, { houses, roads }, ground) {
   const P = { houses: program(HOUSE), roads: program(ROAD) }, made = { houses: [], roads: [] }, blocks = { houses: new Map(), roads: new Map() };
   const block = (kind, x, z) => { const k = `${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`, all = blocks[kind]; if (!all.has(k)) all.set(k, { v: [], i: [], low: Infinity, high: -Infinity, x: (Math.floor(x / BLOCK) + 0.5) * BLOCK, z: (Math.floor(z / BLOCK) + 0.5) * BLOCK }); return all.get(k); };
   const point = (b, ...v) => { b.low = Math.min(b.low, v[1]); b.high = Math.max(b.high, v[1]); b.v.push(v); return b.v.length - 1; };
-  houses.forEach(([gable, tall, ...flat], id) => {
+  function* work() {
+  for (let id = 0; id < houses.length; id++) {
+    const [gable, tall, ...flat] = houses[id];
     const r = []; for (let i = 0; i < flat.length; i += 2) r.push([flat[i], flat[i + 1]]);
     const mid = [0, 1].map((a) => r.reduce((s, p) => s + p[a], 0) / r.length), b = block('houses', ...mid), gap = ground.gap(...mid), seed = (id * 97) % 256;
     // It stands on the lowest corner, a little into the ground; the measured height counts from the middle.
@@ -136,10 +140,12 @@ export function createScene(gl, program, { houses, roads }, ground) {
       const n = [0, 1, 0], c = r.map((p) => put(p, eaves + 0.3, n, 1, 0, 2)); for (const i of triangles(r)) b.i.push(c[i]);
       r.forEach((p, i) => { const q = r[(i + 1) % r.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, f = [(q[1] - p[1]) / l, 0, -(q[0] - p[0]) / l]; quad(put(p, eaves, f, 1, 0, 0), put(q, eaves, f, 1, l, 0), put(q, eaves + 0.45, f, 1, l, 0.6), put(p, eaves + 0.45, f, 1, 0, 0.6)); });
     }
-  });
+    if (id % 16 === 15) yield;
+  }
   // Lamps stand every 34 m along streets with houses, not along a road through the wood.
-  const LAMP = 34, REACH = 45, homes = new Set(), lamps = []; for (const [, , ...f] of houses) homes.add(`${Math.floor(f[0] / REACH)},${Math.floor(f[1] / REACH)}`);
+  const LAMP = 34, REACH = 45, homes = new Set(); for (const [, , ...f] of houses) homes.add(`${Math.floor(f[0] / REACH)},${Math.floor(f[1] / REACH)}`);
   const lived = ([x, z]) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (homes.has(`${Math.floor(x / REACH) + a},${Math.floor(z / REACH) + b}`)) return 1; return 0; };
+  let nth_ = 0;
   for (const [bridge, width, ...flat] of roads) {
     const c = []; for (let i = 0; i < flat.length; i += 2) c.push([flat[i], flat[i + 1]]);
     const pts = [c[0]]; for (let i = 1; i < c.length; i++) { const [a, d] = [c[i - 1], c[i]], m = Math.max(1, Math.round(Math.hypot(d[0] - a[0], d[1] - a[1]) / 7)); for (let k = 1; k <= m; k++) pts.push([a[0] + ((d[0] - a[0]) * k) / m, a[1] + ((d[1] - a[1]) * k) / m]); }
@@ -155,7 +161,9 @@ export function createScene(gl, program, { houses, roads }, ground) {
       const to = block('roads', ...p); if (before) { if (to !== b && b) { /* the piece across the edge belongs to the new block */ } const [e, f] = before.map((v) => point(to, ...v)), [g, h] = ends.map((v) => point(to, ...v)); to.i.push(e, f, g, f, h, g); }
       before = ends; b = to;
     });
+    if (nth_++ % 8 === 7) yield;
   }
+  yield;
   for (const kind of ['houses', 'roads']) for (const b of blocks[kind].values()) {
     const wide = kind === 'houses' ? 28 : 32, data = new DataView(new ArrayBuffer(b.v.length * wide)), vao = gl.createVertexArray(), buffers = [gl.createBuffer(), gl.createBuffer()];
     b.v.forEach((v, i) => {
@@ -170,13 +178,21 @@ export function createScene(gl, program, { houses, roads }, ground) {
     if (kind === 'roads') gl.vertexAttribPointer(1, 4, gl.FLOAT, false, wide, 16);
     else { gl.vertexAttribPointer(1, 4, gl.BYTE, true, wide, 16); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.SHORT, false, wide, 20); }
     made[kind].push({ vao, buffers, count: b.i.length, middle: [b.x, (b.low + b.high) / 2, b.z], radius: Math.hypot(BLOCK * 0.75, BLOCK * 0.75, (b.high - b.low) / 2) });
+    gl.bindVertexArray(null); yield;
   }
-  gl.bindVertexArray(null); blocks.houses.clear(); blocks.roads.clear();
+  blocks.houses.clear(); blocks.roads.clear();
+  for (const [x, z, s, n, wide] of lamps) street.push([x + n[0] * wide * s, z + n[1] * wide * s]);
+  }
+  const lamps = [], street = [], job = work(); let done = false;
   return {
     /** [x, z, how many windows are lit there, from 0 to 1, by its size], the middle of every house. */
     rooms: houses.map(([, tall, ...f]) => { let area = 0; const n = f.length, mid = [0, 0]; for (let i = 0; i < n; i += 2) { area += f[i] * f[(i + 3) % n] - f[(i + 2) % n] * f[i + 1]; mid[0] += (2 * f[i]) / n; mid[1] += (2 * f[i + 1]) / n; } return [...mid, Math.min(1, 0.22 + (Math.abs(area) / 2) * tall / 9000), tall]; }),
     /** [x, z], beside the road, left and right in turn. */
-    lamps: lamps.map(([x, z, s, n, wide]) => [x + n[0] * wide * s, z + n[1] * wide * s]),
+    lamps: street,
+    /** Builds for `ms` milliseconds more. True once everything is built; the lamps are known only then. */
+    more(ms) { const until = performance.now() + ms; while (!done && performance.now() < until) done = !!job.next().done; return done; },
+    /** How many blocks of houses and roads can be drawn by now. */
+    get built() { return made.houses.length + made.roads.length; },
     /** seen(middle, radius): how near a block is, or Infinity when it is not in the picture. gone: from where on houses are too small to see. */
     draw(kind, seen, gone, set) {
       const near = made[kind].map((b) => ({ b, d: seen(b.middle, b.radius) })).filter(({ d }) => d < gone).sort((p, q) => p.d - q.d);
