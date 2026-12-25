@@ -1,7 +1,10 @@
-import type { Camera, Resort } from './types.ts';
+import type { Camera, LonLat, Resort } from './types.ts';
 
 /** at: longitude, latitude, and 1 when it is only rough. Serre Chevalier: from the pages of the cameras; Berchia: OpenStreetMap; the rest: the station, peak or place in OpenStreetMap that the name or the picture points to. Left out where that would be a guess. */
 const cams = (page: string, list: [name: string, shows: Camera['shows'], path: string, at?: [number, number, 1?] | null, turns?: Camera['turns']][]): Camera[] => list.map(([name, shows, path, at, turns = null]) => ({ name, shows, url: page + path, at: at ? [at[0], at[1]] : null, roughly: !!at?.[2], turns }));
+
+const FOREST: LonLat[] = [[6.655, 44.63], [6.649, 44.598], [6.65, 44.592], [6.6502, 44.5887], [6.6525, 44.588], [6.653, 44.584], [6.642, 44.577], [6.64, 44.55]];
+const TOVIERE: LonLat[] = [[6.955, 45.52], [6.945, 45.461], [6.9428, 45.4565], [6.9378, 45.4527], [6.93, 45.4522], [6.9245, 45.45], [6.9245, 45.434], [6.92, 45.41]];
 
 export const RESORTS: Resort[] = [
   { id: 'isola-2000', name: 'Isola 2000', region: 'nice', lat: 44.1869, lon: 7.1454, baseM: 2000, summitM: 2603,
@@ -54,10 +57,10 @@ export const RESORTS: Resort[] = [
     aliases: { 'kandahar inferieur shuss battendier': ['Kandahar Inférieur Schuss Battendier'], 'shuss dames': ['Schuss des Dames'], fontaine: ['Fontaines'], 'grand bois': ['Grands Bois'], maisonneuve: ['Maison Neuve'] },
     liftAliases: { maisonneuve: ['Maison Neuve'], 'tlc col voza': ['Col de Voza'] } },
   { id: 'vars', name: "Vars", region: 'south', lat: 44.59, lon: 6.68, baseM: 1650, summitM: 2750, cameras: [],
-    website: 'https://www.vars.com', liftradar: 'vars', openpiste: 'vars', areas: ["Forêt Blanche : Vars/Risoul"], zone: 'B', dayTrips: false, view: { from: 0, above: 28 },
+    website: 'https://www.vars.com', liftradar: 'vars', openpiste: 'vars', areas: ["Forêt Blanche : Vars/Risoul"], divide: { ridge: FOREST, side: 'east', across: [] }, zone: 'B', dayTrips: false, view: { from: 0, above: 28 },
     entrances: [] },
   { id: 'risoul', name: "Risoul", region: 'south', lat: 44.605, lon: 6.635, baseM: 1850, summitM: 2571, cameras: [],
-    website: 'https://www.risoul.com', liftradar: 'risoul', openpiste: 'risoul', areas: ["Forêt Blanche : Vars/Risoul"], zone: 'B', dayTrips: false, view: { from: 0, above: 28 },
+    website: 'https://www.risoul.com', liftradar: 'risoul', openpiste: 'risoul', areas: ["Forêt Blanche : Vars/Risoul"], divide: { ridge: FOREST, side: 'west', across: [] }, zone: 'B', dayTrips: false, view: { from: 0, above: 28 },
     entrances: [] },
   { id: 'val-d-allos', name: "Val d'Allos", region: 'nice', lat: 44.3, lon: 6.57, baseM: 1800, summitM: 2600, cameras: [],
     website: 'https://www.valdallos.com', liftradar: 'val-d-allos', openpiste: 'val-d-allos', areas: ["Val d'Allos - La Foux"], zone: 'B', dayTrips: false, view: { from: 0, above: 28 },
@@ -69,10 +72,10 @@ export const RESORTS: Resort[] = [
     website: 'https://www.valthorens.com', liftradar: 'val-thorens', openpiste: 'val-thorens', areas: ["Val Thorens", "Orelle"], zone: 'A', dayTrips: false, view: { from: 0, above: 28 },
     entrances: [] },
   { id: 'tignes', name: "Tignes", region: 'savoie', lat: 45.46, lon: 6.9, baseM: 1550, summitM: 3456, cameras: [],
-    website: 'https://www.tignes.net', liftradar: 'tignes', openpiste: 'tignes', areas: ["Tignes - Val d'Isère"], zone: 'A', dayTrips: false, view: { from: 0, above: 28 },
+    website: 'https://www.tignes.net', liftradar: 'tignes', openpiste: 'tignes', areas: ["Tignes - Val d'Isère"], divide: { ridge: TOVIERE, side: 'west', across: ['Mont Blanc'] }, zone: 'A', dayTrips: false, view: { from: 0, above: 28 },
     entrances: [] },
   { id: 'val-d-isere', name: "Val d'Isère", region: 'savoie', lat: 45.44, lon: 6.99, baseM: 1850, summitM: 3300, cameras: [],
-    website: 'https://www.valdisere.com', liftradar: 'val-d-isere', openpiste: 'val-d-isere', areas: ["Tignes - Val d'Isère"], zone: 'A', dayTrips: false, view: { from: 0, above: 28 },
+    website: 'https://www.valdisere.com', liftradar: 'val-d-isere', openpiste: 'val-d-isere', areas: ["Tignes - Val d'Isère"], divide: { ridge: TOVIERE, side: 'east', across: ['Mont Blanc'] }, zone: 'A', dayTrips: false, view: { from: 0, above: 28 },
     entrances: [] },
   { id: 'les-arcs', name: "Les Arcs", region: 'savoie', lat: 45.57, lon: 6.81, baseM: 1200, summitM: 3226, cameras: [],
     website: 'https://www.lesarcs.com', liftradar: 'les-arcs', openpiste: 'les-arcs', areas: ["Les Arcs"], zone: 'A', dayTrips: false, view: { from: 0, above: 28 },
