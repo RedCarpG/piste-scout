@@ -45,7 +45,8 @@ async function readBackdrop(url) {
     q[o] = ((v >> 1) ^ -(v & 1)) + (i ? q[o - 1] : 0) + (j ? q[o - n] : 0) - (i && j ? q[o - n - 1] : 0);
     h[o] = q[o] / 4;
   }
-  return { h, n, side, step: side / (n - 1), cx, cy, k };
+  let low = Infinity; for (const v of h) if (v < low) low = v;
+  return { h, n, side, step: side / (n - 1), cx, cy, k, low: low + 600 };
 }
 /** Heights written by scripts/build-relief.ts. */
 async function readRelief(url, heard) {
@@ -410,7 +411,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
   };
   let detail = null, low = 0, slow = false, late = 0, last = 0, resting = 0, tries = 0;
   // What falls, and the last camera it was drawn with. `few`: the share of it this computer can keep up with.
-  let around = null, behind = null, wanted = '';
+  // present: how much of the resort is there, 1, or less while it goes into the mountains around it or comes out of them. lightFrom: where the light comes from while that changes.
+  let around = null, behind = null, wanted = '', present = 1, fade = null, lightFrom = null;
   const backs = new Map();
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
@@ -428,7 +430,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     return t;
   }
   /** Where the light comes from: the left of the first view, so every resort shows its shape. It stays put when the camera turns. */
-  const moonlight = () => { const a = (view.from - 74) * RAD; return unit([Math.sin(a) * 0.766, 0.5, -Math.cos(a) * 0.766]); };
+  const moonlight = () => { const a = ((lightFrom ?? view.from) - 74) * RAD; return unit([Math.sin(a) * 0.766, 0.5, -Math.cos(a) * 0.766]); };
   /** Metres that each point lies below the edge of the shadow behind a ridge, 0 in the light. Every point looks at the one before it, going away from the moon. */
   function shadows() {
     const { h, step } = relief, m = moonlight(), top = Math.max(Math.abs(m[0]), Math.abs(m[2])), dx = m[0] / top, dz = m[2] / top, drop = (Math.hypot(dx, dz) * step * m[1]) / Math.hypot(m[0], m[2]);
@@ -843,7 +845,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, behind.frame); gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     gl.useProgram(p); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, around.heights); gl.uniform1i(u.wide, 0);
-    gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.low, low); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.dusk, dusk);
+    gl.uniform1i(u.look, dress); gl.uniformMatrix4fv(u.m, false, eye.m); gl.uniform3f(u.eye, ...eye.at); gl.uniform3f(u.moon, ...moonlight()); gl.uniform1f(u.low, around.low); gl.uniform4f(u.storm, ...storm); gl.uniform1f(u.dusk, dusk);
     gl.uniform1f(u.n, around.n); gl.uniform4f(u.put, grow, (around.cx - relief.cx) * relief.k, -(around.cy - relief.cy) * relief.k, around.step);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * around.n, around.n - 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -903,7 +905,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     const storm = [strength(sky), sky ? (sky.rainMm ? sky.lineM ?? 1e5 : -1e5) : 0, sky?.cloudM ?? 0, camera.far];
     dusk = dress === 1 ? evening ?? Math.round(lowSun(...terrain.pistes[0].line[0], Date.now()) * 50) / 50 : 0;
     // While the camera rests, the mountain is drawn once and kept; each picture then only adds what moves on it.
-    const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, base, drop, dress, closeup(), patches.length, most(), style, detail, scene, dusk, around, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
+    const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, base, drop, dress, closeup(), patches.length, most(), style, detail, scene, dusk, around, lightFrom, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
     if (!same) kept = false;
     before = now_;
     falling ??= createWeather(gl, program);
@@ -1004,6 +1006,12 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       for (const at of [l.first, l.first + l.count - 2]) gl.drawArrays(gl.POINTS, at, 1);
     }
     gl.depthMask(true);
+    // A resort that is going or coming: the mountains around it, as they are seen from here, laid over all of it.
+    if (present < 1 && around) {
+      gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendColor(0, 0, 0, 1 - present); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+      gl.useProgram(P.stars.p); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    }
     if (sky) falling.close();
     // Close up the picture is framed like a model on a table: darker corners, and out of focus at the top and bottom.
     lens?.style.setProperty('--close', dress === 2 ? 0 : clamp((5200 - camera.far) / 2600, 0, 1).toFixed(2));
@@ -1176,11 +1184,16 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     }
     if (slow && !timed) { late ||= 1; clearTimeout(resting); resting = setTimeout(() => { late = 0; last = 0; kick(); }, 220); }
     if (flight) {
-      const t = still.matches ? 1 : clamp((now - flight.at) / flight.ms, 0, 1), e = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
-      for (const k in flight.to) camera[k] = flight.start[k] + (flight.to[k] - flight.start[k]) * e;
+      const t = still.matches ? 1 : clamp((now - flight.at) / flight.ms, 0, 1);
+      Object.assign(camera, along(flight, t));
       if (t === 1) flight = null;
     }
-    if (draw(now) || flight) kick();
+    if (fade) {
+      const t = still.matches ? 1 : clamp((now - fade.at) / fade.ms, 0, 1), e = t * t * (3 - 2 * t);
+      present = fade.from + (fade.to - fade.from) * e; if (fade.light) lightFrom = fade.light[0] + (fade.light[1] - fade.light[0]) * e;
+      if (t === 1) { if (fade.light) lightFrom = null; fade = null; }
+    }
+    if (draw(now) || flight || fade) kick();
   }
   /** The angle of the camera, raised where it would end up inside a mountain. */
   function clear() {
@@ -1232,10 +1245,25 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     if (p && k !== 1) { camera.y = p[1] + (camera.y - p[1]) * k; shift(p[0] + (camera.x - p[0]) * k, p[2] + (camera.z - p[2]) * k); }
   }
   const turn = (dx, dy) => { camera.from += dx * 0.25; camera.above = clamp(camera.above + dy * 0.2, 16, 75); };
-  function fly(to, ms = 1100) {
+  function fly(to, ms = 1100, speed = motion()) {
     const turn = (((to.from ?? camera.from) - camera.from + 540) % 360 + 360) % 360 - 180;
-    flight = { start: { ...camera }, to: { ...camera, ...to, from: camera.from + turn }, at: performance.now(), ms }; kick();
+    flight = { start: { ...camera }, to: { ...camera, ...to, from: camera.from + turn }, at: performance.now(), ms, speed }; kick();
   }
+  /** Where a flight is after the part t of its time. One that set out from rest eases in and out; one that took over from another keeps the speed that one had (per millisecond), and loses it on the way. */
+  const along = (f, t) => {
+    const at = {}, e = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, a = 3 * t * t - 2 * t ** 3, b = (t ** 3 - 2 * t * t + t) * f.ms;
+    for (const k in f.to) at[k] = f.speed ? f.start[k] + (f.to[k] - f.start[k]) * a + (f.speed[k] ?? 0) * b : f.start[k] + (f.to[k] - f.start[k]) * e;
+    return at;
+  };
+  /** How fast the camera is moving now, per millisecond; null at rest. */
+  const motion = () => {
+    if (!flight || still.matches) return null;
+    const t = clamp((performance.now() - flight.at) / flight.ms, 0, 1), d = 0.004, a = along(flight, Math.max(0, t - d)), b = along(flight, Math.min(1, t + d)), v = {};
+    for (const k in a) v[k] = (b[k] - a[k]) / ((Math.min(1, t + d) - Math.max(0, t - d)) * flight.ms || 1);
+    return v;
+  };
+  /** The resort goes into the mountains around it (to 0) or comes out of them (to 1); light: [from, to] in degrees, where the light turns meanwhile. */
+  const dissolve = (to, ms, wait = 0, light = null) => { fade = { from: present, to, at: performance.now() + wait, ms, light }; kick(); };
   const reach = (far) => clamp(far, 500, relief.side);
   const fingers = new Map();
   let moved = 0, pinch = null, grip = null, turning = false, slack = false;
@@ -1315,10 +1343,14 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
     /** Shows another resort, with what read() gave. `next` as in show(). */
     load(t, first, next, r, group = '', pass = false) {
       // Passing: the resort before lies in the same mountains, so the camera stays where it is in them and travels to the new one.
-      const old = pass && relief && camera && around ? { ...camera, x: (camera.x / relief.k + relief.cx - r.cx) * r.k, z: (camera.z / relief.k - relief.cy + r.cy) * r.k } : null;
+      const old = pass && relief && camera && around ? { ...camera, x: (camera.x / relief.k + relief.cx - r.cx) * r.k, z: (camera.z / relief.k - relief.cy + r.cy) * r.k } : null, speed = old && motion(), lit = view?.from;
       relief = r; if (!old) surrounded(group); terrain = t; detail = null; view = first; style = next; flight = null; chosen = { ids: [], warn: false, at: 0 }; risen = false;
       pointed = null; held = new Map(); build(); measure(); camera = home();
-      if (old) { const to = camera; camera = old; fly(to, clamp(1000 + Math.hypot(to.x - old.x, to.z - old.z) / 7, 1300, 3600)); }
+      present = 1; fade = null; lightFrom = null;
+      if (old) {
+        const to = camera, ms = clamp(1300 + Math.hypot(to.x - old.x, to.z - old.z) / 6, 1700, 3600), turn = ((first.from - lit + 540) % 360 + 360) % 360 - 180;
+        camera = old; fly(to, ms, speed); present = 0; lightFrom = lit; dissolve(1, Math.min(1100, ms * 0.6), 0, [lit, lit + turn]);
+      }
       kick();
       // The mountain is there already; the finer part follows when it has arrived. The promise says when, for whoever keeps the picture covered until then.
       const fine = ahead?.resort === t.resort ? ahead.fine : readFine(t.resort);
@@ -1339,19 +1371,14 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null) {
       if (!relief) return 0;
       const x = (r.cx - relief.cx) * relief.k, z = -(r.cy - relief.cy) * relief.k, ms = clamp(1400 + Math.hypot(x - camera.x, z - camera.z) / 6, 1800, 3800);
       risen = true; fly({ x, z, y: r.ground(0, 0), from: first?.from ?? camera.from, above: Math.max(first?.above ?? camera.above, 30) }, ms);
-      return ms;
+      // Towards the end, when it is far behind and the camera has slowed down, it goes into the mountains; then the next one can take its place unseen.
+      dissolve(0, ms * 0.36, ms * 0.5);
+      return ms * 0.87;
     },
     /** Down again, when the journey does not take place. */
-    land() { if (relief && risen) { risen = false; fly(home()); } },
+    land() { if (relief && risen) { risen = false; fly(home()); if (present < 1) dissolve(1, 500); } },
     /** When the finer ground of the resort that read() was last asked for has arrived. */
     fine: (resort) => (ahead?.resort === resort ? ahead.fine.then(() => {}, () => {}) : Promise.resolve()),
-    /** The picture as it is now, to lay over the next one while that takes its place. */
-    picture() {
-      if (!relief || gl.isContextLost()) return null;
-      cancelAnimationFrame(frame); tick(performance.now());
-      const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0);
-      return c;
-    },
     /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; place: { arrive, leave }, each [{ id, from, to, open }], what leads to a chosen place and away from it, or null; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
     show(next) { style = next; kick(); },
     /** Paints what has changed at once instead of with the next picture. */

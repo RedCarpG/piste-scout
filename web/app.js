@@ -806,7 +806,7 @@ async function load() {
     // On a journey nothing covers the picture, so the houses and the fine ground are waited for before the new resort takes its place.
     if (passing && relief) {
       await Promise.race([mountain.fine(t.resort), wait(8000)]); if (mine !== turn) return; progress('detail');
-      // The resort that is left keeps its pistes until the camera is over the next one; only there does one take the place of the other.
+      // The resort that is left keeps its pistes while the camera travels, and goes into the mountains as it arrives; only then does the next one take its place.
       await wait(mountain.toward(relief, d.resort.view)); if (mine !== turn) return;
     }
     clearTimeout(word);
@@ -828,13 +828,7 @@ async function load() {
       }
       way = null; if (S.mode === 'route') { picked = null; checkStops(); }
       reports = new Map([[d.resort.id, d]]); stats(); detail(); notices(); legend(); run(); list();
-      if (relief) {
-        // The picture before lies over the new one and clears: what was drawn finely goes back into the mountains around it.
-        const ghost = passing ? mountain.picture() : null, box = $('mountain').getBoundingClientRect();
-        if (ghost) { ghost.className = 'ghost'; Object.assign(ghost.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }); $('mountain').after(ghost); }
-        fine = mountain.load(t, d.resort.view, drawing(), relief, d.resort.group, !!ghost); shown = t.resort;
-        if (ghost) { requestAnimationFrame(() => requestAnimationFrame(() => { ghost.style.opacity = 0; })); setTimeout(() => ghost.remove(), 900); }
-      }
+      if (relief) { fine = mountain.load(t, d.resort.view, drawing(), relief, d.resort.group, passing); shown = t.resort; }
       if (S.mode !== 'route') pick(picked, false);
       $('message').textContent = !mountain ? T.noView : d.detail.ok ? '' : T.noStatus;
       makeRoom();

@@ -36,7 +36,6 @@ a { color: var(--dim); }
 [data-shifting=pass] #shift:not([data-failed]) strong { font-size: 20px; }
 [data-shifting] #tags { opacity: 0; transition: opacity .28s; }
 @media (max-width: 760px) { [data-shifting=pass] #shift:not([data-failed]) { padding-bottom: 14px; } [data-shifting=pass] #shift:not([data-failed]) > div { padding: 8px 16px 6px; gap: 6px; width: min(200px, 60vw); } [data-shifting=pass] #shift:not([data-failed]) strong { font-size: 16px; } [data-shifting=pass] #shift:not([data-failed]) p { display: none; } }
-.ghost { position: fixed; pointer-events: none; transition: opacity .7s ease; }
 #shift > div { display: grid; justify-items: center; gap: 14px; width: min(260px, 70vw); text-align: center; }
 #shift strong { font-weight: 300; font-size: 28px; letter-spacing: .02em; }
 #shift .bar { width: 100%; height: 2px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 16%, transparent); }
