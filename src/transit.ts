@@ -79,7 +79,21 @@ const line1: Line = { name: line('1'), url: VALLEY, text: { zh: 'Le Prarion、Le
 const line2: Line = { name: line('2'), url: VALLEY, text: { zh: 'Les Bossons 经 Chamonix、Argentière 到 Le Tour，每天有，单程 1.70\u00a0€', en: 'Les Bossons to Le Tour by way of Chamonix and Argentière, daily, 1.70\u00a0€' } };
 const express: Line = { name: { zh: '火车 Mont-Blanc Express', en: 'Mont-Blanc Express train' }, url: VALLEY, text: { zh: 'Saint-Gervais-Le Fayet 经 Chamonix、Argentière、Vallorcine 到瑞士 Martigny', en: 'Saint-Gervais-Le Fayet to Martigny in Switzerland by way of Chamonix, Argentière and Vallorcine' } };
 
-/** Stops at the places that the operators publish, read through BusMaps and nice-transports.fr; Prorel and the valley of Chamonix: OpenStreetMap. */
+const zouLine = (n: string, file: string, zh: string, en: string): Line => ({ name: line(n), url: `${ZOU}${file}`, text: { zh, en } });
+const WINTER_DAYS: Words = { zh: '2026 年 12 月 12 日到 2027 年 4 月 4 日，12 月 14 到 18 日和 3 月 30 日到 4 月 2 日停开。2.20\u00a0€，上车买 2.60\u00a0€', en: '12 December 2026 to 4 April 2027, except 14 to 18 December and 30 March to 2 April. 2.20\u00a0€, or 2.60\u00a0€ on board' };
+const toVars = zouLine('571', '2026-11/zou05_ligne_571-mont-dauphin_vars_hiver-2026-2027_0.pdf', `Mont-Dauphin 火车站经 Guillestre，约 45 分钟，${WINTER_DAYS.zh}`, `Mont-Dauphin station by way of Guillestre, about 45 min, ${WINTER_DAYS.en}`);
+const toRisoul = zouLine('570', '2026-11/zou05_ligne_570_montdauphin_risoul_hiver-2026-2027v2.pdf', `Mont-Dauphin 火车站，${WINTER_DAYS.zh}`, `Mont-Dauphin station, ${WINTER_DAYS.en}`);
+const guillestre: Line = { name: { zh: '免费滑雪班车', en: 'Free ski shuttle' }, url: 'https://www.risoul.com/risoul/navettes-gratuites-guillestre-risoul.html', text: { zh: '山下的 Guillestre 到雪场，2026 年 12 月 19 日到 2027 年 3 月 29 日', en: 'from Guillestre in the valley, 19 December 2026 to 29 March 2027' } };
+const toPuy = zouLine('543', '2026-11/zou05_ligne_543_l-argentiere-pelvoux-vallouise_hiver_0.pdf', 'L’Argentière-les-Écrins 火车站，2026 年 12 月 19 日到 2027 年 3 月 28 日，2.20\u00a0€，上车买 2.60\u00a0€', 'L’Argentière-les-Écrins station, 19 December 2026 to 28 March 2027, 2.20\u00a0€, or 2.60\u00a0€ on board');
+const toAllos = zouLine('430', '2026-08/ligne430_allos_st-andre-les-alpes.pdf', 'Saint-André-les-Alpes 火车站，接尼斯和 Digne 方向的小火车，2.20\u00a0€，上车买 2.60\u00a0€。冬季哪几班上到 La Foux，以时刻表为准', 'Saint-André-les-Alpes station, for the trains of Nice and Digne, 2.20\u00a0€, or 2.60\u00a0€ on board. See the timetable for the runs that reach La Foux in winter');
+const ALTIBUS = 'https://www.altibus.com/en/les-fiches-horaires/';
+const altibus = (n: string, zh: string, en: string, until: Words): Line => ({ name: line(n), url: ALTIBUS, text: { zh: `${zh}，${until.zh}，网上提前订更便宜`, en: `${en}, ${until.en}, cheaper when booked online ahead` } });
+const TARENTAISE: Words = { zh: '2026 年 12 月 1 日到 2027 年 5 月 2 日', en: '1 December 2026 to 2 May 2027' }, PLAGNE: Words = { zh: '2026 年 12 月 12 日到 2027 年 4 月 24 日', en: '12 December 2026 to 24 April 2027' };
+const s82 = altibus('S82', 'Bourg-Saint-Maurice 火车站，约 45 分钟', 'Bourg-Saint-Maurice station, about 45 min', TARENTAISE), s83 = altibus('S83', 'Bourg-Saint-Maurice 火车站', 'Bourg-Saint-Maurice station', TARENTAISE);
+const s65 = altibus('S65', 'Moûtiers 火车站', 'Moûtiers station', { zh: '2026 年 12 月 5 日到 2027 年 4 月 18 日', en: '5 December 2026 to 18 April 2027' });
+const funicular: Line = { name: { zh: '缆索火车', en: 'Funicular' }, url: 'https://www.lesarcs.com/en/practical-guide-les-arcs/les-arcs-funicular', text: { zh: 'Bourg-Saint-Maurice 火车站上来 7 分钟，2026 年 12 月 12 日到 2027 年 4 月 25 日，每天 7:30 到 21:00，周五周六更晚。坐火车来的，凭车票免费往返', en: '7 min up from Bourg-Saint-Maurice station, 12 December 2026 to 25 April 2027, daily 7:30 to 21:00, later on Fridays and Saturdays. Free there and back with a train ticket' } };
+
+/** Stops at the places that the operators publish, read through BusMaps and nice-transports.fr; all others: OpenStreetMap. */
 const TRAVEL: Record<string, Travel> = {
   'isola-2000': { bus: isola, halts: [{ kind: 'bus', name: 'Isola 2000 Station', at: [7.15749, 44.1869], lines: [nice(line('92'), 'Les Arboras', '1.70\u00a0€', `${PDF}ligne_92.pdf`)] }] },
   auron: { bus: auron, halts: [{ kind: 'bus', name: 'Auron Station', at: [6.93143, 44.22627], lines: [nice(line('91'), 'Les Arboras', '1.70\u00a0€', `${PDF}ligne_91.pdf`)] }] },
@@ -108,6 +122,26 @@ const TRAVEL: Record<string, Travel> = {
     { kind: 'bus', name: 'Le Prarion', at: [6.78245, 45.89459], lines: [ski1, line1] },
     { kind: 'bus', name: 'Bellevue', at: [6.78957, 45.88965], lines: [ski1, line1] },
   ] },
+  vars: { bus: null, halts: [
+    { kind: 'bus', name: 'Vars, Les Claux', at: [6.68257, 44.56987], lines: [toVars, blanches] },
+    { kind: 'bus', name: 'Vars, Sainte-Marie', at: [6.68942, 44.59302], lines: [toVars, blanches] },
+  ] },
+  risoul: { bus: null, halts: [{ kind: 'bus', name: 'Risoul Station', at: [6.63403, 44.62339], lines: [toRisoul, guillestre, blanches] }] },
+  'val-d-allos': { bus: null, halts: [{ kind: 'bus', name: 'La Foux, Gare routière', at: [6.57043, 44.28779], lines: [toAllos, blanches] }] },
+  'puy-saint-vincent': { bus: null, halts: [{ kind: 'bus', name: 'Puy-Saint-Vincent 1600', at: [6.48552, 44.81934], lines: [toPuy, blanches] }, { kind: 'bus', name: 'Puy-Saint-Vincent 1400, Saint-Roch', at: [6.49769, 44.82747], lines: [toPuy] }] },
+  'val-thorens': { bus: null, halts: [{ kind: 'bus', name: 'Val Thorens, Place des Arolles', at: [6.5799, 45.298], lines: [altibus('S63', 'Moûtiers 火车站', 'Moûtiers station', { zh: '2026 年 11 月 21 日到 2027 年 5 月 2 日', en: '21 November 2026 to 2 May 2027' })] }] },
+  tignes: { bus: null, halts: [
+    { kind: 'bus', name: 'Tignes Le Lac', at: [6.90742, 45.46952], lines: [s83] },
+    { kind: 'bus', name: 'Tignes Val Claret', at: [6.89788, 45.45303], lines: [s83] },
+    { kind: 'bus', name: 'Tignes 1800', at: [6.92723, 45.4956], lines: [s83] },
+  ] },
+  'val-d-isere': { bus: null, halts: [{ kind: 'bus', name: 'Val d’Isère, Gare routière', at: [6.97706, 45.45049], lines: [s82] }, { kind: 'bus', name: 'La Daille', at: [6.96575, 45.45979], lines: [s82] }] },
+  'les-arcs': { bus: null, halts: [{ kind: 'train', name: 'Arc 1600, Funiculaire', at: [6.79501, 45.59735], lines: [funicular] }] },
+  'la-plagne': { bus: null, halts: [
+    { kind: 'bus', name: 'Plagne Centre', at: [6.67557, 45.50679], lines: [altibus('S71', 'Aime 火车站', 'Aime station', PLAGNE)] },
+    { kind: 'bus', name: 'Montalbert', at: [6.63846, 45.53527], lines: [altibus('S70', 'Aime 火车站', 'Aime station', PLAGNE)] },
+  ] },
+  courchevel: { bus: null, halts: [{ kind: 'bus', name: 'Courchevel 1850', at: [6.63418, 45.4151], lines: [s65] }] },
 };
 
 const dayOf = (date: string): Day => ({ date, weekday: new Date(`${date}T12:00:00Z`).getUTCDay(), holiday: isPublicHoliday(date) });

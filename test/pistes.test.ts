@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ridden } from '../scripts/lifts.ts';
 import { fit } from '../src/fit.ts';
 import { measure, resample, toLambert93 } from '../src/geo.ts';
-import { matchPistes } from '../src/match.ts';
+import { matchLifts, matchPistes } from '../src/match.ts';
 import { RESORTS } from '../src/resorts.ts';
 import { loadTerrain } from '../src/terrain.ts';
-import type { PisteStatus, TerrainPiste } from '../src/types.ts';
+import type { PisteStatus, TerrainLift, TerrainPiste } from '../src/types.ts';
 
 const status = (name: string, o: Partial<PisteStatus> = {}): PisteStatus => ({ name, difficulty: 'green', state: 'open', grooming: 'groomed', ...o });
 const run = (name: string, o: Partial<TerrainPiste> = {}): TerrainPiste =>
@@ -68,4 +69,28 @@ test('a green colour does not hide a steep part from a beginner', () => {
 
 test('no advice without terrain', () => {
   assert.equal(fit({ discipline: 'ski', level: 'beginner' }, status('X'), []).verdict, 'unknown');
+});
+
+const lift = (name: string, line: [number, number][], o: Partial<TerrainLift> = {}): TerrainLift =>
+  ({ id: `${name} ${line[0]}`, name, type: 'funicular', bottomM: 0, topM: 100, lengthM: 1000, seconds: null, oneWay: false, line, ...o });
+
+test('lifts: numbers on the mountain are not part of the name, the type tells two of one name apart', () => {
+  const t = [lift('Mélézet R4', [[6, 44], [6, 45]], { type: 'chair_lift' }), lift('Mélézet 1 R12', [[6, 44], [6, 45]], { type: 'platter' }), lift('Mayt V5', [[6, 44], [6, 45]], { type: 'chair_lift' })];
+  const found = (name: string) => matchLifts([{ name, type: 'chairlift', state: 'open' }], t, {})[0]!.terrain?.name;
+  assert.equal(found('R4 Mélézet'), 'Mélézet R4');
+  assert.equal(found('TSD MAYT'), 'Mayt V5');
+  assert.equal(found('R4 Razis'), undefined);
+});
+
+test('a funicular in two pieces is one lift; plans and passing loops are none', () => {
+  const all = ridden([lift('Funival', [[6.96, 45.455], [6.95, 45.443]], { bottomM: 1930, topM: 2691 }), lift('Funival', [[6.964, 45.459], [6.96, 45.455]], { bottomM: 1799, topM: 1930 }),
+    lift('Perce-Neige', [[6.89, 45.45], [6.89, 45.42]], { lengthM: 3400 }), lift('Perce-Neige', [[6.902, 45.436], [6.902, 45.437]], { lengthM: 110 }), lift('(Project) Bozel', [[6.6, 45.4], [6.6, 45.5]], { type: 'gondola' })]);
+  assert.deepEqual(all.map((l) => [l.name, l.bottomM, l.topM, l.line.length]), [['Funival', 1799, 2691, 3], ['Perce-Neige', 0, 100, 2]]);
+});
+
+test('resorts cut along a ridge share no line', async () => {
+  for (const r of RESORTS.filter((x) => x.divide)) for (const o of RESORTS.filter((x) => x.divide && x.id > r.id && x.areas.join() === r.areas.join())) {
+    const [a, b] = await Promise.all([loadTerrain(r.id), loadTerrain(o.id)]), ids = new Set([...a.pistes, ...a.lifts].map((x) => x.id));
+    assert.deepEqual([...b.pistes, ...b.lifts].filter((x) => ids.has(x.id)).map((x) => x.name), []);
+  }
 });

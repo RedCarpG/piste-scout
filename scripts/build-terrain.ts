@@ -8,7 +8,8 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { measure, resample, toLambert93 } from '../src/geo.ts';
 import { RESORTS } from '../src/resorts.ts';
-import type { Difficulty, LonLat, TerrainFile, TerrainLift, TerrainPiste } from '../src/types.ts';
+import { ridden } from './lifts.ts';
+import type { Difficulty, LonLat, Resort, TerrainFile, TerrainLift, TerrainPiste } from '../src/types.ts';
 import { grid } from './ign.ts';
 
 const CELL = 2, TILE = 1000;
@@ -20,7 +21,16 @@ const COLOUR: Record<string, Difficulty> = { novice: 'green', easy: 'blue', inte
 
 const wanted = process.argv.slice(2);
 const todo = RESORTS.filter((r) => !wanted.length || wanted.includes(r.id));
-const areas = new Map(todo.flatMap((r) => r.areas.map((a) => [a, r.id] as const)));
+const areas = Map.groupBy(todo.flatMap((r) => r.areas.map((name) => ({ name, r }))), (a) => a.name);
+
+const lineOf = (f: Feature) => (f.geometry.coordinates as number[][]).map((p) => [p[0]!, p[1]!] as LonLat);
+/** Whether a line of a shared ski area belongs to this resort: a run by its middle, a lift by its lower end. */
+function ours(r: Resort, f: Feature, [lon, lat]: LonLat): boolean {
+  if (!r.divide) return true;
+  const { ridge, side, across } = r.divide, i = Math.max(1, ridge.findIndex((p) => p[1] <= lat)), [a, b] = lat < ridge.at(-1)![1] ? ridge.slice(-2) as [LonLat, LonLat] : [ridge[i - 1]!, ridge[i]!];
+  const east = lon >= a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, (a[1] - lat) / (a[1] - b[1])));
+  return (east !== across.includes(f.properties.name ?? '')) === (side === 'east');
+}
 
 /** Line features of the wanted resorts, by resort. */
 async function features(kind: 'runs' | 'lifts'): Promise<Map<string, Feature[]>> {
@@ -37,7 +47,8 @@ async function features(kind: 'runs' | 'lifts'): Promise<Map<string, Feature[]>>
     if (![...areas.keys()].some((a) => line.includes(a))) continue; // parsing every feature is slow
     const f = JSON.parse(line.trim().replace(/,$/, '')) as Feature;
     if (f.geometry.type !== 'LineString') continue;
-    for (const id of new Set(f.properties.skiAreas.map((a) => areas.get(a.properties.name ?? '')))) if (id) out.get(id)!.push(f);
+    const l = lineOf(f), z = (f.geometry.coordinates as number[][]).map((c) => c[2]!), at = kind === 'runs' ? l[Math.floor(l.length / 2)]! : z[0]! <= z.at(-1)! ? l[0]! : l.at(-1)!;
+    for (const r of new Set(f.properties.skiAreas.flatMap((a) => areas.get(a.properties.name ?? '') ?? []).map((a) => a.r))) if (ours(r, f, at)) out.get(r.id)!.push(f);
   }
   return out;
 }
@@ -61,7 +72,6 @@ function terrain() {
 }
 
 const round = (l: LonLat[]): LonLat[] => l.map(([lon, lat]) => [+lon.toFixed(5), +lat.toFixed(5)]);
-const lineOf = (f: Feature) => (f.geometry.coordinates as number[][]).map((p) => [p[0]!, p[1]!] as LonLat);
 /** Heights of lift stations come with the map. */
 function liftOf(f: Feature): TerrainLift {
   const p = f.properties, z = (f.geometry.coordinates as number[][]).map((c) => c[2]!), xy = lineOf(f).map(([lon, lat]) => toLambert93(lon, lat)), up = z[0]! <= z.at(-1)!;
@@ -91,8 +101,8 @@ await Promise.all(todo.map(async (r) => {
   if (!pistes.length) throw new Error(`${r.id}: no runs found, check "areas"`);
   const byName = (a: { name: string; id: string }, b: { name: string; id: string }) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
   pistes.sort(byName);
-  // The map counts mountain railways as lifts, in pieces, and has some lifts twice.
-  const up: TerrainLift[] = lifts.get(r.id)!.filter((f) => f.properties.liftType !== 'railway').map(liftOf).sort(byName).filter((l, i, all) => all.findIndex((x) => x.name === l.name && x.type === l.type && `${x.line[0]} ${x.line.at(-1)}` === `${l.line[0]} ${l.line.at(-1)}`) === i);
+  // The map counts mountain railways as lifts too.
+  const up = ridden(lifts.get(r.id)!.filter((f) => f.properties.liftType !== 'railway').map(liftOf).sort(byName));
   const head = { resort: r.id, builtAt: new Date().toISOString().slice(0, 10), sources: ['OpenSkiData / OpenStreetMap contributors (ODbL)', 'IGN LiDAR HD (Licence Ouverte 2.0)'] };
   const rows = (xs: unknown[]) => '[\n' + xs.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
   await writeFile(`data/terrain/${r.id}.json`, `${JSON.stringify(head).slice(0, -1)},"pistes":${rows(pistes)},"lifts":${rows(up)}}\n`);

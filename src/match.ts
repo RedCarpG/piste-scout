@@ -27,10 +27,10 @@ export function matchPistes(status: PisteStatus[], terrain: TerrainPiste[], r: P
   });
 }
 
-/** Lift names carry their type as a word or a code: "Télésiège", "TSD6", "TKE1Alpage". */
+/** Lift names carry their type as a word or a code: "Télésiège", "TSD6", "TKE1Alpage". At Vars and Risoul they also carry their number on the mountain, "R4 Mélézet" or "Mayt V5". */
 function liftName(name: string): string {
   return normalise(name.replace(/œ/gi, 'oe'))
-    .replace(/^(tk[def]?|ts[df]?|tcd?|tph)(\d+ ?|\b)/, '').replace(/\b(tapis|telecorde|telepherique)\b/g, '').replace(/\s+/g, ' ').trim();
+    .replace(/^(tk[def]?|ts[df]?|tcd?|tph|tmx)(\d+ ?|\b)/, '').replace(/^[rv]\d+ | [rv]\d+$/, '').replace(/\b(tapis|telecorde|telepherique)\b/g, '').replace(/\s+/g, ' ').trim();
 }
 function liftKind(type: string | null): string {
   const t = type ?? '';

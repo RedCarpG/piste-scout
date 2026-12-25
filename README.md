@@ -19,8 +19,7 @@ Isola 2000, beginner ski (open-piste, reported 23 Dec, 06:01)
 
 ![Isola 2000 at night: real terrain, suitable pistes in gold](docs/dashboard.jpg)
 
-**Status: early.** A command-line tool and a local dashboard for eight places in the French Alps: Isola 2000,
-Valberg, Auron and Serre Chevalier in the south, and in the valley of Chamonix Brévent-Flégère, Grands Montets, Balme and Les Houches. Alerts sent to your phone and piste previews in first person are planned.
+**Status: early.** A command-line tool and a local dashboard for 18 places in the French Alps, in four groups: near Nice Isola 2000, Valberg, Auron and Val d'Allos; in the southern Alps Serre Chevalier, Vars, Risoul and Puy-Saint-Vincent; in the valley of Chamonix Brévent-Flégère, Grands Montets, Balme and Les Houches; and in Savoie Val Thorens, Tignes, Val d'Isère, Les Arcs, La Plagne and Courchevel. Alerts sent to your phone and piste previews in first person are planned.
 
 ## Use it
 
@@ -63,6 +62,8 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 - **Summer terrain.** Slopes are measured on bare ground, without snow.
 - **"Good" is about the piste itself.** The way there may lead over a harder one; see "Route".
 - **Some pistes are not matched** to the map. They are listed as `unknown` instead of guessed.
+- **Linked resorts are kept apart.** Vars and Risoul, and Tignes and Val d'Isère, are one ski area each on the map but report for themselves, so the map is cut along the ridge between them (`divide` in `src/resorts.ts`), and a route does not cross it. The same goes for links to resorts that are not here. Val d'Allos is La Foux only: Le Seignus sells its own pass and is in no report.
+- **Large resorts report parts of pistes** ("Arpette 1", "Orange haut") that the map does not divide. Those are listed without a line on the mountain, as one part can be open and the other closed. Most often at Les Arcs.
 - **Chamonix is four places**, as no piste joins them. They share one report: lifts and pistes are counted for each, but the snow depths are those of the whole valley and say little about one place. Which lift belongs where only open-piste says, so without it no list is shown. Planards and La Poya, two small slopes in the valley, and the off-piste run from the Aiguille du Midi are left out.
 - **Auron** currently publishes no report that the sources can read. The dashboard shows how its pistes suit you, but not which are open.
 

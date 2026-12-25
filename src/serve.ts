@@ -66,7 +66,7 @@ export async function serve(o: ServeOptions): Promise<Server> {
       return json(res, { date: estimate.date, actual });
     }
     if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
-    if (url.pathname === '/api/resorts') return json(res, { defaults: o.defaults, resorts: RESORTS.map(({ id, name, shared }) => ({ id, name, group: shared?.name ?? '' })) });
+    if (url.pathname === '/api/resorts') return json(res, { defaults: o.defaults, resorts: RESORTS.map(({ id, name, region, shared }) => ({ id, name, region, group: shared?.name ?? '' })) });
     if (url.pathname.startsWith('/api/resorts/')) {
       const [id, what, ...rest] = url.pathname.slice('/api/resorts/'.length).split('/'), r = find(id);
       if (rest.length || (what !== undefined && what !== 'route')) throw new HttpError(404, 'not found');
