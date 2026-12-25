@@ -26,6 +26,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | Lift passes: prices, shops, how to buy, copied by hand each winter | `src/passes.ts` |
 | One screen of data | `src/report.ts` |
 | Buildings, roads, piste widths, rock | `scripts/build-scene.ts` makes them, `web/scene.js` draws them |
+| Heights on the contour map | `web/heights.js` |
 | Lamps, blown snow | `web/air.js` |
 | Speed test on a real device, `?test` | `web/test.js` |
 | Phone arrangement (the earlier one: `?old`) | `web/next.js`, the last block of `web/style.css` |
