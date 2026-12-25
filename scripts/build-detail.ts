@@ -9,6 +9,9 @@ import { CANOPY, grid, sound } from './ign.ts';
 /** Metres around the outermost piste or lift, points at most, the finest spacing, points per download, metres per unit in the file. */
 const MARGIN = 350, POINTS = 2_000_000, FINEST = 4, TILE = 750, UNIT = 0.05, N = 1000, R = 6378137, rad = Math.PI / 180;
 
+/** Nothing grows higher in these mountains: what the canopy model finds up there are the ice towers of a glacier and overhanging rock. */
+const TREELINE = 2450;
+
 /** The coarse mountain, for places that the French model leaves out. Written by build-relief.ts. */
 async function relief(id: string) {
   const b = new Uint8Array(gunzipSync(await readFile(`data/terrain/${id}.relief.gz`)));
@@ -43,7 +46,7 @@ for (const r of RESORTS.filter((x) => !wanted.length || wanted.includes(x.id))) 
       const o = (j + b) * w + i + a, v = land[b * tw + a]!, coarse = at(x0 + (i + a) * cell, z0 + (j + b) * cell), ok = sound(land, tw, th, a, b, coarse, 80, 300), c = canopy[b * tw + a]!;
       ground[o] = ok ? v : coarse;
       if (ok) french++;
-      if (c >= 2 && c < 60) { trees[o] = Math.round(c); wooded++; }
+      if (c >= 2 && c < 60 && ground[o]! < TREELINE) { trees[o] = Math.round(c); wooded++; }
     }
   }
   let base = Infinity, high = -Infinity;

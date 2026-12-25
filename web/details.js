@@ -35,6 +35,7 @@ export function createDetails({ el, link, button, grade, now, on, age, show, nam
       const about = [T[{ groomed: 'groomed', partial: 'partial', none: 'ungroomed' }[p.grooming]], runs.length && (long >= 1000 ? `${(long / 1000).toFixed(1)} km` : `${long} m`)].filter(Boolean).join(' · ');
       return entry(p.runs[0], grade(p.difficulty), namePiste(p), S.suit && p.verdict !== 'unknown' ? el('b', p.verdict, T[p.verdict]) : '', S.suit && p.verdict !== 'unknown' && about ? ' · ' : '', about);
     };
+    if (data.offPiste && !all.length) return [note(T.wildNote), note(T.wildNeeds), el('p', 'go', link(`${T.wildStatus} ›`, data.offPiste.status), link(`${T.wildGuide} ›`, data.offPiste.guide)), from(data.detail)];
     if (!known) return [note(T.noReport), from(data.detail)];
     const rows = order.map((d) => { const mine = all.filter((p) => (order.includes(p.difficulty) ? p.difficulty : null) === d); return { d, mine, open: mine.filter((p) => running(p.state)) }; }).filter((x) => x.mine.length);
     const groomed = all.filter((p) => running(p.state) && p.grooming === 'groomed').length, shut = all.filter((p) => !running(p.state));

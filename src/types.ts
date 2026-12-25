@@ -29,8 +29,12 @@ export interface Resort {
   areas: string[];
   /** For two linked resorts that are one ski area there: the ridge between them from north to south, the side this one is on, and names that belong to the other side of the ridge than they lie on. Drawn by hand so that every piste named in only one of their reports falls to that resort. */
   divide?: { ridge: LonLat[]; side: 'west' | 'east'; across: string[] };
-  /** Known ways down on skis that are no pistes, as OpenStreetMap ways: not marked, groomed, patrolled or made safe. They are drawn, and nothing else: never recommended, never part of a route. */
-  offPiste?: string[];
+  /** Known ways down on skis that are no pistes, as OpenStreetMap ways: not marked, groomed, patrolled or made safe. They are drawn, and nothing else: never recommended, never part of a route. `status`: where the operator says whether they are open; `guide`: what the tourist office says about the dangers. */
+  offPiste?: { ways: string[]; status: string; guide: string };
+  /** A mountain railway, by its name in OpenStreetMap, from its lower station to its upper one. */
+  railway?: { name: string; from: LonLat; to: LonLat };
+  /** Names of lifts on the map that do not run in winter. */
+  summerLifts?: string[];
   /** School holiday zone the resort is in. */
   zone: Zone;
   /** Mostly visited from a nearby town for the day, rather than for a week. */

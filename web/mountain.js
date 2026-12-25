@@ -7,12 +7,12 @@ import { createScene, FINER, readScene } from './scene.js';
 import { AIR, createWeather, strength } from './weather.js';
 
 const N = 1000, EARTH = 6378137, RAD = Math.PI / 180;
-/** The three looks, and the colours of the lines in each: what suits, what to avoid, the other open pistes, lifts, what leads to a chosen place, the dark line under everything open, and what far lines fade into. The key in style.css uses the same colours. */
+/** The three looks, and the colours of the lines in each: what suits, what to avoid, the other open pistes, lifts, what leads to a chosen place, ways down that are no pistes, the dark line under everything open, and what far lines fade into. The key in style.css uses the same colours. */
 const LOOKS = ['night', 'day', 'map'];
 const TONES = [
-  { GOLD: [1, 0.8, 0.5], WARN: [1, 0.52, 0.44], PALE: [0.62, 0.74, 0.93], LIFT: [0.8, 0.68, 1], HERE: [1, 0.5, 0.86], NIGHT: [0.02, 0.032, 0.06], MIST: [0.16, 0.22, 0.34] },
-  { GOLD: [1, 0.56, 0], WARN: [0.84, 0.12, 0.14], PALE: [0.13, 0.36, 0.8], LIFT: [0.13, 0.12, 0.16], HERE: [0.72, 0.06, 0.52], NIGHT: [0.16, 0.26, 0.48], MIST: [0.62, 0.72, 0.88] },
-  { GOLD: [0.93, 0.47, 0], WARN: [0.84, 0.12, 0.14], PALE: [0.24, 0.4, 0.66], LIFT: [0.13, 0.12, 0.16], HERE: [0.68, 0.06, 0.48], NIGHT: [0.36, 0.28, 0.2], MIST: [0.8, 0.78, 0.74] },
+  { GOLD: [1, 0.8, 0.5], WARN: [1, 0.52, 0.44], PALE: [0.62, 0.74, 0.93], LIFT: [0.8, 0.68, 1], HERE: [1, 0.5, 0.86], WILD: [0.4, 0.95, 0.9], NIGHT: [0.02, 0.032, 0.06], MIST: [0.16, 0.22, 0.34] },
+  { GOLD: [1, 0.56, 0], WARN: [0.84, 0.12, 0.14], PALE: [0.13, 0.36, 0.8], LIFT: [0.13, 0.12, 0.16], HERE: [0.72, 0.06, 0.52], WILD: [0, 0.42, 0.46], NIGHT: [0.16, 0.26, 0.48], MIST: [0.62, 0.72, 0.88] },
+  { GOLD: [0.93, 0.47, 0], WARN: [0.84, 0.12, 0.14], PALE: [0.24, 0.4, 0.66], LIFT: [0.13, 0.12, 0.16], HERE: [0.68, 0.06, 0.48], WILD: [0, 0.42, 0.46], NIGHT: [0.36, 0.28, 0.2], MIST: [0.8, 0.78, 0.74] },
 ];
 /** The colours on the signs. A black line would vanish at night, so black pistes are drawn dark with a pale edge. */
 // The colours on the signs: light ones for dark ground, deeper ones for snow and paper.
@@ -344,7 +344,7 @@ void main(){
   // Half a line's width further at both ends, for the round end.
   c.xy+=(vec2(-q.y,q.x)*e.x+q*e.z)*wide/px*c.w; c.z-=.0012*c.w; gl_Position=c; x=e.x; t=e.y; end=abs(e.z);
 }`, `
-in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,arrows,reach,feather,ticks,time,flow,dir,ink,beads,spark,space; uniform vec3 mist; out vec4 o;
+in float x,t,end,deep; flat in float wide; uniform vec4 col; uniform vec2 cut; uniform float dots,dash,arrows,reach,feather,ticks,time,flow,dir,ink,beads,spark,space; uniform vec3 mist; out vec4 o;
 void main(){
   float m=max(fwidth(t),1e-3),off=length(vec2(x,max(end,max(cut.x-t,t-cut.y)/(wide*m))));
   if(off>1.) discard;
@@ -353,6 +353,8 @@ void main(){
   if(ticks>0.){ float s=exp2(ceil(log2(m*ticks))),k=abs(fract(t/s)-.5)*s/m,h=abs(x)*wide; a*=max(1.-smoothstep(.6,1.5,k),1.-smoothstep(.8,1.6,h)); }
   // Dots and arrows keep about the same size on the screen: their spacing doubles as the view moves away.
   if(dots>0.){ float s=exp2(ceil(log2(m*dots))); a*=1.-smoothstep(-.6,.6,abs(fract(t/s)-.5)*s/m-s/m*.24); }
+  // Long dashes keep one length along the whole line: over a rough glacier the measure above changes from one point to the next and would chop them up.
+  if(dash>0.) a*=1.-smoothstep(-.6,.6,(abs(fract(t/dash)-.5)-.26)*dash/m);
   if(arrows>0.){ float s=exp2(ceil(log2(m*arrows))),k=abs(fract((t+abs(x)*wide*m*.7)/s)-.5)*s/m; c=mix(c,c*.18,.75*(1.-smoothstep(.7,1.7,k))*smoothstep(4.5,7.,wide)*(1.-smoothstep(.55,.75,abs(x)))); }
   // An open piste: bright arrowheads run down it, one place further every second, as on the guide line of a racing game.
   // Between them only a faint track is left, and less of it the nearer the view comes, where the snow itself shows the piste.
@@ -642,14 +644,17 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
   const onCable = (o, d) => { const n = o.path.length - 1, u = clamp(d / o.span, 0, 1) * n, i = Math.min(n - 1, u | 0), t = u - i, a = o.path[i], b = o.path[i + 1], q = unit([b[0] - a[0], 0, b[2] - a[2]]); return { at: a.map((v, k) => v + (b[k] - v) * t), along: [q[0], q[2]] }; };
   /** Pylons and stations stand still and are sent once; what rides the cable gets a buffer of its own, filled again for every picture. */
   function furnish() {
-    const all = terrain.lifts.map((l) => ({ id: l.id, pylons: l.pylons, o: lifts.get(l.id), ride: /gondola|cable|funicular/.test(l.type ?? '') ? 'cabin' : /chair/.test(l.type ?? '') ? 'chair' : 'drag' })).filter(({ o }) => o);
+    const all = terrain.lifts.map((l) => ({ id: l.id, pylons: l.pylons, o: lifts.get(l.id), ride: l.type === 'railway' ? 'train' : l.type === 'cable_car' ? 'jig' : /gondola|cable|funicular/.test(l.type ?? '') ? 'cabin' : /chair/.test(l.type ?? '') ? 'chair' : 'drag' })).filter(({ o }) => o);
     if (gear) { for (const g of [gear.fixed, gear.riding]) { gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.buffer); } }
     const fixed = [], ground = (x, z) => relief.ground(x, z) + (detail ? gap(x, z) : 0), box = (list, at, along, size, kind) => list.push(...at, ...along, ...size, kind);
-    for (const { o, pylons } of all) {
+    for (const { o, pylons, ride } of all) {
+      // A railway runs on the ground, and its stations are houses of the map.
+      if (ride === 'train') { o.span = o.length; continue; }
       o.span = Math.hypot(o.path.at(-1)[0] - o.path[0][0], o.path.at(-1)[2] - o.path[0][2]) || 1;
       for (const d of [0, o.span]) { const { at, along } = onCable(o, d), y = ground(at[0], at[2]); box(fixed, [at[0], y + 2.5, at[2]], along, [11, 5, 8], 2); }
       // Pylons stand where the map has them; where it has none, one about every 150 m.
-      const posts = Math.floor(o.span / 150), first = o.path[0], run = unit([o.path.at(-1)[0] - first[0], 0, o.path.at(-1)[2] - first[2]]);
+      // A cable car crosses whole valleys without one, so there none is made up.
+      const posts = ride === 'jig' ? 0 : Math.floor(o.span / 150), first = o.path[0], run = unit([o.path.at(-1)[0] - first[0], 0, o.path.at(-1)[2] - first[2]]);
       const along_ = pylons?.length ? pylons.map((p) => { const [x, z] = relief.place(p); return (x - first[0]) * run[0] + (z - first[2]) * run[2]; }) : Array.from({ length: posts }, (_, i) => ((i + 0.5) / posts) * o.span);
       for (const d of along_) {
         if (d < 6 || d > o.span - 6) continue;
@@ -669,8 +674,21 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
   function ride(seconds) {
     const data = [];
     for (const { id, o, ride } of gear.all) {
-      const gap = ride === 'cabin' ? 70 : ride === 'chair' ? 45 : 30, pace = ride === 'cabin' ? 5 : ride === 'chair' ? 3.5 : 3, moved = style.lifts.get(id) ? (seconds * pace) % gap : 0, rises = o.path.at(-1)[1] > o.path[0][1];
-      for (const side of [1, -1]) for (let d = moved; d < o.span - 8; d += gap) {
+      const goes = style.lifts.get(id), shuttle = (pace, wait) => { const way = o.span / pace, t = goes ? (seconds % (2 * (way + wait))) : 0; return t < way ? t / way : t < way + wait ? 1 : t < 2 * way + wait ? 1 - (t - way - wait) / way : 0; };
+      // Two large cabins, one going up while the other comes down.
+      if (ride === 'jig') {
+        const at_ = 10 + (o.span - 20) * shuttle(10, 20);
+        for (const side of [1, -1]) { const { at, along } = onCable(o, side > 0 ? at_ : o.span - at_), x = at[0] - along[1] * 4 * side, z = at[2] + along[0] * 4 * side; data.push(x, at[1] - 2.5, z, ...along, 0.3, 5, 0.3, 0, x, at[1] - 6.2, z, ...along, 5.5, 3.2, 3.4, 1); }
+        continue;
+      }
+      // One short train; its carriages follow the bends.
+      if (ride === 'train') {
+        const from = 45 + (o.span - 60) * shuttle(6, 30);
+        for (const back of [0, 15, 30]) { const { at, along } = onCable(o, from - back); data.push(at[0], relief.ground(at[0], at[2]) + (detail ? gap(at[0], at[2]) : 0) + 2.1, at[2], ...along, 13.5, 3.2, 2.6, 1); }
+        continue;
+      }
+      const apart = ride === 'cabin' ? 70 : ride === 'chair' ? 45 : 30, pace = ride === 'cabin' ? 5 : ride === 'chair' ? 3.5 : 3, moved = style.lifts.get(id) ? (seconds * pace) % apart : 0, rises = o.path.at(-1)[1] > o.path[0][1];
+      for (const side of [1, -1]) for (let d = moved; d < o.span - 8; d += apart) {
         if (d < 8) continue;
         const { at, along } = onCable(o, (side > 0) === rises ? d : o.span - d), x = at[0] - along[1] * 2.6 * side, z = at[2] + along[0] * 2.6 * side;
         if (ride === 'cabin') { data.push(x, at[1] - 1.5, z, ...along, 0.18, 2.6, 0.18, 0, x, at[1] - 3.9, z, ...along, 2.6, 2.4, 2.2, 1); }
@@ -695,6 +713,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
    * In steps, so that it can be done ahead of a journey, a little with each picture: done in one go it held the picture for a tenth of a second and more.
    */
   function* shape(relief, terrain, from) {
+    const wild = terrain.routes ?? [], ways = [...terrain.pistes, ...wild];
     const { h, step, side, ground, place } = relief, skip = phone() ? 2 : 1, n = Math.floor((N - 1) / skip) + 1, points = new Float32Array(n * n * 3), fresh = grid?.n !== n, corners = fresh ? new Uint32Array((n - 1) ** 2 * 6) : null;
     for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const a = i * skip, b = j * skip, k = b * N + a;
@@ -712,7 +731,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     const both = new Float32Array(N * N * 2), dark = shadows(relief, from);
     yield;
     for (let i = 0; i < N * N; i++) { both[2 * i] = h[i]; both[2 * i + 1] = dark[i]; }
-    let low = Infinity; for (const o of [...terrain.pistes, ...terrain.lifts]) for (const p of [o.line[0], o.line.at(-1)]) low = Math.min(low, ground(...place(p)));
+    let low = Infinity; for (const o of [...terrain.pistes, ...terrain.lifts, ...wild]) for (const p of [o.line[0], o.line.at(-1)]) low = Math.min(low, ground(...place(p)));
     yield;
     const data = [];
     /** The line on the ground in metres, a point about every 14. */
@@ -739,7 +758,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       return { first, count: data.length / 12 - first, path, length: length ?? total };
     };
     const traces = [], stations = terrain.lifts.flatMap((l) => [l.line[0], l.line.at(-1)].map(place));
-    for (const r of terrain.pistes) { traces.push(trace(r.line)); if (traces.length % 24 === 0) yield; }
+    for (const r of ways) { traces.push(trace(r.line)); if (traces.length % 24 === 0) yield; }
     for (const o of traces) { o.box = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, z] of o.flat) { o.box[0] = Math.min(o.box[0], x); o.box[1] = Math.min(o.box[1], z); o.box[2] = Math.max(o.box[2], x); o.box[3] = Math.max(o.box[3], z); } }
     let turn_ = 0;
     for (const { flat } of traces) { for (const back of [false, true]) {
@@ -759,8 +778,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       }
     } if (++turn_ % 24 === 0) yield; }
     const runs = new Map(), lifts = new Map();
-    for (let i = 0; i < traces.length; i++) { const r = terrain.pistes[i]; runs.set(r.id, { ...add(traces[i], r.lengthM), flatAt: r.flatAt, steepAt: r.steepAt }); if (i % 24 === 23) yield; }
-    for (const l of terrain.lifts) lifts.set(l.id, add(trace(l.line, true), l.lengthM, true));
+    for (let i = 0; i < traces.length; i++) { const r = ways[i]; runs.set(r.id, { ...add(traces[i], r.lengthM), flatAt: r.flatAt, steepAt: r.steepAt }); if (i % 24 === 23) yield; }
+    for (const l of terrain.lifts) { const cable = l.type !== 'railway'; lifts.set(l.id, add(trace(l.line, cable), l.lengthM, cable)); }
     yield;
     return { skip, n, points, corners, squares, both, dark, low, runs, lifts, from, lines: new Float32Array(data) };
   }
@@ -842,6 +861,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
   const whole = (gates, left) => {
     if (style.route) return frameOf(routePoints(), view.from, view.above, 3000, left);
     const all = [...runs].filter(([id]) => !style.focus || style.focus.has(id)), open = all.filter(([id]) => (style.runs.get(id)?.look ?? 'closed') !== 'closed'), shown = (open.length ? open : all).map(([, r]) => r);
+    // Where there are no pistes, the lifts are what people come for.
+    if (!terrain.pistes.length) shown.push(...lifts.values());
     return frameOf([...shown.flatMap((r) => r.path.filter((_, i) => i % 6 === 0)), ...gates], view.from, view.above, style.focus ? 3600 : 6000, left);
   };
   const partOf = (o, a, b) => { const n = o.path.length - 1, [i, j] = [a, b].sort((x, y) => x - y).map((v) => clamp(Math.round((v / o.length) * n), 0, n)); return o.path.slice(i, j + 1); };
@@ -857,9 +878,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     if (key !== stand) { stand = key; whole_ = home().far; }
     const t = clamp((camera.far / whole_ - 1.7) / 0.9, 0, 1); return 1 - t * t * (3 - 2 * t);
   }
-  function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, arrows = 0, behind = 0, feather = 0, add = false, full = false, ticks = 0, flow = 0, live = 0, beads = 0, spark = 0 } = {}) {
+  function stroke(o, colour, alpha, thin, { metres = 0, extra = 0, cut = [-1, 1e9], dots = 0, dash = 0, arrows = 0, behind = 0, feather = 0, add = false, full = false, ticks = 0, flow = 0, live = 0, beads = 0, spark = 0 } = {}) {
     const { u } = P.line, k = scale(), slim = phone() && metres && !full ? 0.55 : 1; // the firm lines of pistes, not lifts, are thinner on a phone
-    gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * slim); gl.uniform1f(u.extra, extra * k * (phone() ? 0.6 : 1));
+    gl.uniform2f(u.cut, ...cut); gl.uniform1f(u.dots, dots * k); gl.uniform1f(u.dash, dash && 2 ** Math.ceil(Math.log2((dash * k * camera.far * 2) / (eye.lens[1] * canvas.height)))); gl.uniform1f(u.arrows, arrows * k); gl.uniform1f(u.thin, thin * k * slim); gl.uniform1f(u.extra, extra * k * (phone() ? 0.6 : 1));
     gl.uniform1f(u.metres, (metres * slim * eye.lens[1] * canvas.height) / 2); gl.uniform1f(u.feather, feather); gl.uniform1f(u.ticks, ticks * k);
     gl.uniform1f(u.flow, flow); gl.uniform1f(u.dir, o.path.at(-1)[1] > o.path[0][1] ? -1 : 1); gl.uniform1f(u.time, clock * live); gl.uniform1f(u.beads, beads && 2 ** Math.ceil(Math.log2((beads * k * camera.far * 2) / (eye.lens[1] * canvas.height)))); gl.uniform1f(u.spark, spark); gl.uniform1f(u.ink, +(dress > 0));
     if (add) gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
@@ -987,7 +1008,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     eye = look({ ...camera, above: clear() }); clock = window.__clock ?? (still.matches ? 0 : (performance.now() / 1000) % 64); moving = false;
     const storm = [strength(sky), sky ? (sky.rainMm ? sky.lineM ?? 1e5 : -1e5) : 0, sky?.cloudM ?? 0, camera.far];
-    dusk = dress === 1 ? evening ?? Math.round(lowSun(...terrain.pistes[0].line[0], Date.now()) * 50) / 50 : 0;
+    dusk = dress === 1 ? evening ?? Math.round(lowSun(...(terrain.pistes[0] ?? terrain.lifts[0]).line[0], Date.now()) * 50) / 50 : 0;
     // While the camera rests, the mountain is drawn once and kept; each picture then only adds what moves on it.
     const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, base, drop, dress, closeup(), patches.length, most(), style, detail, scene, dusk, around, afar, lightFrom, present, parted, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
     if (!same) kept = false;
@@ -1006,16 +1027,18 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     // Loose snow, when there is wind to carry it: less of it while more falls, and none where it rains up to the top. A printed map has no weather of its own.
     if (gusts && !(sky && !sky.snowCm) && dress !== 2 && (style.snow?.depth?.[1] ?? 1) > 0) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heights); air_.blow((u) => { share(storm, closeup(), h)(u); gl.uniform1i(u.heights, 0); gl.uniform1f(u.cell, relief.step); }, clock, gusts * (sky ? 0.6 : 1), blows, slow ? 0.5 : 1); moving = true; }
 
-    const { GOLD, WARN, PALE, LIFT, HERE, NIGHT, MIST } = TONES[dress], GRADES = SIGNS[+(dress > 0)];
+    const { GOLD, WARN, PALE, LIFT, HERE, WILD, NIGHT, MIST } = TONES[dress], GRADES = SIGNS[+(dress > 0)];
     const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); gl.uniform1f(P.line.u.space, spacing(h)); gl.uniform3f(P.line.u.mist, ...MIST); };
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
     // What is not asked about steps back: everything but the route, or the other parts of the resort.
     const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : !inside(id) ? 0.3 : style.loud && !style.loud.has(id) ? style.hush : 1);
-    const look_ = (id) => style.runs.get(id)?.look ?? 'closed', gradeOf = (id) => style.runs.get(id)?.grade, isOpen = (id) => look_(id) !== 'closed';
+    const look_ = (id) => style.runs.get(id)?.look ?? 'closed', gradeOf = (id) => style.runs.get(id)?.grade, isWild = (id) => look_(id) === 'wild', isOpen = (id) => look_(id) !== 'closed' && !isWild(id);
     // Around a chosen place the other lines give up their colours, or the gold ones would seem to lead away from it.
-    const colourOf = (id) => (style.place ? PALE : style.grades ? GRADES[gradeOf(id)] ?? PALE : look_(id) === 'good' ? GOLD : PALE), dark = (id) => style.grades && !style.place && gradeOf(id) === 'black';
+    const colourOf = (id) => (style.place ? PALE : isWild(id) ? WILD : style.grades ? GRADES[gradeOf(id)] ?? PALE : look_(id) === 'good' ? GOLD : PALE), dark = (id) => style.grades && !style.place && gradeOf(id) === 'black';
     for (const [id, l] of lifts) if (!style.lifts.get(id)) stroke(l, LIFT, 0.4 * soft(id), 0.9, { dots: 7 });
-    for (const [id, r] of runs) if (!isOpen(id)) stroke(r, dark(id) || !style.grades ? PALE : colourOf(id), 0.62 * soft(id), 1.1, { dots: 7 });
+    // Ways down that are no pistes: long dashes in a colour of their own, with no arrows, no light and no band of groomed snow. Nobody has made them safe.
+    for (const [id, r] of runs) if (isWild(id)) { stroke(r, NIGHT, (dress ? 0.25 : 0.55) * soft(id), 2.2, { extra: 1.6, feather: 0.6, dash: 22 }); stroke(r, colourOf(id), 0.95 * soft(id), 2.2, { dash: 22, behind: 0.15 * soft(id) }); }
+    for (const [id, r] of runs) if (look_(id) === 'closed') stroke(r, dark(id) || !style.grades ? PALE : colourOf(id), 0.62 * soft(id), 1.1, { dots: 7 });
     // As on a printed map: first a dark edge under everything that is open, then the colours, so crossings stay clean. The best on top.
     const open = [...runs].filter(([id]) => isOpen(id)).sort(([a], [b]) => (look_(a) === 'good') - (look_(b) === 'good'));
     if (gauge) heads = arrowheads(open, h);
@@ -1045,7 +1068,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       stroke(over, dress ? [1, 1, 1] : tone, dress ? 0.4 : 0.28, 3.4, { ...band, extra: 5, feather: 0.85, add: !dress });
       stroke(over, tone, 1, 3.4, { ...band, flow: 1.2, live: 0.5, feather: 0.15, behind: 0.25 });
     }
-    const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = chosen.ids[0], picked = chosen.ids.map(lineOf).filter(Boolean), lift = lifts.has(first), on = lift ? LIFT : style.grades ? colourOf(first) : chosen.warn ? WARN : GOLD;
+    const t = still.matches ? 1 : Math.min(1, (now - chosen.at) / 1100), drawn = 1 - (1 - t) ** 3, first = chosen.ids[0], picked = chosen.ids.map(lineOf).filter(Boolean), lift = lifts.has(first), on = lift ? LIFT : isWild(first) ? WILD : style.grades ? colourOf(first) : chosen.warn ? WARN : GOLD;
     gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX);
     for (const r of picked) glow(r, dark(first) && !lift ? PALE : on, 0.42, phone() ? 36 : 64, r.length * drawn);
     gl.blendEquation(gl.FUNC_ADD); line();
@@ -1301,7 +1324,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     const shut = within > 30 ? 18 : 6;
     const w = canvas.clientWidth, width = (d) => Math.max(0, (HALF * eye.lens[1] * canvas.clientHeight) / 2 / d - 4);
     const search = (all, more) => { for (const [id, o] of all) for (const p of o.path) { const s = project(p); if (s[2] < 0 || Math.abs(s[0] - x) > w / 4) continue; const d = Math.hypot(s[0] - x, s[1] - y) - (o.flatAt === undefined ? 0 : width(s[2])) + more(id); if (d < near && inSight(p)) { near = d; best = id; } } };
-    search(runs, (id) => ({ good: 0, plain: 2 })[style.runs.get(id)?.look] ?? shut);
+    search(runs, (id) => ({ good: 0, plain: 2, wild: 2 })[style.runs.get(id)?.look] ?? shut);
     search(lifts, (id) => (style.lifts.get(id) ? 1 : shut));
     return best;
   }
@@ -1586,7 +1609,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     land() { if (relief && risen) { risen = false; fly(home()); if (present < 1) dissolve(1, 500); mist(0, 600); } },
     /** When the finer ground of the resort that read() was last asked for has arrived. */
     fine: (resort) => (ahead?.resort === resort ? ahead.fine.then(() => {}, () => {}) : Promise.resolve()),
-    /** runs: id -> { look: 'good' | 'plain' | 'closed', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; place: { arrive, leave }, each [{ id, from, to, open }], what leads to a chosen place and away from it, or null; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
+    /** runs: id -> { look: 'good' | 'plain' | 'closed' | 'wild', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; place: { arrive, leave }, each [{ id, from, to, open }], what leads to a chosen place and away from it, or null; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
     show(next) { style = next; kick(); },
     /** Paints what has changed at once instead of with the next picture. */
     now() { if (dirty && relief && !gl.isContextLost()) { cancelAnimationFrame(frame); tick(performance.now()); } },

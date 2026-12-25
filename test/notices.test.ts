@@ -34,7 +34,7 @@ test('relief: every resort has one that fits its pistes', async () => {
       const v = b[32 + o]! | (b[32 + N * N + o]! << 8);
       q[o] = ((v >> 1) ^ -(v & 1)) + (i ? q[o - 1]! : 0) + (j ? q[o - N]! : 0) - (i && j ? q[o - N - 1]! : 0);
     }
-    const errors = (await loadTerrain(r.id)).pistes.flatMap((p) => ([[p.line[0]!, p.profile[0]!], [p.line.at(-1)!, p.profile.at(-1)!]] as const).map(([[lon, lat], z]) => {
+    const t = await loadTerrain(r.id), errors = [...t.pistes, ...(t.routes ?? [])].flatMap((p) => ([[p.line[0]!, p.profile[0]!], [p.line.at(-1)!, p.profile.at(-1)!]] as const).map(([[lon, lat], z]) => {
       const x = (R * lon * rad - cx) * k, y = -(R * Math.log(Math.tan(Math.PI / 4 + (lat * rad) / 2)) - cy) * k, at = (v: number) => Math.round(((v + side / 2) / side) * (N - 1));
       return Math.abs(q[at(y) * N + at(x)]! / 4 - z);
     })).sort((a, b) => a - b);

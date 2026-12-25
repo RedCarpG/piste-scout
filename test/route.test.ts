@@ -64,6 +64,8 @@ for (const r of RESORTS) test(`${r.id}: every entrance has its lifts, and with e
   r.entrances.forEach((e, i) => assert.equal(new Set(entranceLifts(r, t, i).map((l) => l.name)).size, e.lifts.length, e.name));
   for (const i of r.entrances.keys()) for (const j of r.entrances.keys()) if (i !== j) {
     const x = planRoute(r, report(null), t, boarder, [`entrance:${i}`, `entrance:${j}`]);
+    // Without pistes nothing joins two lifts that start in the valley: the off-piste ways never do.
+    if (!t.pistes.length) { assert.ok(!x.ok); continue; }
     assert.ok(x.ok, `${r.entrances[i]!.name} to ${r.entrances[j]!.name}`);
     for (const [k, s] of x.steps.entries()) if (k) assert.ok(s.fromM <= x.steps[k - 1]!.toM + 13, `${s.name} starts above the end of the step before`);
   }

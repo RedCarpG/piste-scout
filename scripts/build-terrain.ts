@@ -33,7 +33,7 @@ function ours(r: Resort, f: Feature, [lon, lat]: LonLat): boolean {
 }
 
 /** Whether a run is one of the ways down of a resort that are no pistes. */
-const wild = (r: Resort, text: string) => !!r.offPiste?.some((way) => text.includes(`"${way}"`));
+const wild = (r: Resort, text: string) => !!r.offPiste?.ways.some((way) => text.includes(`"${way}"`));
 /** Line features of the wanted resorts, by resort. */
 async function features(kind: 'runs' | 'lifts'): Promise<Map<string, Feature[]>> {
   const file = `.cache/${kind}.geojson`;
@@ -102,12 +102,12 @@ await Promise.all(todo.map(async (r) => {
       line: round(reversed ? line.toReversed() : line),
     });
   }));
-  if (routes.length !== (r.offPiste?.length ?? 0)) throw new Error(`${r.id}: ${routes.length} of ${r.offPiste!.length} ways off the pistes found`);
+  if (routes.length !== (r.offPiste?.ways.length ?? 0)) throw new Error(`${r.id}: ${routes.length} of ${r.offPiste?.ways.length ?? 0} ways off the pistes found`);
   if (!pistes.length && !routes.length) throw new Error(`${r.id}: no runs found, check "areas"`);
   const byName = (a: { name: string; id: string }, b: { name: string; id: string }) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
   pistes.sort(byName); routes.sort((a, b) => b.lengthM - a.lengthM);
-  // The map counts mountain railways as lifts too, and small cabins that only carry the staff.
-  const up = ridden(lifts.get(r.id)!.filter((f) => f.properties.liftType !== 'railway' && f.properties.access !== 'private').map(liftOf).sort(byName));
+  // The map counts mountain railways as lifts too (the one that is ridden for its own sake comes from build-railway.ts), and small cabins that only carry the staff.
+  const up = ridden(lifts.get(r.id)!.filter((f) => f.properties.liftType !== 'railway' && f.properties.access !== 'private' && !r.summerLifts?.includes(f.properties.name ?? '')).map(liftOf).sort(byName));
   const head = { resort: r.id, builtAt: new Date().toISOString().slice(0, 10), sources: ['OpenSkiData / OpenStreetMap contributors (ODbL)', 'IGN LiDAR HD (Licence Ouverte 2.0)'] };
   const rows = (xs: unknown[]) => '[\n' + xs.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
   await writeFile(`data/terrain/${r.id}.json`, `${JSON.stringify(head).slice(0, -1)},"pistes":${rows(pistes)},"lifts":${rows(up)}${routes.length ? `,"routes":${rows(routes)}` : ''}}\n`);

@@ -25,7 +25,7 @@ const STATIONS_M = 80, END_M = 100, CLIMB_M = 25;
 /** A piste passes a place when it comes this close, and goes on where another part of the same piste starts this close. */
 const PASS_M = 50, NEXT_M = 60;
 
-export const ridesDown = (l: TerrainLift): boolean => /gondola|cable|funicular/.test(l.type ?? '') && !l.oneWay;
+export const ridesDown = (l: TerrainLift): boolean => /gondola|cable|funicular|railway/.test(l.type ?? '') && !l.oneWay;
 
 type Spot = readonly [x: number, y: number, h: number];
 interface End { spot: Spot; at: LonLat; line: TerrainLift | TerrainPiste; lift: boolean; first: boolean }

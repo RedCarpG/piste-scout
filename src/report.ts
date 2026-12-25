@@ -91,6 +91,8 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     /** Without a report: the pistes of the map, all with state `unknown`. */
     pistes: s.detail.ok ? pisteRows(r, s, terrain, rider, lang) : mapRows(terrain, rider, lang),
     lifts: s.detail.ok ? matchLifts(s.detail.data.lifts, terrain.lifts, r).map((m) => ({ ...m.status, line: m.terrain?.id ?? null })) : [],
+    /** Ways down that are no pistes, where the map shows some: where to read whether they are open, and about their dangers. */
+    offPiste: r.offPiste ? { status: r.offPiste.status, guide: r.offPiste.guide } : null,
     /** Where people arrive, with the lift to take first. */
     entrances: r.entrances.map((e, i) => { const all = entranceLifts(r, terrain, i), l = all[0]!; return { name: e.name, kind: e.kind, at: l.line[0]!, bottomM: l.bottomM, lifts: all.map((x) => x.id), ...placeOfLifts(spots, all) }; }),
     /** Where lifts and pistes meet, with what leads there and away from there, open or not. */

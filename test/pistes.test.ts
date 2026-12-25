@@ -5,8 +5,10 @@ import { fit } from '../src/fit.ts';
 import { measure, resample, toLambert93 } from '../src/geo.ts';
 import { matchLifts, matchPistes } from '../src/match.ts';
 import { RESORTS } from '../src/resorts.ts';
+import { places } from '../src/places.ts';
+import { planRoute } from '../src/route.ts';
 import { loadTerrain } from '../src/terrain.ts';
-import type { PisteStatus, TerrainLift, TerrainPiste } from '../src/types.ts';
+import type { PisteStatus, Snapshot, TerrainLift, TerrainPiste } from '../src/types.ts';
 
 const status = (name: string, o: Partial<PisteStatus> = {}): PisteStatus => ({ name, difficulty: 'green', state: 'open', grooming: 'groomed', ...o });
 const run = (name: string, o: Partial<TerrainPiste> = {}): TerrainPiste =>
@@ -92,5 +94,18 @@ test('resorts cut along a ridge share no line', async () => {
   for (const r of RESORTS.filter((x) => x.divide)) for (const o of RESORTS.filter((x) => x.divide && x.id > r.id && x.areas.join() === r.areas.join())) {
     const [a, b] = await Promise.all([loadTerrain(r.id), loadTerrain(o.id)]), ids = new Set([...a.pistes, ...a.lifts].map((x) => x.id));
     assert.deepEqual([...b.pistes, ...b.lifts].filter((x) => ids.has(x.id)).map((x) => x.name), []);
+  }
+});
+
+test('ways down that are no pistes stay out of everything that judges or plans', async () => {
+  for (const r of RESORTS) {
+    const t = await loadTerrain(r.id), routes = t.routes ?? [];
+    assert.equal(routes.length, r.offPiste?.ways.length ?? 0, r.id);
+    for (const w of routes) {
+      assert.ok(w.name && w.profile[0]! > w.profile.at(-1)!, w.name);
+      assert.ok(!t.pistes.some((p) => p.id === w.id || p.name === w.name), `${w.name} is not listed as a piste`);
+      assert.equal(planRoute(r, { detail: { ok: false } } as Snapshot, t, { discipline: 'ski', level: 'advanced' }, ['entrance:0', `run:${w.id}`]).ok, false, `${w.name}: no route leads over it`);
+      assert.ok(!places(r, t).some((p) => [...p.arrive, ...p.leave].some((l) => l.id === w.id)));
+    }
   }
 });
