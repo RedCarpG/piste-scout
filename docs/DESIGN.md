@@ -10,7 +10,7 @@ These rules hold for the whole page and for all three looks. The values live in 
 |---|---|---|---|
 | Night (default when the computer is set to dark) | A resort at night. The pistes that suit are lit and their light falls on the snow. | Moonlit, about a quarter darker than a clear night, so that light carries the picture and the ground keeps its shape | Pale, with a dark halo |
 | Day (default when set to light) | A painted ski map. | Warm white snow, blue shadow, grey rock, dark green wood | Dark ink with a halo of snow; numbers as full discs with a white rim, like the signs beside a piste |
-| Map | A printed sheet. | Paper, soft grey relief, brown contours every 20 m (bold every 100 m), pale green wood, no single trees | Italic ink with a halo of paper |
+| Map | A printed sheet. | Paper, soft grey relief, brown contours every 20 m (bold every 100 m, bolder still every 500 m), heights in numbers, pale green wood, no single trees | Italic ink with a halo of paper |
 
 The page follows the computer's setting between night and day until the reader picks a look; the choice is kept. Map is only chosen by hand.
 
@@ -58,6 +58,18 @@ The colours of pistes come in two sets, in `SIGNS` and `TONES`: light ones for d
 Lines far behind what is looked at fade towards the air of the look, as the mountain does.
 
 On the page: one hairline (`--hair`, 1 px) for every divider and panel edge. No second kind of border, no double lines. Signs are drawn with a round 1.6 px stroke on an 18 px grid in controls, and 2 px on the mountain and in the key, where they are smaller against a busy ground. A sign is cut out of the colour of its words, so it follows the look by itself.
+
+## Heights on the printed map
+
+Only the map look has them (`web/heights.js`, `heightSigns()` in `web/mountain.js`). They are printed on the sheet, so they have no plate and cannot be clicked.
+
+| Height | Drawn as |
+|---|---|
+| Contour line | A number in the brown of the lines (`--line-ink`), lying along its line: 14 px with "m" on the lines of 500 m, 12.5 px on those of 100 m. Never on a piste or a lift, never where the line bends or the ground is flat or a cliff, and not while it would stand nearly upright |
+| Summit | A small filled triangle in ink with the height below it, so that the number lies on its own mountain and not on what is behind. To the metre where the finer ground is known, to 10 m beyond it |
+| Lift station | The height in ink beside the station. In the whole view only the tops of lifts that climb 250 m or more; within 4.5 km all stations. On a phone only from near. With a part of the resort chosen, only its own |
+
+Each has one fixed place on the ground. Coming nearer adds numbers between those that are there and never moves one. They come last: names, signs and panels take their room first, and a height that is covered fades like a name.
 
 ## Close up
 
@@ -109,7 +121,7 @@ There are six kinds, and a new control must be one of them.
 | Sign button | A sign alone, in a glass panel with its neighbours | Actions on the picture: zoom, turn |
 | Handle | An arrow alone at the edge of the window, a glass tab when pointed at; once the panel is away, a tab with its name | Putting the key or the list away and getting it back; remembered for the next visit. Not on a phone, where nothing lies over the picture |
 | Text link | Underlined words; "Lift pass" has its sign before it, a filled board like a stop | Going somewhere or showing more |
-| List to choose from | The choice in words with a small chevron; the list opens under it on a plate (`--plate`) with round corners, the choice that is on lit and ticked, the one pointed at a shade lighter | One of many, or of a number that will grow: the resort, a stop on the route. Never the browser's own list, which cannot wear the three looks (`chooser` in `web/app.js`) |
+| List to choose from | The choice in words with a small chevron; the list opens under it on a plate (`--plate`) with round corners, the choice that is on lit and ticked, the one pointed at a shade lighter | One of many, or of a number that will grow: the resort, a stop on the route. Never the browser's own list, which cannot wear the three looks (`chooser` in `web/app.js`) The resorts stand in four groups by region, in two columns, on every screen, so that all are seen at once; the comparison below keeps the same groups |
 
 "About" and the language are plain words at the end of the top bar, quieter than the controls. "About" opens the only window that covers the page: what this is, its data and its author. It closes with ×, Escape or a click beside it.
 

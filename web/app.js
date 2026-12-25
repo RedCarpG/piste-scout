@@ -16,14 +16,14 @@ const button = (className, onclick, ...kids) => Object.assign(el('button', class
  */
 function chooser(className, label, value, groups, onchange, empty = '') {
   const flat = groups.flatMap(([, options]) => options), text = flat.find(([v]) => v === value)?.[1] ?? empty, items = [];
-  const list = el('ul', 'picklist'), face = button('', () => (box.classList.contains('open') ? shut(true) : open()), el('span', '', text)), box = el('div', `pick ${className}`, face, list);
+  const list = el('ul', className === 'two' ? 'picklist two' : 'picklist'), face = button('', () => (box.classList.contains('open') ? shut(true) : open()), el('span', '', text)), box = el('div', `pick ${className}`, face, list);
   list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', label); list.tabIndex = -1;
   face.setAttribute('aria-label', `${label}: ${text}`); face.setAttribute('aria-haspopup', 'listbox'); face.setAttribute('aria-expanded', 'false');
   let at = Math.max(0, flat.findIndex(([v]) => v === value)), typed = '', last = 0;
   const point = (i) => { items[at]?.classList.remove('at'); at = (i + items.length) % items.length; items[at]?.classList.add('at'); };
   const choose = (v) => { shut(true); if (v !== value) onchange(v); };
-  for (const [name, options] of groups) {
-    if (name) list.append(Object.assign(el('li', 'group', name), { role: 'presentation' }));
+  for (const [i, [name, options]] of groups.entries()) {
+    if (name) list.append(Object.assign(el('li', i === Math.ceil(groups.length / 2) ? 'group second' : 'group', name), { role: 'presentation' }));
     for (const [v, t] of options) {
       const li = el('li', v === value ? 'on' : '', t); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(v === value));
       li.onclick = () => choose(v); li.onpointermove = () => point(items.indexOf(li)); items.push(li); list.append(li);
@@ -31,7 +31,7 @@ function chooser(className, label, value, groups, onchange, empty = '') {
   }
   const outside = (e) => { if (!box.isConnected || (!box.contains(e.target) && !list.contains(e.target))) shut(false); }, moved = (e) => { if (e.target !== list) shut(false); };
   function open() {
-    const r = face.getBoundingClientRect(), below = innerHeight - r.bottom - 14, up = below < 220 && r.top > below, wide = Math.min(innerWidth - 16, Math.max(r.width, 230));
+    const r = face.getBoundingClientRect(), below = innerHeight - r.bottom - 14, up = below < 220 && r.top > below, wide = Math.min(innerWidth - 16, Math.max(r.width, className === 'two' ? 400 : 230));
     Object.assign(list.style, { left: `${Math.max(8, Math.min(r.left, innerWidth - wide - 8))}px`, minWidth: `${wide}px`, maxWidth: `${innerWidth - 16}px`, top: up ? 'auto' : `${r.bottom + 6}px`, bottom: up ? `${innerHeight - r.top + 6}px` : 'auto', maxHeight: `${Math.max(160, (up ? r.top - 14 : below))}px` });
     document.body.append(list); list.style.left = `${Math.max(8, Math.min(r.left, innerWidth - list.offsetWidth - 8))}px`; box.classList.add('open'); face.setAttribute('aria-expanded', 'true'); point(at); list.focus({ preventScroll: true }); items[at]?.scrollIntoView({ block: 'nearest' });
     addEventListener('pointerdown', outside, true); addEventListener('resize', moved); addEventListener('scroll', moved, true);
@@ -96,8 +96,10 @@ function unveil() {
   requestAnimationFrame(() => requestAnimationFrame(() => { veil.classList.add('done'); setTimeout(() => veil.remove(), 700); }));
 }
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+/** The resorts by the part of the Alps they are in, as in the menu, the comparison and the list of snow depths. */
+const byRegion = () => [...Map.groupBy(resorts, (r) => r.region)].map(([region, rs]) => [T.regions[region], rs]);
 /** The name of the resort, which is also where another is chosen. It says the one asked for, also while that is still on its way. */
-const named = () => $('resort').replaceChildren(chooser('', T.resort, S.resort, [...Map.groupBy(resorts, (r) => r.group)].map(([name, rs]) => [name, rs.map((r) => [r.id, r.name])]), (v) => { S.resort = v; load(); }));
+const named = () => $('resort').replaceChildren(chooser('two', T.resort, S.resort, byRegion().map(([name, rs]) => [name, rs.map((r) => [r.id, r.name])]), (v) => { S.resort = v; load(); }));
 /** Whether the camera can travel to the resort asked for instead of the picture being covered: through the valley both share, or over the wider mountains once those have arrived. */
 const near = () => { const to = resorts.find((r) => r.id === S.resort)?.group ?? ''; return shown === data?.resort.id && !!mountain?.passable(data.resort.group === to ? to : ''); };
 let passing = false;
@@ -231,7 +233,7 @@ function legend() {
   parts(); layers();
   $('legend').replaceChildren(...(byGrade() ? GRADES.map((d) => line(d, T[d])) : [line('good', T.good), line('plain', known ? T.otherOpen : T.otherAll), ...(boards() ? [line('warn', T.longFlat)] : S.level === 'beginner' ? [line('warn', T.tooSteep)] : [])]), line('closed', known ? T.closedLine : T.noGrade));
   document.querySelector('#rides ul').replaceChildren(...['cabin', 'chair', 'drag'].map((k) => line(`ride ${k}`, T.rides[k])));
-  $('gates').replaceChildren(...data.entrances.map((e, i) => part() >= 0 && part() !== i ? null : el('li', '', button('', () => arrive(i), el('i', 'pin', LETTERS[i]), placeOf(i)))).filter(Boolean));
+  $('gates').replaceChildren(...data.entrances.map((e, i) => part() >= 0 && part() !== i ? null : el('li', '', button('', () => arrive(i), el('i', 'pin', LETTERS[i]), data.entrances.length > 4 ? e.name : placeOf(i)))).filter(Boolean));
   // Of a whole resort in parts there are too many: they are listed with their part.
   $('halts').replaceChildren(...(data.parts && part() < 0 ? [] : haltsHere()).map(({ h, i }) => el('li', '', button('', () => toHalt(i), el('i', `board ${h.kind}`), haltName(h)))));
   $('halts').parentElement.hidden = !$('halts').children.length;
@@ -625,19 +627,19 @@ function choose(which) {
 function compare(reports) {
   const cell = (v, c) => el('td', c, v);
   $('resorts').replaceChildren(el('h2', '', T.resorts), el('div', 'scroll', el('table', '', el('thead', '', el('tr', '', ...[T.resort, T.lifts, T.pistes, T.depth, T.avalanche, S.suit ? T.good : null].filter(Boolean).map((x) => el('th', '', x)))),
-    el('tbody', '', ...resorts.map((r) => {
+    ...byRegion().map(([name, rs]) => el('tbody', '', el('tr', 'region', Object.assign(el('th', '', name), { colSpan: 6 })), ...rs.map((r) => {
       const x = reports.get(r.id), d = x?.summary.data, none = d?.state === 'no_report', depth = d?.snowSummitCm ?? d?.snowBaseCm;
-      const go = button('', () => { if (S.resort !== r.id) { S.resort = r.id; load(); } scrollTo({ top: 0 }); }, r.name, r.group && el('small', 'of', ` ${r.group}`));
+      const go = button('', () => { if (S.resort !== r.id) { S.resort = r.id; load(); } scrollTo({ top: 0 }); }, r.name);
       return el('tr', r.id === S.resort ? 'here' : '', el('th', '', go), ...(!x ? ['…', '', '', '', ''].map((v) => cell(v)) : [
         cell(!d ? '–' : none ? T.noReport : `${d.liftsOpen ?? '?'}/${d.liftsTotal ?? '?'}`), cell(!d || none ? '–' : `${d.pistesOpen ?? '?'}/${d.pistesTotal ?? '?'}`), cell(none || depth === null || depth === undefined ? '–' : `${depth} cm`),
         cell(x.avalanche.data ? T.levelOf(x.avalanche.data.level) : '–'), ...(S.suit ? [cell(x.detail.ok ? T.count(x.pistes.filter((p) => running(p.state) && p.verdict === 'good').length) : '–')] : [])]));
-    })))));
+    }))))));
 }
 /** What this page is, where its data comes from and who made it. */
 function about() {
   const A = T.about, close = button('close', () => $('about').close(), '×'), head = el('h2', '', 'Piste Scout');
   close.setAttribute('aria-label', T.close); head.id = 'about-name';
-  const names = [...Map.groupBy(resorts, (r) => r.group)].flatMap(([name, rs]) => (name ? [T.places(name, rs.map((r) => r.name))] : rs.map((r) => r.name)));
+  const names = byRegion().map(([name, rs]) => T.places(name, rs.map((r) => r.name)));
   $('about').replaceChildren(el('header', '', head, close), el('p', '', A.what),
     el('dl', '', ...[[A.resorts, [names.join(A.comma)]], [A.fresh, [A.freshText]], [A.official, [A.officialText]],
       [A.data, [el('ul', '', ...A.sources.map(([what, name, href, licence]) => el('li', '', `${what}${A.colon}`, link(name, href), licence && ` ${licence}`)))]],

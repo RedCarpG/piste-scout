@@ -25,7 +25,7 @@ const TYPES: Record<string, string> = {
 /** The only files the page may load: a name looked up in a list, never a path from the request. */
 const FILES = new Map<string, URL>([
   ['/', new URL('../web/index.html', import.meta.url)],
-  ...['app.js', 'api.js', 'details.js', 'test.js', 'next.js', 'mountain.js', 'scene.js', 'air.js', 'weather.js', 'text.js', 'style.css', 'jost.woff2', 'icon.svg', 'icon-180.png', 'icon-512.png', 'site.webmanifest', 'share.png'].map((f) => [`/${f}`, new URL(`../web/${f}`, import.meta.url)] as const),
+  ...['app.js', 'api.js', 'details.js', 'test.js', 'next.js', 'mountain.js', 'heights.js', 'scene.js', 'air.js', 'weather.js', 'text.js', 'style.css', 'jost.woff2', 'icon.svg', 'icon-180.png', 'icon-512.png', 'site.webmanifest', 'share.png'].map((f) => [`/${f}`, new URL(`../web/${f}`, import.meta.url)] as const),
   ...['alps', ...new Set(RESORTS.flatMap((r) => (r.shared ? [r.shared.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')] : [])))].map((g) => [`/terrain/${g}.backdrop.gz`, new URL(`../data/terrain/${g}.backdrop.gz`, import.meta.url)] as const),
   ...RESORTS.flatMap((r) => ['json', 'relief.gz', 'detail.gz', 'scene.gz'].map((e) => [`/terrain/${r.id}.${e}`, new URL(`../data/terrain/${r.id}.${e}`, import.meta.url)] as const)),
 ]);
@@ -66,7 +66,7 @@ export async function serve(o: ServeOptions): Promise<Server> {
       return json(res, { date: estimate.date, actual });
     }
     if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
-    if (url.pathname === '/api/resorts') return json(res, { defaults: o.defaults, resorts: RESORTS.map(({ id, name, shared }) => ({ id, name, group: shared?.name ?? '' })) });
+    if (url.pathname === '/api/resorts') return json(res, { defaults: o.defaults, resorts: RESORTS.map(({ id, name, region, shared }) => ({ id, name, region, group: shared?.name ?? '' })) });
     if (url.pathname.startsWith('/api/resorts/')) {
       const [id, what, ...rest] = url.pathname.slice('/api/resorts/'.length).split('/'), r = find(id);
       if (rest.length || (what !== undefined && what !== 'route')) throw new HttpError(404, 'not found');

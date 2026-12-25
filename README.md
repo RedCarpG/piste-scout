@@ -19,8 +19,7 @@ Isola 2000, beginner ski (open-piste, reported 23 Dec, 06:01)
 
 ![Isola 2000 at night: real terrain, suitable pistes in gold](docs/dashboard.jpg)
 
-**Status: early.** A command-line tool and a local dashboard for eight places in the French Alps: Isola 2000,
-Valberg, Auron and Serre Chevalier in the south, and in the valley of Chamonix Brévent-Flégère, Grands Montets, Balme and Les Houches. Alerts sent to your phone and piste previews in first person are planned.
+**Status: early.** A command-line tool and a local dashboard for 18 places in the French Alps, in four groups: near Nice Isola 2000, Valberg, Auron and Val d'Allos; in the southern Alps Serre Chevalier, Vars, Risoul and Puy-Saint-Vincent; in the valley of Chamonix Brévent-Flégère, Grands Montets, Balme and Les Houches; and in Savoie Val Thorens, Tignes, Val d'Isère, Les Arcs, La Plagne and Courchevel. Alerts sent to your phone and piste previews in first person are planned.
 
 ## Use it
 
@@ -35,7 +34,7 @@ node src/cli.ts crowd isola-2000
 node src/cli.ts serve        # dashboard at http://127.0.0.1:8765
 ```
 
-The dashboard shows the real mountain, at its true height, in three looks: night with the suitable pistes lit, a painted map by day, and a printed contour map. It follows your computer's light or dark setting until you choose one with the three signs at the top. At first it shows all pistes alike, in the colours on the signs (green, blue, red, black). Switch to "For me" and choose board or skis and your level, and colour answers one question: which piste should I ride?
+The dashboard shows the real mountain, at its true height, in three looks: night with the suitable pistes lit, a painted map by day, and a printed contour map with the heights of contour lines, summits and lift stations. It follows your computer's light or dark setting until you choose one with the three signs at the top. At first it shows all pistes alike, in the colours on the signs (green, blue, red, black). Switch to "For me" and choose board or skis and your level, and colour answers one question: which piste should I ride?
 Gold ones (orange by day and on the contour map) suit you, red marks what to avoid, the rest is blue, closed pistes are dotted. Lifts are purple by night and black in the other two looks, with a sign
 for the kind; lettered pins are the entrances. Open pistes carry their names; closed ones show theirs when you zoom in or point at them. "By grade" keeps the advice in the list but gives the lines the colours on the signs, and "All pistes" goes back to the start. The key on the left switches cameras, bus stops and stations on and off. Drag to move, drag with the right button to turn, scroll to zoom (on a phone: one finger moves, two zoom, turn and tilt), and click a line, a name or a sign for its details. Click a small ring, where lifts and pistes meet, or an entrance to see what leads there (pink) and what leaves from there (gold or orange), each in its own list; what is not open is dotted. Click an empty place to choose nothing; the view stays as it is, and "Whole resort" brings everything back into the picture. The small tabs at the edges put the key and the list away; "Hide panels" (or the H key) hides everything but the mountain, and Escape brings it back. A phone has no room for names: there the longest pistes (with "For me", those that suit you) carry numbers, the same as in the list below, and choosing one shows its name and the lifts next to it. Serre Chevalier is long, so it is shown in four parts, one per entrance, or whole. It needs a browser with WebGL 2, loads nothing from other websites and only listens on your own computer.
 
@@ -63,6 +62,8 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 - **Summer terrain.** Slopes are measured on bare ground, without snow.
 - **"Good" is about the piste itself.** The way there may lead over a harder one; see "Route".
 - **Some pistes are not matched** to the map. They are listed as `unknown` instead of guessed.
+- **Linked resorts are kept apart.** Vars and Risoul, and Tignes and Val d'Isère, are one ski area each on the map but report for themselves, so the map is cut along the ridge between them (`divide` in `src/resorts.ts`), and a route does not cross it. The same goes for links to resorts that are not here. Val d'Allos is La Foux only: Le Seignus sells its own pass and is in no report.
+- **Large resorts report parts of pistes** ("Arpette 1", "Orange haut") that the map does not divide. Those are listed without a line on the mountain, as one part can be open and the other closed. Most often at Les Arcs.
 - **Chamonix is four places**, as no piste joins them. They share one report: lifts and pistes are counted for each, but the snow depths are those of the whole valley and say little about one place. Which lift belongs where only open-piste says, so without it no list is shown. Planards and La Poya, two small slopes in the valley, and the off-piste run from the Aiguille du Midi are left out.
 - **Auron** currently publishes no report that the sources can read. The dashboard shows how its pistes suit you, but not which are open.
 
