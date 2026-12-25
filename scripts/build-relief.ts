@@ -1,9 +1,7 @@
 // Builds data/terrain/<resort>.relief.gz: the mountain around a resort as a grid of heights, for the 3D view.
 // Usage: npm run relief [-- resort ...], after npm run terrain. Downloads about 45 MB per map square into .cache/.
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
-import sharp from 'sharp';
 import { RESORTS } from '../src/resorts.ts';
 import { loadTerrain } from '../src/terrain.ts';
 import { world } from './copernicus.ts';
