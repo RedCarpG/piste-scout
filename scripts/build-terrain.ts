@@ -8,6 +8,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { measure, resample, toLambert93 } from '../src/geo.ts';
 import { RESORTS } from '../src/resorts.ts';
+import { ridden } from './lifts.ts';
 import type { Difficulty, LonLat, Resort, TerrainFile, TerrainLift, TerrainPiste } from '../src/types.ts';
 import { grid } from './ign.ts';
 
@@ -100,8 +101,8 @@ await Promise.all(todo.map(async (r) => {
   if (!pistes.length) throw new Error(`${r.id}: no runs found, check "areas"`);
   const byName = (a: { name: string; id: string }, b: { name: string; id: string }) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
   pistes.sort(byName);
-  // The map counts mountain railways as lifts, in pieces, and has some lifts twice.
-  const up: TerrainLift[] = lifts.get(r.id)!.filter((f) => f.properties.liftType !== 'railway').map(liftOf).sort(byName).filter((l, i, all) => all.findIndex((x) => x.name === l.name && x.type === l.type && `${x.line[0]} ${x.line.at(-1)}` === `${l.line[0]} ${l.line.at(-1)}`) === i);
+  // The map counts mountain railways as lifts too.
+  const up = ridden(lifts.get(r.id)!.filter((f) => f.properties.liftType !== 'railway').map(liftOf).sort(byName));
   const head = { resort: r.id, builtAt: new Date().toISOString().slice(0, 10), sources: ['OpenSkiData / OpenStreetMap contributors (ODbL)', 'IGN LiDAR HD (Licence Ouverte 2.0)'] };
   const rows = (xs: unknown[]) => '[\n' + xs.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
   await writeFile(`data/terrain/${r.id}.json`, `${JSON.stringify(head).slice(0, -1)},"pistes":${rows(pistes)},"lifts":${rows(up)}}\n`);
