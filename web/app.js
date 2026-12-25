@@ -218,7 +218,7 @@ function layers() {
   const some = Object.keys(has).filter((k) => has[k]);
   $('shown').hidden = !some.length;
   $('layers').replaceChildren(...some.map((k) => {
-    const b = button('', () => { S[k] = !layerOn(k); if (!S[k] && (k === 'cams' ? live?.startsWith('camera:') : live && data.transit.halts[+live.slice(5)]?.kind === k)) unwatch(); keep(); smoothly(() => { legend(); mountain?.show(drawing()); }); }, el('i', k === 'cams' ? 'ride camera' : `board ${k}`), T.layer[k]);
+    const b = button('', () => { S[k] = !layerOn(k); if (!S[k] && (k === 'cams' ? live?.startsWith('camera:') : live?.startsWith('halt:') && data.transit.halts[+live.slice(5)]?.kind === k)) unwatch(); keep(); smoothly(() => { legend(); mountain?.show(drawing()); }); }, el('i', k === 'cams' ? 'ride camera' : `board ${k}`), T.layer[k]);
     b.dataset.layer = k; b.setAttribute('aria-pressed', layerOn(k));
     return b;
   }));
@@ -324,7 +324,7 @@ function placeBox(box, p) {
 const placeSigns = () => (S.mode === 'route' ? [] : data.places.filter((p) => p.id === picked?.place?.id || ([...p.arrive, ...p.leave].some((l) => part() < 0 || data.parts[l.id] === part()) && !data.entrances.some((e) => p.leave.some((l) => l.id === e.lifts[0] && !l.down))))
   .map((p) => ({ id: `place:${p.id}`, text: placeName(p), icon: 'spot', at: p.at, kind: 'spot', minor: !p.station, chosen: p.id === picked?.place?.id })));
 const camsOn = () => S.cams ?? !small.matches;
-/** The sign whose window is open, such as `camera:2` or `halt:0`, or null, and the side of its sign the window is on. */
+/** The sign whose window is open, such as `camera:2` or `halt:0`, or `pass` for the lift pass, or null, and the side of its sign the window is on. */
 let live = null, side = null;
 /**
  * A small window beside the sign of a camera. This page only links to the picture; a program around it may put the picture into `shot`
@@ -333,6 +333,7 @@ let live = null, side = null;
 function watch(i) {
   if (live === `camera:${i}`) { unwatch(); return; }
   const c = data.cameras[i], box = $('live'), shot = el('div', 'shot'), again = live !== null;
+  $('pass').setAttribute('aria-expanded', 'false');
   live = `camera:${i}`; side = null; box.className = '';
   const close = closer(), away = link(`${c.turns ? T.turnCamera : T.openCamera} ›`, c.url), small_ = el('p', 'sub', T.camerasNote);
   // With a mouse the resort's own page opens as a small window too, so the map stays in sight.
@@ -360,6 +361,7 @@ function follow(again) {
 function unwatch() {
   if (live === null) return;
   const camera = live.startsWith('camera:');
+  $('pass').setAttribute('aria-expanded', 'false');
   live = null; signs.disconnect(); size.disconnect(); $('live').hidden = true; $('live').replaceChildren();
   if (camera) document.dispatchEvent(new CustomEvent('camera-closed'));
   mountain?.show(drawing());
@@ -370,6 +372,7 @@ function travel(id) {
   if (live === id) { unwatch(); return; }
   if (live?.startsWith('camera:')) unwatch();
   const again = live !== null;
+  $('pass').setAttribute('aria-expanded', 'false');
   live = id; side = null; busDay = null;
   timetable(); $('live').hidden = false; follow(again);
 }
@@ -394,9 +397,27 @@ function timetable() {
   box.replaceChildren(el('h2', '', el('i', `board ${h.kind}`), name, closer()), ...parts, el('p', 'note', T.busNote(on(t.checked, { month: 'numeric', day: 'numeric' }))));
   if (open_) box.querySelector('details')?.setAttribute('open', '');
 }
+/** The window of the lift pass, opened under the name of the resort: it is good for the whole resort, so it has no place on the map. */
+function buy() {
+  if (live === 'pass') { unwatch(); return; }
+  if (live?.startsWith('camera:')) unwatch();
+  const again = live !== null, box = $('live'), p = data.pass, name = p.name ?? T.passOf(data.resort.name), short = (d) => on(d, { month: 'numeric', day: 'numeric' }), parts = [];
+  live = 'pass'; side = null; $('pass').setAttribute('aria-expanded', 'true');
+  if (p.covers) parts.push(el('p', 'sub', p.covers));
+  if (p.rates) parts.push(el('table', '', el('caption', '', T.passUntil(p.rates.to && on(p.rates.to, { month: 'long', day: 'numeric' }))), el('thead', '', el('tr', '', el('th', '', el('small', '', T.age)), ...p.ages.map((a) => el('th', '', a.group, el('small', '', a.years))))),
+    el('tbody', '', ...p.rates.rows.map((x) => el('tr', '', el('th', '', x.name), ...x.prices.map((v) => el('td', '', v)))))));
+  else parts.push(el('p', 'sub late', T.passUnknown));
+  parts.push(el('p', 'go', link(`${T.buyPass} ›`, p.shop), link(`${T.priceList} ›`, p.list)), el('h3', '', T.howToBuy), el('ol', 'steps', ...p.steps.map((x) => el('li', '', x))));
+  parts.push(el('h3', '', T.otherPass), el('ul', 'lines', ...p.tips.map((x) => el('li', '', link(x.name, x.url), el('small', '', x.text)))));
+  box.className = `travel fares of-${p.ages.length}`; box.setAttribute('aria-label', name);
+  box.replaceChildren(el('h2', '', el('i', 'board pass'), name, closer()), ...parts, el('p', 'note', T.passNote(short(p.checked))));
+  box.hidden = false; follow(again);
+}
+$('pass').onclick = buy;
 /** Keeps the window beside its sign while the mountain moves: on the side where it covers least, and the same side for as long as it fits there. On a phone it may reach below the picture. */
+const besideName = () => { const b = $('pass').getBoundingClientRect(); return { left: b.left, right: Math.max(b.right, $('resort').getBoundingClientRect().right), top: b.top, bottom: b.bottom }; };
 function beside() {
-  const box = $('live'), all = $('tags').getBoundingClientRect(), sign = [...$('tags').children].find((e) => e.dataset.key?.startsWith(`${live}|`) && !e.classList.contains('off'))?.getBoundingClientRect();
+  const box = $('live'), all = $('tags').getBoundingClientRect(), sign = [...$('tags').children].find((e) => e.dataset.key?.startsWith(`${live}|`) && !e.classList.contains('off'))?.getBoundingClientRect() ?? (live === 'pass' ? besideName() : undefined);
   const w = box.offsetWidth, h = box.offsetHeight, gap = 10, edge = 8, low = small.matches && !bare ? $('scene').offsetHeight : all.height, s = sign ? { l: sign.left - all.left, r: sign.right - all.left, t: sign.top - all.top, b: sign.bottom - all.top } : null;
   if (!s) { if (!side) box.style.translate = `${Math.round((all.width - w) / 2)}px ${Math.round(Math.max(edge, (all.height - h) / 2))}px`; return; }
   const middle = [(s.l + s.r - w) / 2, (s.t + s.b - h) / 2], at = { right: [s.r + gap, middle[1]], left: [s.l - gap - w, middle[1]], below: [middle[0], s.b + gap], above: [middle[0], s.t - gap - h] };
@@ -406,7 +427,7 @@ function beside() {
   // Covering its own sign is worst.
   const cost = (k) => { const p = inside(at[k]); return over(p, [s.l, s.t, s.r, s.b]) * 50 + panels.reduce((a, r) => a + over(p, r), 0); };
   // The timetable is tall: on a phone it leaves the mountain above its sign free.
-  if (small.matches && box.className === 'travel') side = 'below';
+  if (small.matches && box.classList.contains('travel')) side = 'below';
   else if (!side || over(inside(at[side]), [s.l, s.t, s.r, s.b])) side = Object.keys(at).reduce((a, k) => (cost(k) < cost(a) ? k : a));
   box.style.translate = inside(at[side]).map((v) => `${Math.round(v)}px`).join(' ');
 }
@@ -826,6 +847,7 @@ async function load() {
         const now = [d.sky && (d.sky.lineM ? T.sleet(d.sky.lineM) : (d.sky.snowCm ? T.snowing : T.raining)[falls(d.sky)]), d.gustKmh >= 40 && T.windy(Math.round(d.gustKmh), d.windFromDeg ?? null)].filter(Boolean);
         if (now.length) $('when').append(el('span', '', `${now.join(T.about.comma)}${T.forecastNow}`));
       }
+      $('pass').hidden = !d.pass; $('pass').replaceChildren(el('i', 'board pass'), T.pass); $('pass').setAttribute('aria-expanded', 'false');
       way = null; if (S.mode === 'route') { picked = null; checkStops(); }
       reports = new Map([[d.resort.id, d]]); stats(); detail(); notices(); legend(); run(); list();
       if (relief) { fine = mountain.load(t, d.resort.view, drawing(), relief, d.resort.group, passing); shown = t.resort; }
