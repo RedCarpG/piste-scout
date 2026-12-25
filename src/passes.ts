@@ -124,6 +124,21 @@ const SALES: Record<string, PassSale> = {
     ],
     tips: [{ name: both('Le Seignus'), url: 'https://www.seignus-allos.fr/fr/', text: { zh: '山下 Allos 的另一片小雪场，单独卖票，成人全天 35\u00a0€', en: 'a small ski area lower down at Allos with its own pass, adult 35\u00a0€ a day' } }],
   },
+  'puy-saint-vincent': {
+    name: 'Puy-Saint-Vincent', covers: { zh: '整个雪场', en: 'The whole resort' }, shop: 'https://www.puysaintvincent.com/en/my-ski-pass', list: 'https://www.puysaintvincent.com/wp-content/uploads/2026/11/tarifs-hiver-2026-2027.pdf',
+    ages: [[ADULT, '18-66'], [{ zh: '青少年、长者', en: 'Junior, senior' }, '12-17, 67-74'], [CHILD, '5-11']],
+    rates: [
+      { from: '2026-12-19', to: '2027-03-26', dated: true, rows: [[DAY, [44, 40, 33]], [hours(4), [39, 35, 29]]] },
+    ],
+    steps: [
+      { zh: '网上或雪场售票处都能买。', en: 'Buy online or at the ticket office.' },
+      { zh: '第一次买另加一张 2\u00a0€ 的感应卡，不退，可以反复充值。', en: 'The first time, add a hands-free card for 2\u00a0€: not refunded, and can be topped up again.' },
+    ],
+    tips: [
+      { name: { zh: '季末优惠', en: 'End of season' }, url: 'https://www.puysaintvincent.com/en/my-ski-pass', text: { zh: '3 月 27 日到 4 月 3 日减 25%，之后到 4 月 11 日减 35%', en: '25% off from 27 March to 3 April, 35% off after that until 11 April' } },
+      { name: { zh: '5 岁以下和 75 岁以上', en: 'Under 5 and from 75' }, url: 'https://www.puysaintvincent.com/en/my-ski-pass', text: { zh: '免费，但要付 5\u00a0€ 办个人卡，只在售票处凭证件办', en: 'free, with a personal card for 5\u00a0€ from the ticket office on proof of age' } },
+    ],
+  },
   'val-thorens': {
     name: 'Val Thorens - Orelle', covers: { zh: '含 Orelle，不含三峡谷其他雪场', en: 'Includes Orelle, but not the rest of the Three Valleys' }, shop: 'https://ski.valthorens.com/trouver-votre-forfait/', list: `${VT}forfait-journee/`,
     ages: [[ADULT, '18-74'], [CHILD, '5-17'], [SENIOR, '75+']],
