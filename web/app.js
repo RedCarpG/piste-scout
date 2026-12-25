@@ -105,7 +105,8 @@ function cover() {
   if (!covered) coveredAt = performance.now();
   passing = near(); if (passing) mountain.rise();
   covered = true; board = shift; got = { code: 1 };
-  delete shift.dataset.failed; for (const b of shift.querySelectorAll('button')) b.hidden = true;
+  // The journey's own look stays on the card while it fades away afterwards, or its ground colour would flash over the whole mountain.
+  delete shift.dataset.failed; shift.toggleAttribute('data-pass', passing); for (const b of shift.querySelectorAll('button')) b.hidden = true;
   shift.querySelector('strong').textContent = resorts.find((r) => r.id === S.resort)?.name ?? '';
   shift.setAttribute('aria-hidden', 'false'); document.body.dataset.shifting = passing ? 'pass' : ''; named();
   progress('code');
