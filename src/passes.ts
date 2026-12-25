@@ -90,6 +90,22 @@ const SALES: Record<string, PassSale> = {
     tips: [{ name: { zh: '只滑 Briançon 一片', en: 'Briançon only' }, url: 'https://www.serrechevalier-pass.com/en/price-list', text: { zh: '成人全天 49\u00a0€，到 2027 年 4 月 4 日为止', en: 'adult day pass 49\u00a0€, until 4 April 2027' } }],
   },
   'brevent-flegere': lePass, 'grands-montets': lePass, balme: lePass,
+  // One trip up, not a ski pass. The list gives no dates for the prices; they are kept to the hours of the winter it names.
+  'aiguille-du-midi': {
+    name: 'Aiguille du Midi', covers: { zh: 'Chamonix 到山顶的缆车票，不含冰海缆车和 Montenvers 小火车', en: 'The cable car from Chamonix to the top, without the Mer de Glace gondola and the Montenvers train' },
+    ages: [[ADULT, '15+'], [CHILD, '5-14']], shop: 'https://aiguilledumidi.montblancnaturalresort.com/en/ticketing', list: 'https://en.chamonix.com/activities/practical-information-about-the-lifts/aiguille-du-midi-cable-car',
+    rates: [{ from: '2026-12-19', to: '2027-03-28', dated: false, rows: [[{ zh: '往返', en: 'Return' }, [83, 70.6]], [{ zh: '单程', en: 'One way' }, [61, 51.9]]] }],
+    steps: [
+      { zh: '要先在网上订好上山的时间。有 Mont Blanc Unlimited 的也要订，免费。', en: 'Book the time of your ride online first. Holders of Mont Blanc Unlimited must book too, free of charge.' },
+      { zh: '风大就会停开，出发当天先看官网。冬天下午 3 点是往返的最后一班上山车。', en: 'It stops in strong wind, so look at its website on the day. In winter the last ride up for a return trip is at 3 pm.' },
+      { zh: '3 岁以下不能上去，不建议带 5 岁以下的孩子。', en: 'Not for children under 3, and not advised under 5.' },
+    ],
+    tips: [
+      unlimited({ zh: '全天 75\u2060–\u2060104\u00a0€，缆车、冰海缆车和小火车都含，另含霞慕尼各雪区。滑白色山谷用这种', en: '75\u2060–\u2060104\u00a0€ a day with the cable car, the gondola and the train, and all ski areas of Chamonix. The one for the Vallée Blanche' }),
+      { name: { zh: '只到中间站 Plan de l’Aiguille', en: 'Plan de l’Aiguille only' }, url: 'https://aiguilledumidi.montblancnaturalresort.com/en/ticketing', text: { zh: '2310 米，往返 24.50\u00a0€', en: '2310 m, return 24.50\u00a0€' } },
+      { name: both('Voyage Mer de Glace'), url: 'https://montenversmerdeglace.montblancnaturalresort.com/en/ticketing', text: { zh: '小火车、冰海缆车和冰洞，成人 51.30\u00a0€', en: 'the train, the gondola and the ice cave, adult 51.30\u00a0€' } },
+    ],
+  },
   'les-houches': {
     ...montBlanc, name: 'Les Houches - Saint-Gervais', shop: HOUCHES, list: HOUCHES,
     covers: { zh: '只含 Les Houches 这一片，Chamonix 其他雪区不能用', en: 'Covers Les Houches only, not the other ski areas of Chamonix' },

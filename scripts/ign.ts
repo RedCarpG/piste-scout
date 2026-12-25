@@ -20,3 +20,16 @@ export async function grid(crs: string, bbox: number[], width: number, height: n
     }
   }
 }
+
+/**
+ * Whether a height can be taken as it is, `other` being that of a coarser model. Beside the edge of the coverage the service mixes real heights
+ * with its mark for "nothing here", which gives heights that are wrong but look possible: there only small differences pass. Elsewhere a needle
+ * of rock may well stand far above what the coarser model knows of it.
+ */
+export function sound(g: Float32Array, width: number, height: number, i: number, j: number, other: number, close: number, far: number): boolean {
+  const v = g[j * width + i]!, d = Math.abs(v - other);
+  if (v <= 0 || d >= far) return false;
+  if (d < close) return true;
+  for (let b = Math.max(0, j - 3); b <= Math.min(height - 1, j + 3); b++) for (let a = Math.max(0, i - 3); a <= Math.min(width - 1, i + 3); a++) if (g[b * width + a]! <= 0) return false;
+  return true;
+}

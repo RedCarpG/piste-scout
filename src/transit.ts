@@ -110,6 +110,11 @@ const TRAVEL: Record<string, Travel> = {
     { kind: 'bus', name: 'Les Praz Flégère', at: [6.88686, 45.94089], lines: [ski1, ski15, line1] },
     { kind: 'train', name: 'Chamonix-Mont-Blanc', at: [6.87398, 45.92266], lines: [express] },
   ] },
+  'aiguille-du-midi': { bus: null, halts: [
+    { kind: 'bus', name: 'Chamonix Sud', at: [6.86718, 45.91722], lines: [line1, line2, ski3, ski14, ski15] },
+    { kind: 'train', name: 'Aiguille du Midi', at: [6.86672, 45.91993], lines: [express] },
+    { kind: 'train', name: 'Chamonix-Mont-Blanc', at: [6.87398, 45.92266], lines: [express] },
+  ] },
   'grands-montets': { bus: null, halts: [
     { kind: 'bus', name: 'Les Grands Montets', at: [6.92567, 45.97925], lines: [ski(2, 'Chamonix 到 Grands Montets 的直达车', 'direct from Chamonix to Grands Montets'), ski15] },
     { kind: 'train', name: 'Argentière', at: [6.92744, 45.9821], lines: [express] },

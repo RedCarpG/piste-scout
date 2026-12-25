@@ -158,6 +158,17 @@ test('one place in a valley takes its own part of the shared report', async () =
   assert.equal(alone.summary.data.liftsOpen, null);
 });
 
+test('a place without pistes counts none, waits with a delayed lift, and leaves out what is only an elevator', async () => {
+  const lift = (name: string, sector: string, status: string, lift_type = 'cable_car') => ({ name, sector, status, lift_type });
+  const valley = { lifts_updated_at: '2026-12-24T05:00:00Z', lifts: [lift('ASCENSEUR', 'AIGUILLE DU MIDI', 'open', 'elevator'), lift("TPH PLAN DE L'AIGUILLE", 'AIGUILLE DU MIDI', 'delayed'), lift('TC MER DE GLACE', 'SITE DU MONTENVERS', 'open', 'gondola'), lift('TC FLEGERE', 'FLEGERE', 'open')],
+    pistes: [{ name: 'GROTTE DE GLACE', sector: 'SITE DU MONTENVERS', difficulty: null, status: 'open', activity_type: 'other' }] };
+  const s = await collect(by('aiguille-du-midi'), web([['details', { slopes: [] }], ['liftradar', await fixture('liftradar-isola-2000')], ['open-piste', valley]]));
+  assert.ok(s.detail.ok && s.summary.ok);
+  assert.deepEqual(s.detail.data.lifts.map((l) => [l.name, l.state]), [["TPH PLAN DE L'AIGUILLE", 'on_hold'], ['TC MER DE GLACE', 'open']]);
+  const { liftsOpen, liftsTotal, pistesOpen, pistesTotal } = s.summary.data;
+  assert.deepEqual([liftsOpen, liftsTotal, pistesOpen, pistesTotal], [1, 2, null, null]);
+});
+
 test('the depth at the base is one of the resort, not of a town far below', () => {
   const arcs = RESORTS.find((x) => x.id === 'les-arcs')!, station = (name: string, elevation_m: number, depth_cm: number | null) => ({ name, elevation_m, depth_cm });
   const low = (valley_cm: number | null, ...stations: object[]) => { const { data } = parseSummary({ status: 'open', snow: { mountain_cm: 247, valley_cm, stations } }, arcs); return [data.snowBaseCm, data.snowBaseAt?.m ?? null]; };

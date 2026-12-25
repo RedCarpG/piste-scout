@@ -25,11 +25,11 @@ const GAP_M = 40, JOIN_M = 50, STATION_M = 150, BOARD_S = 180;
 /** Heights of pistes and stations come from different surveys. */
 const CLIMB_M = 12;
 const RIDE = { beginner: 3, intermediate: 6, advanced: 9, any: 6 };
-const speed = (type: string | null) => (/gondola|cable|funicular/.test(type ?? '') ? 5.5 : /chair/.test(type ?? '') ? 2.8 : /carpet/.test(type ?? '') ? 0.7 : 2.8);
+const speed = (type: string | null) => (type === 'railway' ? 4 : /gondola|cable|funicular/.test(type ?? '') ? 5.5 : /chair/.test(type ?? '') ? 2.8 : /carpet/.test(type ?? '') ? 0.7 : 2.8);
 /** Pulled up standing, which is hard work on a snowboard: worth this many seconds of another way. */
 const DRAG_S = 600;
 const isDrag = (type: string | null) => /platter|drag|t-bar|j-bar|rope/.test(type ?? '');
-const twoWay = (l: TerrainLift) => /gondola|cable|funicular/.test(l.type ?? '') && !l.oneWay;
+const twoWay = (l: TerrainLift) => /gondola|cable|funicular|railway/.test(l.type ?? '') && !l.oneWay;
 const isOpen = (s: OpenState | undefined) => s === 'open' || s === 'scheduled';
 
 interface Node { x: number; y: number; h: number; at: number; run?: TerrainPiste; lift?: TerrainLift; role?: 'board' | 'leave'; end?: 'low' | 'high' }

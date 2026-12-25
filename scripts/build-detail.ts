@@ -4,10 +4,13 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { RESORTS } from '../src/resorts.ts';
 import { loadTerrain } from '../src/terrain.ts';
-import { CANOPY, grid } from './ign.ts';
+import { CANOPY, grid, sound } from './ign.ts';
 
 /** Metres around the outermost piste or lift, points at most, the finest spacing, points per download, metres per unit in the file. */
 const MARGIN = 350, POINTS = 2_000_000, FINEST = 4, TILE = 750, UNIT = 0.05, N = 1000, R = 6378137, rad = Math.PI / 180;
+
+/** Nothing grows higher in these mountains: what the canopy model finds up there are the ice towers of a glacier and overhanging rock. */
+const TREELINE = 2450;
 
 /** The coarse mountain, for places that the French model leaves out. Written by build-relief.ts. */
 async function relief(id: string) {
@@ -28,7 +31,7 @@ async function relief(id: string) {
 const wanted = process.argv.slice(2);
 for (const r of RESORTS.filter((x) => !wanted.length || wanted.includes(x.id))) {
   const { cx, cy, k, side, at } = await relief(r.id), t = await loadTerrain(r.id);
-  const points = [...t.pistes, ...t.lifts].flatMap((l) => l.line).map(([lon, lat]) => [(R * lon * rad - cx) * k, -(R * Math.log(Math.tan(Math.PI / 4 + (lat * rad) / 2)) - cy) * k] as const);
+  const points = [...t.pistes, ...t.lifts, ...(t.routes ?? [])].flatMap((l) => l.line).map(([lon, lat]) => [(R * lon * rad - cx) * k, -(R * Math.log(Math.tan(Math.PI / 4 + (lat * rad) / 2)) - cy) * k] as const);
   const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]), limit = side / 2 - 50;
   const x0 = Math.max(-limit, Math.min(...xs) - MARGIN), x1 = Math.min(limit, Math.max(...xs) + MARGIN), z0 = Math.max(-limit, Math.min(...zs) - MARGIN), z1 = Math.min(limit, Math.max(...zs) + MARGIN);
   const cell = Math.max(FINEST, Math.sqrt(((x1 - x0) * (z1 - z0)) / POINTS)), w = Math.floor((x1 - x0) / cell) + 1, h = Math.floor((z1 - z0) / cell) + 1;
@@ -40,10 +43,10 @@ for (const r of RESORTS.filter((x) => !wanted.length || wanted.includes(x.id))) 
     const box = [west, north - (th * cell) / k, west + (tw * cell) / k, north];
     const [land, canopy] = await Promise.all([grid('EPSG:3857', box, tw, th), grid('EPSG:3857', box, tw, th, CANOPY)]);
     for (let b = 0; b < th; b++) for (let a = 0; a < tw; a++) {
-      const o = (j + b) * w + i + a, v = land[b * tw + a]!, coarse = at(x0 + (i + a) * cell, z0 + (j + b) * cell), ok = v > 0 && Math.abs(v - coarse) < 80, c = canopy[b * tw + a]!;
+      const o = (j + b) * w + i + a, v = land[b * tw + a]!, coarse = at(x0 + (i + a) * cell, z0 + (j + b) * cell), ok = sound(land, tw, th, a, b, coarse, 80, 300), c = canopy[b * tw + a]!;
       ground[o] = ok ? v : coarse;
       if (ok) french++;
-      if (c >= 2 && c < 60) { trees[o] = Math.round(c); wooded++; }
+      if (c >= 2 && c < 60 && ground[o]! < TREELINE) { trees[o] = Math.round(c); wooded++; }
     }
   }
   let base = Infinity, high = -Infinity;

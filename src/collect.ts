@@ -48,7 +48,7 @@ function ownCounts(whole: Snapshot['summary'], detail: Snapshot['detail']): Snap
   if (!detail.ok) return { ...whole, data: { ...whole.data, ...none } };
   const { lifts, pistes } = detail.data, runs = (xs: { state: OpenState }[]) => xs.filter((x) => x.state === 'open' || x.state === 'scheduled').length, liftsOpen = runs(lifts);
   const state: Summary['state'] = lifts.length && lifts.every((l) => l.state === 'closed') ? 'closed' : whole.data.state;
-  return { ...whole, stale: whole.stale || detail.stale, data: { ...whole.data, state, liftsOpen, liftsTotal: lifts.length, pistesOpen: runs(pistes), pistesTotal: pistes.length } };
+  return { ...whole, stale: whole.stale || detail.stale, data: { ...whole.data, state, liftsOpen, liftsTotal: lifts.length, ...(pistes.length ? { pistesOpen: runs(pistes), pistesTotal: pistes.length } : { pistesOpen: null, pistesTotal: null }) } };
 }
 
 export async function collect(r: Resort, get: GetJson, last?: Snapshot): Promise<Snapshot> {

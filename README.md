@@ -19,7 +19,7 @@ Isola 2000, beginner ski (open-piste, reported 23 Dec, 06:01)
 
 ![Isola 2000 at night: real terrain, suitable pistes in gold](docs/dashboard.jpg)
 
-**Status: early.** A command-line tool and a local dashboard for 18 places in the French Alps, in four groups: near Nice Isola 2000, Valberg, Auron and Val d'Allos; in the southern Alps Serre Chevalier, Vars, Risoul and Puy-Saint-Vincent; in the valley of Chamonix Brévent-Flégère, Grands Montets, Balme and Les Houches; and in Savoie Val Thorens, Tignes, Val d'Isère, Les Arcs, La Plagne and Courchevel. Alerts sent to your phone and piste previews in first person are planned.
+**Status: early.** A command-line tool and a local dashboard for 19 places in the French Alps, in four groups: near Nice Isola 2000, Valberg, Auron and Val d'Allos; in the southern Alps Serre Chevalier, Vars, Risoul and Puy-Saint-Vincent; in the valley of Chamonix Brévent-Flégère, Grands Montets, Balme, Les Houches and the Aiguille du Midi; and in Savoie Val Thorens, Tignes, Val d'Isère, Les Arcs, La Plagne and Courchevel. Alerts sent to your phone and piste previews in first person are planned.
 
 ## Use it
 
@@ -65,7 +65,8 @@ Add `--json` for machine-readable output. To set defaults, create `~/.piste-scou
 - **Linked resorts are kept apart.** Vars and Risoul, and Tignes and Val d'Isère, are one ski area each on the map but report for themselves, so the map is cut along the ridge between them (`divide` in `src/resorts.ts`), and a route does not cross it. The same goes for links to resorts that are not here. Val d'Allos is La Foux only: Le Seignus sells its own pass and is in no report.
 - **Large resorts report parts of pistes** ("Arpette 1", "Orange haut") that the map does not divide. Those are listed without a line on the mountain, as one part can be open and the other closed. Most often at Les Arcs.
 - **Snow at the base is measured in the resort.** The page says how high. Les Arcs also reports the town of Bourg-Saint-Maurice at 800 m; that figure is left out, and Arc 1600 counts instead. Valberg reports only the village, so that is shown as the base and not as the top.
-- **Chamonix is four places**, as no piste joins them. They share one report: lifts and pistes are counted for each, and the snow depth is the one measured in that place, not the highest of the valley (Aiguille du Midi at 3842 m). Nobody reports a depth at their base. For Brévent-Flégère it is the depth at Brévent; Flégère reports its own, which is not shown. Which lift belongs where only open-piste says, so without it no list is shown. Planards and La Poya, two small slopes in the valley, and the off-piste run from the Aiguille du Midi are left out.
+- **Chamonix is five places**, as no piste joins them. They share one report: lifts and pistes are counted for each, and the snow depth is the one measured in that place, not the highest of the valley (Aiguille du Midi at 3842 m). Nobody reports a depth at their base. For Brévent-Flégère it is the depth at Brévent; Flégère reports its own, which is not shown. Which lift belongs where only open-piste says, so without it no list is shown. Planards and La Poya, two small slopes in the valley, are left out.
+- **The Aiguille du Midi has no pistes.** The page shows the cable car, the Montenvers railway, the Mer de Glace gondola and, as dashed lines, the Vallée Blanche and its variants. These are glacier routes that nobody marks, grooms or patrols: they are never recommended, never counted and never part of a route, no source says whether they are open, and the page links to the operator and to the safety advice of the tourist office. The way from Helbronner in Italy is left out.
 - **Auron** currently publishes no report that the sources can read. The dashboard shows how its pistes suit you, but not which are open.
 
 ### Routes
@@ -89,6 +90,7 @@ npm install
 npm run check      # types and tests
 npm run terrain    # rebuild pistes and lifts (downloads about 1 GB of map data the first time)
 npm run relief     # rebuild the mountains of the 3D view (about 90 MB the first time)
+node scripts/build-railway.ts   # add the Montenvers railway again, after npm run terrain and relief
 npm run backdrop   # rebuild the coarse mountains around resorts that share a valley (Chamonix)
 npm run backdrop -- alps   # rebuild the much coarser Alps behind every resort; run it again after adding a resort
 npm run detail     # rebuild the finer ground and trees around the pistes (about 100 MB)

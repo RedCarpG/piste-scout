@@ -32,7 +32,7 @@ for (const r of RESORTS.filter((x) => found.resorts[x.id])) {
     (lift.pylons ??= []).push([+at[0].toFixed(5), +at[1].toFixed(5)]); placed++;
   }
   if (placed && !t.sources.some((s) => s.includes('Overture'))) t.sources.push('Overture Maps / OpenStreetMap contributors (ODbL)');
-  const { pistes, lifts, ...head } = t, rows = (xs: unknown[]) => '[\n' + xs.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
-  await writeFile(path, `${JSON.stringify(head).slice(0, -1)},"pistes":${rows(pistes)},"lifts":${rows(lifts)}}\n`);
+  const { pistes, lifts, routes, ...head } = t, rows = (xs: unknown[]) => '[\n' + xs.map((x) => JSON.stringify(x)).join(',\n') + '\n]';
+  await writeFile(path, `${JSON.stringify(head).slice(0, -1)},"pistes":${rows(pistes)},"lifts":${rows(lifts)}${routes ? `,"routes":${rows(routes)}` : ''}}\n`);
   console.log(`${r.id}: ${placed} of ${points.length} pylons on ${t.lifts.filter((l) => l.pylons).length} of ${t.lifts.length} lifts`);
 }
