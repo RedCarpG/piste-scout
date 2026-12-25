@@ -29,6 +29,8 @@ export interface Resort {
   areas: string[];
   /** For two linked resorts that are one ski area there: the ridge between them from north to south, the side this one is on, and names that belong to the other side of the ridge than they lie on. Drawn by hand so that every piste named in only one of their reports falls to that resort. */
   divide?: { ridge: LonLat[]; side: 'west' | 'east'; across: string[] };
+  /** Known ways down on skis that are no pistes, as OpenStreetMap ways: not marked, groomed, patrolled or made safe. They are drawn, and nothing else: never recommended, never part of a route. */
+  offPiste?: string[];
   /** School holiday zone the resort is in. */
   zone: Zone;
   /** Mostly visited from a nearby town for the day, rather than for a week. */
@@ -141,10 +143,20 @@ export interface TerrainLift {
   /** Where its pylons stand, from OpenStreetMap; missing where none are mapped (`scripts/build-pylons.ts`). */
   pylons?: LonLat[];
 }
+/** A way down that is no piste (`Resort.offPiste`). Nobody reports whether it can be skied. */
+export interface TerrainRoute {
+  id: string; name: string; lengthM: number;
+  /** Heights at 49 evenly spaced points from the top, in metres. */
+  profile: number[];
+  /** Always from the top down. */
+  line: LonLat[];
+}
 export interface TerrainFile {
   resort: string;
   builtAt: string;
   sources: string[];
   pistes: TerrainPiste[];
   lifts: TerrainLift[];
+  /** Missing where there are none. */
+  routes?: TerrainRoute[];
 }

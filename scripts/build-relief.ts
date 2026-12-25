@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { RESORTS } from '../src/resorts.ts';
 import { loadTerrain } from '../src/terrain.ts';
 import { world } from './copernicus.ts';
-import { grid } from './ign.ts';
+import { grid, sound } from './ign.ts';
 
 /** Points per side in the file, and in the finer grid it is made from. */
 const N = 1000, FINE = 1500, TILE = 750, R = 6378137, rad = Math.PI / 180;
@@ -21,7 +21,7 @@ function smooth(z: Float32Array): Float32Array {
 
 const wanted = process.argv.slice(2);
 for (const r of RESORTS.filter((x) => !wanted.length || wanted.includes(x.id))) {
-  const t = await loadTerrain(r.id), pts = [...t.pistes, ...t.lifts].flatMap((x) => x.line);
+  const t = await loadTerrain(r.id), pts = [...t.pistes, ...t.lifts, ...(t.routes ?? [])].flatMap((x) => x.line);
   const xs = pts.map((p) => R * p[0] * rad), ys = pts.map((p) => R * Math.log(Math.tan(Math.PI / 4 + (p[1] * rad) / 2)));
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const k = Math.cos(2 * Math.atan(Math.exp(cy / R)) - Math.PI / 2); // ground metres per map metre
@@ -33,7 +33,7 @@ for (const r of RESORTS.filter((x) => !wanted.length || wanted.includes(x.id))) 
     const l = west - cell / 2 + i * cell, n = north + cell / 2 - j * cell;
     const g = await grid('EPSG:3857', [l, n - TILE * cell, l + TILE * cell, n], TILE, TILE);
     for (let b = 0; b < TILE; b++) for (let a = 0; a < TILE; a++) {
-      const other = wide(i + a, j + b), v = g[b * TILE + a]!, ok = v > 0 && Math.abs(v - other) < 120;
+      const other = wide(i + a, j + b), v = g[b * TILE + a]!, ok = sound(g, TILE, TILE, a, b, other, 120, 400);
       if (ok) french++;
       z[(j + b) * FINE + i + a] = ok ? v : other;
     }
