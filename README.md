@@ -87,6 +87,7 @@ npm run check      # types and tests
 npm run terrain    # rebuild pistes and lifts (downloads about 1 GB of map data the first time)
 npm run relief     # rebuild the mountains of the 3D view (about 90 MB the first time)
 npm run backdrop   # rebuild the coarse mountains around resorts that share a valley (Chamonix)
+npm run backdrop -- alps   # rebuild the much coarser Alps behind every resort; run it again after adding a resort
 npm run detail     # rebuild the finer ground and trees around the pistes (about 100 MB)
 npm run scene      # rebuild buildings, roads, piste widths and rock (about 100 MB the first time)
 node scripts/build-site.ts       # the public website, into _site/
