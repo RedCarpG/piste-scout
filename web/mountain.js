@@ -2,7 +2,7 @@
 // Plain WebGL 2. The mountain is only drawn when something changed.
 
 import { blowing, createAir, crests, heading, lowSun, shine, slopes, villages } from './air.js';
-import { MAIN, numbers, stations, summits } from './heights.js';
+import { MAIN, numbersIn, stations, summitsIn } from './heights.js';
 import { createScene, FINER, readScene } from './scene.js';
 import { AIR, createWeather, strength } from './weather.js';
 
@@ -414,7 +414,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     if (u.behind) { gl.useProgram(p); gl.uniform1i(u.behind, 7); }
     return { p, u };
   };
-  let detail = null, low = 0, slow = false, late = 0, last = 0, resting = 0, tries = 0;
+  let detail = null, ready = null, gentle = false, low = 0, slow = false, late = 0, last = 0, resting = 0, tries = 0;
   // What falls, and the last camera it was drawn with. `few`: the share of it this computer can keep up with.
   // present: how much of the resort is there, 1, or less while it goes into the mountains around it or comes out of them. lightFrom: where the light comes from while that changes.
   // around: the valley that the resort shares with others, if it does; afar: all the mountains that the resorts stand in, much coarser.
@@ -426,7 +426,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
   let dress = 0, scene = null, mask = null, tiles = null, known_ = null, gear = null, near = false, moving = false, calm = true, clock = 0, timed = false, before = null, kept = false, air_ = null, lamps = null, lit = null, shone = null, gusts = 0, evening = null, dusk = 0, blows = heading(null), loose = {};
-  let surface, lines, squares = [], signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0, figured = null, stated = new Map();
+  let surface, lines, squares = [], signs = [], pointed = null, heights = null, ground_ = null, dark = null, coarse = 1, patches = [], places = [], held = new Map(), blocked = [], stood = '', close = [], resting_ = 0, figured = null, figuring = null, stated = new Map();
   const start = () => { P = { terrain: program(TERRAIN), split: program(SPLIT(TERRAIN)), closer: program(SPLIT(CLOSER)), stars: program(STARS), backdrop: program(BACKDROP), trees: program(TREES), gear: program(GEAR), line: program(LINE), glow: program(GLOW), dot: program(DOT) }; falling = null; before = null; air_ = createAir(gl, program); loose = {}; behind = null; if (around) around.heights = null; if (afar) afar.heights = null; };
   start();
 
@@ -438,10 +438,10 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     return t;
   }
   /** Where the light comes from: the left of the first view, so every resort shows its shape. It stays put when the camera turns. */
-  const moonlight = () => { const a = ((lightFrom ?? view.from) - 74) * RAD; return unit([Math.sin(a) * 0.766, 0.5, -Math.cos(a) * 0.766]); };
+  const moonlight = (from = lightFrom ?? view.from) => { const a = (from - 74) * RAD; return unit([Math.sin(a) * 0.766, 0.5, -Math.cos(a) * 0.766]); };
   /** Metres that each point lies below the edge of the shadow behind a ridge, 0 in the light. Every point looks at the one before it, going away from the moon. */
-  function shadows() {
-    const { h, step } = relief, m = moonlight(), top = Math.max(Math.abs(m[0]), Math.abs(m[2])), dx = m[0] / top, dz = m[2] / top, drop = (Math.hypot(dx, dz) * step * m[1]) / Math.hypot(m[0], m[2]);
+  function shadows(relief, from) {
+    const { h, step } = relief, m = moonlight(from), top = Math.max(Math.abs(m[0]), Math.abs(m[2])), dx = m[0] / top, dz = m[2] / top, drop = (Math.hypot(dx, dz) * step * m[1]) / Math.hypot(m[0], m[2]);
     const edge = new Float32Array(N * N), out = new Float32Array(N * N), rows = Math.abs(m[2]) >= Math.abs(m[0]), ahead = Math.sign(rows ? dz : dx), side = rows ? dx : dz;
     for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) {
       const j = ahead > 0 ? N - 1 - k : k, o = rows ? j * N + i : i * N + j, u = i + side, a = Math.floor(u), t = u - a;
@@ -469,9 +469,10 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     return t && (fine(x, z) - drawn(x, z)) * t * t * (3 - 2 * t);
   }
   /** Marks what was measured on top of a house as a house, so that no trees grow there: below 0 in the finer grid. */
-  function clearHouses(houses) {
-    const { x, z, cell, w, h, pairs } = detail;
-    for (const [, , ...flat] of houses) {
+  function clearHouses(houses, on = detail, first = 0, last = houses.length) {
+    const { x, z, cell, w, h, pairs } = on;
+    for (let k = first; k < Math.min(last, houses.length); k++) {
+      const [, , ...flat] = houses[k];
       let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < flat.length; i += 2) { a = Math.min(a, flat[i]); c = Math.max(c, flat[i]); b = Math.min(b, flat[i + 1]); d = Math.max(d, flat[i + 1]); }
       const more = cell * 0.8, near = (px, pz) => { let on = false; for (let i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) { const [p, q, r, s] = [flat[i], flat[i + 1], flat[j], flat[j + 1]], l = (r - p) ** 2 + (s - q) ** 2 || 1, t = clamp(((px - p) * (r - p) + (pz - q) * (s - q)) / l, 0, 1); if (Math.hypot(px - p - t * (r - p), pz - q - t * (s - q)) < more) return true; if (q > pz !== s > pz && px < ((r - p) * (pz - q)) / (s - q) + p) on = !on; } return on; };
       for (let j = Math.max(0, Math.ceil((b - more - z) / cell)); j <= Math.min(h - 1, (d + more - z) / cell); j++) for (let i = Math.max(0, Math.ceil((a - more - x) / cell)); i <= Math.min(w - 1, (c + more - x) / cell); i++) { const o = 2 * (j * w + i) + 1; if (pairs[o] > 0 && near(x + i * cell, z + j * cell)) pairs[o] = -pairs[o]; }
@@ -607,14 +608,35 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     gl.deleteTexture(ground_); ground_ = detail ? texture(detail.w, detail.h, detail.pairs) : texture(1, 1, new Float32Array(2));
     if (!detail) return;
     // Smaller copies, each point the mean of four: seen from afar the fine one would flicker.
-    let { w, h, pairs } = detail;
+    detail.halves ??= [...halves(detail)];
+    for (const [level, a, b, half] of detail.halves) gl.texImage2D(gl.TEXTURE_2D, level, gl.RG32F, a, b, 0, gl.RG, gl.FLOAT, half);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+    return raise();
+  }
+  /** The smaller copies of the finer grid, one after the other: [level, width, height, numbers]. */
+  function* halves({ w, h, pairs }) {
     for (let level = 1; level < 5; level++) {
       const a = w >> 1, b = h >> 1, half = new Float32Array(a * b * 2);
       for (let j = 0, o = 0; j < b; j++) for (let i = 0; i < a; i++) for (let c = 0; c < 2; c++, o++) { const p = (2 * j * w + 2 * i) * 2 + c, q = p + 2 * w; half[o] = (pairs[p] + pairs[p + 2] + pairs[q] + pairs[q + 2]) / 4; }
-      gl.texImage2D(gl.TEXTURE_2D, level, gl.RG32F, a, b, 0, gl.RG, gl.FLOAT, half);
+      yield [level, a, b, half];
       [w, h, pairs] = [a, b, half];
     }
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+  }
+  /**
+   * Has the houses and roads built: a little with each picture on a journey, when the camera must not be held, and in larger pieces behind a cover.
+   * Resolves when they all stand; the lamps and lit windows follow then.
+   */
+  async function raise() {
+    const mine = scene; if (!mine) return;
+    let had = 0;
+    let was = performance.now() - 16;
+    while (!mine.more(gentle ? share_(was) : 30)) {
+      was = performance.now();
+      if (mine.built !== had) { had = mine.built; kept = false; kick(); }
+      await (gentle ? breath() : new Promise((done) => setTimeout(done)));
+      if (scene !== mine) return;
+    }
+    lamps = null; kept = false; kick();
   }
   /** A point on a lift's cable, `d` metres from its first station, and the way the cable runs there. */
   const onCable = (o, d) => { const n = o.path.length - 1, u = clamp(d / o.span, 0, 1) * n, i = Math.min(n - 1, u | 0), t = u - i, a = o.path[i], b = o.path[i + 1], q = unit([b[0] - a[0], 0, b[2] - a[2]]); return { at: a.map((v, k) => v + (b[k] - v) * t), along: [q[0], q[2]] }; };
@@ -668,31 +690,30 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     for (const g of [gear.fixed, gear.riding]) { gl.bindVertexArray(g.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, g.count); }
   }
   let grid = null;
-  function build() {
-    for (const b of buffers) gl.deleteBuffer(b);
-    gl.deleteVertexArray(surface ?? null); gl.deleteVertexArray(lines ?? null); buffers = [];
-    const { h, step, side, ground, place } = relief, skip = coarse = phone() ? 2 : 1, n = Math.floor((N - 1) / skip) + 1, points = new Float32Array(n * n * 3), fresh = grid?.n !== n, corners = fresh ? new Uint32Array((n - 1) ** 2 * 6) : null;
+  /**
+   * Everything build() needs worked out for a resort, without touching what is on the screen: its points, shadows, pistes and lifts.
+   * In steps, so that it can be done ahead of a journey, a little with each picture: done in one go it held the picture for a tenth of a second and more.
+   */
+  function* shape(relief, terrain, from) {
+    const { h, step, side, ground, place } = relief, skip = phone() ? 2 : 1, n = Math.floor((N - 1) / skip) + 1, points = new Float32Array(n * n * 3), fresh = grid?.n !== n, corners = fresh ? new Uint32Array((n - 1) ** 2 * 6) : null;
     for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const a = i * skip, b = j * skip, k = b * N + a;
       points[o++] = a * step - side / 2; points[o++] = h[k]; points[o++] = b * step - side / 2;
     }
+    yield;
     // In squares, so that those outside the picture can be left out.
-    squares = [];
+    const squares = [];
     for (let b = 0, o = 0; b < n - 1; b += SQUARE) for (let a = 0; a < n - 1; a += SQUARE) {
       const first = o, i1 = Math.min(n - 1, a + SQUARE), j1 = Math.min(n - 1, b + SQUARE); let y0 = Infinity, y1 = -Infinity;
       for (let j = b; j < j1; j++) for (let i = a; i < i1; i++) { const k = j * n + i, y = points[3 * k + 1]; y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (fresh) { corners[o] = k; corners[o + 1] = k + n; corners[o + 2] = k + 1; corners[o + 3] = k + 1; corners[o + 4] = k + n; corners[o + 5] = k + n + 1; } o += 6; }
       const wide = SQUARE * skip * step; squares.push({ first: first * 4, count: o - first, middle: [a * skip * step - side / 2 + wide / 2, (y0 + y1) / 2, b * skip * step - side / 2 + wide / 2], radius: Math.hypot(wide * 0.71, (y1 - y0) / 2 + 40) });
     }
-    surface = gl.createVertexArray(); gl.bindVertexArray(surface); upload(gl.ARRAY_BUFFER, points);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-    // Which points make which triangles is the same for every resort, and six million numbers: kept from one to the next, or a change of resort would stand still for it.
-    if (fresh) { gl.deleteBuffer(grid?.buffer ?? null); grid = { n, buffer: gl.createBuffer() }; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, grid.buffer); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, corners, gl.STATIC_DRAW); } else gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, grid.buffer);
-    const both = new Float32Array(N * N * 2); dark = shadows();
+    yield;
+    const both = new Float32Array(N * N * 2), dark = shadows(relief, from);
+    yield;
     for (let i = 0; i < N * N; i++) { both[2 * i] = h[i]; both[2 * i + 1] = dark[i]; }
-    gl.deleteTexture(heights); heights = texture(N, N, both);
-    low = Infinity; for (const o of [...terrain.pistes, ...terrain.lifts]) for (const p of [o.line[0], o.line.at(-1)]) low = Math.min(low, ground(...place(p)));
-    refine();
-
+    let low = Infinity; for (const o of [...terrain.pistes, ...terrain.lifts]) for (const p of [o.line[0], o.line.at(-1)]) low = Math.min(low, ground(...place(p)));
+    yield;
     const data = [];
     /** The line on the ground in metres, a point about every 14. */
     const trace = (line, lift) => {
@@ -717,9 +738,11 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       put(0, -1); path.forEach((_, i) => put(i, 0)); put(count, 1);
       return { first, count: data.length / 12 - first, path, length: length ?? total };
     };
-    const traces = terrain.pistes.map((r) => trace(r.line)), stations = terrain.lifts.flatMap((l) => [l.line[0], l.line.at(-1)].map(place));
+    const traces = [], stations = terrain.lifts.flatMap((l) => [l.line[0], l.line.at(-1)].map(place));
+    for (const r of terrain.pistes) { traces.push(trace(r.line)); if (traces.length % 24 === 0) yield; }
     for (const o of traces) { o.box = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, z] of o.flat) { o.box[0] = Math.min(o.box[0], x); o.box[1] = Math.min(o.box[1], z); o.box[2] = Math.max(o.box[2], x); o.box[3] = Math.max(o.box[3], z); } }
-    for (const { flat } of traces) for (const back of [false, true]) {
+    let turn_ = 0;
+    for (const { flat } of traces) { for (const back of [false, true]) {
       // Rounding a bend moves a piste away from the ones that start or end on it: those follow, so junctions stay closed.
       const at = (i) => flat[back ? flat.length - 1 - i : i], [x, z] = at(0);
       let best = JOIN, to = null;
@@ -734,12 +757,42 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
         const near = stations.map((s) => [Math.hypot(s[0] - x, s[1] - z), s]).sort((p, q) => p[0] - q[0])[0];
         if (near && near[0] > 1 && near[0] < WALK) flat[back ? 'push' : 'unshift']([...near[1]]);
       }
-    }
-    runs = new Map(terrain.pistes.map((r, i) => [r.id, { ...add(traces[i], r.lengthM), flatAt: r.flatAt, steepAt: r.steepAt }]));
-    lifts = new Map(terrain.lifts.map((l) => [l.id, add(trace(l.line, true), l.lengthM, true)]));
+    } if (++turn_ % 24 === 0) yield; }
+    const runs = new Map(), lifts = new Map();
+    for (let i = 0; i < traces.length; i++) { const r = terrain.pistes[i]; runs.set(r.id, { ...add(traces[i], r.lengthM), flatAt: r.flatAt, steepAt: r.steepAt }); if (i % 24 === 23) yield; }
+    for (const l of terrain.lifts) lifts.set(l.id, add(trace(l.line, true), l.lengthM, true));
+    yield;
+    return { skip, n, points, corners, squares, both, dark, low, runs, lifts, from, lines: new Float32Array(data) };
+  }
+  const finish = (job) => { let s; do s = job.next(); while (!s.done); return s.value; };
+  /** Waits for the next picture, or a moment where none is painted. */
+  const breath = () => new Promise((done) => { const t = setTimeout(done, 80); requestAnimationFrame(() => { clearTimeout(t); done(); }); });
+  /** How long such work may take out of one picture, in milliseconds: a quarter of the time since the picture before, so a slow device is not slowed much further and still gets done. */
+  const share_ = (since) => clamp((performance.now() - since) * 0.25, 4, 30);
+  /** Works a resort out ahead, a few milliseconds with each picture, for build() to take over. */
+  function prepare(r, t, from) {
+    const mine = ready = { relief: r, terrain: t, from, job: shape(r, t, from), made: null };
+    (async () => { let was = performance.now() - 16; while (ready === mine && !mine.made) { const until = performance.now() + share_(was); was = performance.now(); let s; do s = mine.job.next(); while (!s.done && performance.now() < until); if (s.done) mine.made = s.value; else await breath(); } })();
+  }
+  function build() {
+    for (const b of buffers) gl.deleteBuffer(b);
+    gl.deleteVertexArray(surface ?? null); gl.deleteVertexArray(lines ?? null); buffers = [];
+    // What was worked out ahead is taken over, and finished here if the journey was quicker than the work.
+    const from = lightFrom ?? view.from, ahead_ = ready?.relief === relief && ready.terrain === terrain && ready.from === from ? ready : null; ready = null;
+    let made = ahead_ ? ahead_.made ?? finish(ahead_.job) : null;
+    if (!made || made.skip !== (phone() ? 2 : 1) || (grid?.n !== made.n && !made.corners)) made = finish(shape(relief, terrain, from));
+    const { n, points, corners } = made; coarse = made.skip; squares = made.squares;
+    surface = gl.createVertexArray(); gl.bindVertexArray(surface); upload(gl.ARRAY_BUFFER, points);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    // Which points make which triangles is the same for every resort, and six million numbers: kept from one to the next, or a change of resort would stand still for it.
+    if (grid?.n !== n) { gl.deleteBuffer(grid?.buffer ?? null); grid = { n, buffer: gl.createBuffer() }; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, grid.buffer); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, corners, gl.STATIC_DRAW); } else gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, grid.buffer);
+    dark = made.dark; gl.deleteTexture(heights); heights = texture(N, N, made.both);
+    low = made.low;
+    refine();
+    runs = made.runs; lifts = made.lifts;
     furnish();
     places = [...runs.values(), ...lifts.values()].flatMap((o) => o.path.filter((_, i) => i % 4 === 0 || i === o.path.length - 1));
-    lines = gl.createVertexArray(); gl.bindVertexArray(lines); upload(gl.ARRAY_BUFFER, new Float32Array(data));
+    lines = gl.createVertexArray(); gl.bindVertexArray(lines); upload(gl.ARRAY_BUFFER, made.lines);
     [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 3, 36]].forEach(([at, size, from]) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 48, from); });
   }
 
@@ -1148,22 +1201,44 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     for (const e of elements) if (!e.parentNode) tags.append(e);
     clearTimeout(resting_); if (!rest) resting_ = setTimeout(() => { if (eye && relief) names(true); }, 260);
   }
-  /** What the printed map says about heights, found once for a resort and again when its finer ground has arrived. */
+  /**
+   * What the printed map says about heights, found once for a resort and again when its finer ground has arrived.
+   * Finding it takes a few tenths of a second, so it is done a little with each picture and the numbers follow when they are found; until then those of the coarser ground stay.
+   */
   function heightsOf() {
     if (figured?.relief === relief && figured.detail === detail) return figured;
+    if (figuring?.relief !== relief || figuring.detail !== detail) figure();
+    return figured?.relief === relief ? figured : { all: [] };
+  }
+  function* heightsIn() {
     const [a, b, c, d] = inset(), area = [a + 200, b + 200, c - 200, d - 200], wide = [a - 600, b - 600, c + 600, d + 600], real = (x, z) => drawn(x, z) + (detail ? gap(x, z) : 0), all = [];
     const add = (kind, k, p, more) => all.push({ key: `height|${kind}|${k}`, kind, ...p, ...more });
     // Beyond the finer ground a summit is only known to a few metres.
     const known = (p) => detail && p.x > a && p.z > b && p.x < c && p.z < d;
-    summits(relief, N, wide, real).forEach((p, k) => add('summit', k, p, { metres: known(p) ? p.metres : Math.round(p.metres / 10) * 10 }));
+    (yield* summitsIn(relief, N, wide, real)).forEach((p, k) => add('summit', k, p, { metres: known(p) ? p.metres : Math.round(p.metres / 10) * 10 }));
     stations(terrain.lifts.map((l) => ({ ...l, path: lifts.get(l.id).path }))).forEach((p, k) => add('station', k, p, { x: p.at[0], z: p.at[2] }));
-    for (const [k, p] of numbers(relief, N, area, [...runs.values(), ...lifts.values()].map((o) => o.path)).entries()) {
+    yield;
+    const found = yield* numbersIn(relief, N, area, [...runs.values(), ...lifts.values()].map((o) => o.path));
+    for (const [k, p] of found.entries()) {
       // The line is painted from the finest heights: the number moves up or down the slope until it is on it.
       let { x, z } = p; const [ax, az] = p.along;
       for (let i = 0; i < 4; i++) { const by = clamp((p.metres - real(x, z)) / p.steep, -15, 15) * 0.8; x += az * by; z -= ax * by; }
       if (Math.abs(real(x, z) - p.metres) < 4) add('contour', k, p, { x, z });
+      if (k % 400 === 399) yield;
     }
-    return (figured = { relief, detail, all });
+    return all;
+  }
+  async function figure() {
+    const mine = figuring = { relief, detail }, job = heightsIn(), still_ = () => figuring === mine && relief === mine.relief && detail === mine.detail;
+    for (let was = performance.now() - 16; ;) {
+      // On a journey the camera must not be held at all; at rest a little more is taken, so that the numbers are soon there.
+      const until = performance.now() + (flight ? share_(was) : 12); was = performance.now();
+      let s; do s = job.next(); while (!s.done && performance.now() < until);
+      if (s.done) { figured = { ...mine, all: s.value }; figuring = null; if (eye) names(true); return; }
+      await breath();
+      // Another resort, or finer ground, has come meanwhile: what was being found is of no use.
+      if (!still_()) { if (figuring === mine) figuring = null; return; }
+    }
   }
   /** Heights take the room that names and signs leave. Each has one place, where it fades in and out like a name. */
   function heightSigns(taken, rest) {
@@ -1469,11 +1544,22 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       // The mountain is there already; the finer part follows when it has arrived. The promise says when, for whoever keeps the picture covered until then.
       const fine = ahead?.resort === t.resort ? ahead.fine : readFine(t.resort);
       ahead = null;
-      // On a journey the two halves of the work are not done in one go: a picture is painted between them, so the camera is held twice briefly and not once for long.
-      return fine.then(async (d) => { if (old) await new Promise((done) => setTimeout(done, 90)); if (d && terrain === t) { detail = d; if (d.scene) clearHouses(d.scene.houses); refine(); kick(); } }, (e) => console.warn(e));
+      // On a journey none of this is done in one go: it is spread over many pictures, so that the camera is never held.
+      return fine.then(async (d) => {
+        if (!d || terrain !== t) return;
+        gentle = !!old;
+        // What can be worked out before anything changes is, in pieces on a journey: the trees under houses, and the smaller copies of the ground.
+        const pause = async () => { if (gentle) await breath(); return terrain === t; };
+        if (!(await pause())) return;
+        if (d.scene) for (let k = 0; k < d.scene.houses.length; k += 1500) { clearHouses(d.scene.houses, d, k, k + 1500); if (!(await pause())) return; }
+        if (!d.halves) { d.halves = []; for (const half of halves(d)) { d.halves.push(half); if (!(await pause())) return; } }
+        detail = d; const built = refine(); kick(); await built; gentle = false;
+      }, (e) => console.warn(e));
     },
     /** Whether a change to a resort of this group can be a journey through mountains both stand in. */
     passable: (group) => !!relief && !still.matches && (afar ? true : !!around && !!group && wanted === group.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
+    /** Before a journey to a resort (r: what read() gave, t: its map, first: its view): its points, shadows and pistes are worked out while the camera is on its way, so that putting it in place does not hold the camera. */
+    expect(r, t, first) { if (relief && first) prepare(r, t, lightFrom ?? first.from); },
     /** Up, to where the mountains around are seen, before such a journey. */
     rise() { if (!relief || risen) return; risen = true; mist(1, 800); fly({ far: reach(Math.max(camera.far * 1.8, 13_000)), above: Math.max(camera.above, 38) }, 900); },
     /** How long the camera is still on its way, in milliseconds. */

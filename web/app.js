@@ -825,6 +825,7 @@ async function load() {
     const relief = mountain && shown !== t.resort ? await (t.resort === S.resort && heights ? heights : mountain.read(t.resort)) : null;
     if (mine !== turn) return;
     if (staged) progress('relief');
+    if (passing && relief) mountain.expect(relief, t, d.resort.view);
     // The cover is fully there before anything under it changes.
     if (moving) { await wait(Math.max(0, (calm.matches ? 0 : passing ? 950 : 300) - (performance.now() - coveredAt))); if (mine !== turn) return; }
     // On a journey nothing covers the picture, so the houses and the fine ground are waited for before the new resort takes its place.
