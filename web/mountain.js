@@ -1387,6 +1387,21 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     const fence = gl.fenceSync ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null; gl.flush();
     spy.push({ at: t, cpu: performance.now() - t, world: redrawn !== n, fence, gpu: null });
   }
+  // A picture that draws the mountain again can take the graphics card longer than the screen waits. Handed over all the same, they queue: on a phone
+  // with 90 pictures a second and a card that manages 42 of these, each was shown 130 ms late and the browser held the page for 100 ms five times a second.
+  // So no more than two are under way at once; the next waits for the card, and the pictures come evenly and follow the finger closely.
+  const queued = [];
+  function sent(t) {
+    if (!gl.fenceSync) return;
+    queued.push({ fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), at: t }); gl.flush();
+  }
+  function crowded() {
+    if (gl.isContextLost()) { queued.length = 0; return false; }
+    // A card that does not answer within 150 ms is not waited for: better a late picture than none.
+    const now = performance.now();
+    while (queued.length && (now - queued[0].at > 150 || gl.getSyncParameter(queued[0].fence, gl.SYNC_STATUS) === gl.SIGNALED)) gl.deleteSync(queued.shift().fence);
+    return queued.length >= 2;
+  }
   function tick(now) {
     frame = 0;
     if (!canvas.clientWidth) return;
@@ -1395,7 +1410,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       if (now - since > 1000) { gauge.textContent = `${shown} frames/s  ${painted} painted/s  ${painted ? (spent / painted).toFixed(1) : '-'} ms each, ${worst.toFixed(0)} at most\n${fluent() ? 'every ' + skip() : 'still'}${slow ? '  slow' : ''}  ${canvas.width}x${canvas.height}  ${heads} arrowheads`; shown = painted = spent = worst = 0; since = now; }
       if (!frame) frame = requestAnimationFrame(tick);
     }
-    if (dirty) { dirty = false; const t = performance.now(), n = redrawn; paint(now); if (spy) note(t, n); if (gauge) { gl.finish(); const took = performance.now() - t; painted++; spent += took; worst = Math.max(worst, took); } }
+    if (dirty && crowded()) { if (!frame) frame = requestAnimationFrame(tick); return; }
+    if (dirty) { dirty = false; const t = performance.now(), n = redrawn; paint(now); if (redrawn !== n) sent(t); if (spy) note(t, n); if (gauge) { gl.finish(); const took = performance.now() - t; painted++; spent += took; worst = Math.max(worst, took); } }
     if (fluent()) {
       const gap = now - ran; ran = now; pulse = gap < 250 ? pulse * 0.9 + gap * 0.1 : 0;
       if (pulse > 38 && every < 3) { every++; pulse = 0; eased = now; }
@@ -1566,7 +1582,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     onPick(id);
   });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { buffers = []; grid = null; gear = null; start(); surface = lines = undefined; heights = ground_ = mask = null; patches = []; scene = tiles = known_ = shone = lamps = null; if (relief) { build(); kick(); } });
+  canvas.addEventListener('webglcontextrestored', () => { queued.length = 0; buffers = []; grid = null; gear = null; start(); surface = lines = undefined; heights = ground_ = mask = null; patches = []; scene = tiles = known_ = shone = lamps = null; if (relief) { build(); kick(); } });
   const resized = new ResizeObserver(() => { measure(); kick(); });
   for (const e of [canvas, ...panels]) resized.observe(e);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && sky) next(); }).observe(canvas);
