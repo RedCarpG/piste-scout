@@ -1034,7 +1034,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     falling ??= createWeather(gl, program);
     gl.viewport(0, 0, w, h);
     if (!kept) {
-      surround(storm, w, h); falling.open(w, h); world(storm, h); kept = true;
+      redrawn++; surround(storm, w, h); falling.open(w, h); world(storm, h); kept = true;
       // From as high as the camera goes between resorts the whole picture lies outside the resort, so the soft focus and the thin haze kept for what lies outside let go, or nothing would be sharp.
       const aloft = parted * clamp((camera.far - 14_000) / 26_000, 0, 1);
       falling.keep(eye, dress, inset(), relief.step, 16 * scale() * (1 - 0.85 * aloft), 1 - parted * (0.7 + 0.24 * aloft));
@@ -1380,6 +1380,13 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
   const gauge = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(Object.assign(document.createElement('output'), { style: 'position:fixed;left:8px;bottom:8px;z-index:99;padding:4px 8px;border-radius:6px;background:#000c;color:#fff;font:12px/1.4 monospace;pointer-events:none;white-space:pre' })) : null;
   let shown = 0, painted = 0, spent = 0, since = performance.now(), heads = 0;
   if ('__clock' in window) window.__kick = kick;
+  // For the speed test: what each picture cost the page itself, whether the mountain was drawn again for it, and when the graphics card was done with it.
+  let spy = null, redrawn = 0;
+  function note(t, n) {
+    if (spy.length > 6000) return;
+    const fence = gl.fenceSync ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null; gl.flush();
+    spy.push({ at: t, cpu: performance.now() - t, world: redrawn !== n, fence, gpu: null });
+  }
   function tick(now) {
     frame = 0;
     if (!canvas.clientWidth) return;
@@ -1388,7 +1395,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       if (now - since > 1000) { gauge.textContent = `${shown} frames/s  ${painted} painted/s  ${painted ? (spent / painted).toFixed(1) : '-'} ms each, ${worst.toFixed(0)} at most\n${fluent() ? 'every ' + skip() : 'still'}${slow ? '  slow' : ''}  ${canvas.width}x${canvas.height}  ${heads} arrowheads`; shown = painted = spent = worst = 0; since = now; }
       if (!frame) frame = requestAnimationFrame(tick);
     }
-    if (dirty) { dirty = false; const t = performance.now(); paint(now); if (gauge) { gl.finish(); const took = performance.now() - t; painted++; spent += took; worst = Math.max(worst, took); } }
+    if (dirty) { dirty = false; const t = performance.now(), n = redrawn; paint(now); if (spy) note(t, n); if (gauge) { gl.finish(); const took = performance.now() - t; painted++; spent += took; worst = Math.max(worst, took); } }
     if (fluent()) {
       const gap = now - ran; ran = now; pulse = gap < 250 ? pulse * 0.9 + gap * 0.1 : 0;
       if (pulse > 38 && every < 3) { every++; pulse = 0; eased = now; }
@@ -1673,6 +1680,10 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     cleared() { measure(); kick(); },
     get camera() { return { ...camera }; },
     /** For ?test: how the picture is painted right now. */
+/** Starts or ends the record the speed test reads. */
+    probe(on) { for (const e of spy ?? []) if (e.fence) gl.deleteSync(e.fence); spy = on ? [] : null; },
+    /** The record so far, one entry a picture; to be read with every picture of the screen, which is when the graphics card's answers are looked up. */
+    get probed() { const now = performance.now(); for (const e of spy ?? []) if (e.fence && gl.getSyncParameter(e.fence, gl.SYNC_STATUS) === gl.SIGNALED) { e.gpu = now - e.at; gl.deleteSync(e.fence); e.fence = null; } return spy ?? []; },
     get pace() { const names = gl.getExtension('WEBGL_debug_renderer_info'); return { width: canvas.width, height: canvas.height, every: skip(), slow, flakes: few, card: String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) }; },
     project: (id) => { const r = lineOf(id); return project(r.path[r.path.length >> 1]); },
   };
