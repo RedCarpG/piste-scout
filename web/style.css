@@ -189,7 +189,7 @@ body > .picklist.two { display: grid; }
 .row li { display: flex; align-items: center; gap: 8px; min-height: var(--row); }
 /* An entry of the key that is pointed at answers here, and on the mountain. */
 :is(#legend, #rides) li { margin: 0 -9px; padding: 0 9px; cursor: default; transition: color .12s; }
-:is(#legend, #rides) li:hover { color: var(--ink); background: linear-gradient(90deg, transparent, var(--soft) 12px calc(100% - 12px), transparent); }
+@media (hover: hover) { :is(#legend, #rides) li:hover { color: var(--ink); background: linear-gradient(90deg, transparent, var(--soft) 12px calc(100% - 12px), transparent); } }
 /* The signs that can be taken off the map: each entry of the key is its own switch. */
 #layers button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 11px 0 9px; font-size: 14px; text-shadow: none; }
 #layers button + button { margin-left: 3px; }
