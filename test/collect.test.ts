@@ -99,7 +99,8 @@ test('after the lifts stop, the day stays as it was last reported while they ran
   // La Plagne on 25 Dec 2026: open-piste read it at 22:00 with every piste closed for the night; LiftRadar had read it at 13:41.
   const piste = (name: string, status: string) => ({ name, status, difficulty: 'blue', activity_type: 'downhill', grooming: 'groomed' });
   const lift = (name: string, status: string) => ({ name, status, lift_type: 'chairlift', opening_time: '09:05', closing_time: '16:40' });
-  const night = { pistes_updated_at: '2026-12-25T21:00:56Z', lifts: [lift('Arpette', 'closed'), lift('Bergerie', 'scheduled')], pistes: [piste('Mira', 'closed'), piste('Kamikaze', 'closed'), piste('Mont Blanc', 'scheduled')] };
+  // One gondola between villages runs until 23:30. The skiing day still ends when most lifts stop.
+  const night = { pistes_updated_at: '2026-12-25T21:00:56Z', lifts: [lift('Arpette', 'closed'), lift('Bergerie', 'scheduled'), lift('Colosses', 'closed'), { ...lift('Télémétro', 'open'), closing_time: '23:30' }], pistes: [piste('Mira', 'closed'), piste('Kamikaze', 'closed'), piste('Mont Blanc', 'scheduled')] };
   const day = { updated_at: null, fetched_at: '2026-12-25T13:41:51+01:00', lifts: [{ name: 'ARPETTE', status: 'open' }], slopes: [{ name: 'Mira', status: 'open' }, { name: 'Kamikaze', status: 'closed' }] };
   const at = (iso: string, sources: [string, unknown][]) => collect(by('la-plagne'), web(sources), undefined, Date.parse(iso));
 
@@ -108,7 +109,7 @@ test('after the lifts stop, the day stays as it was last reported while they ran
   assert.equal(detail.data.over, true);
   assert.equal(detail.reportedAt, '2026-12-25T13:41:51+01:00', 'the time is that of the list shown');
   assert.deepEqual(detail.data.pistes.map((p) => [p.name, p.state, p.grooming]), [['Mira', 'open', 'groomed'], ['Kamikaze', 'closed', 'groomed'], ['Mont Blanc', 'closed', 'groomed']]);
-  assert.deepEqual(detail.data.lifts.map((l) => [l.name, l.state]), [['Arpette', 'open'], ['Bergerie', 'closed']], 'what was only planned did not open');
+  assert.deepEqual(detail.data.lifts.map((l) => [l.name, l.state]), [['Arpette', 'open'], ['Bergerie', 'closed'], ['Colosses', 'closed'], ['Télémétro', 'open']], 'what was only planned did not open');
 
   // The same night without the earlier list: only what the evening says, and nothing is planned any more.
   const alone = await at('2026-12-26T02:06:00+01:00', [['open-piste', night]]);

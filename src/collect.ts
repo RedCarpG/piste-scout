@@ -40,8 +40,8 @@ function newer<T extends { name: string; state: OpenState }>(old: T[], now: T[])
 }
 /** The day and the clock in the resorts' own time. */
 const paris = (ms: number) => { const [day = '', clock = ''] = new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).split(' '); return { day, clock: clock.slice(0, 5) }; };
-/** When the last lift of the day stops, if the list gives hours. */
-const lastLift = (d: Detail) => d.lifts.reduce<string | null>((end, l) => (l.hours && (!end || l.hours[1] > end) ? l.hours[1] : end), null);
+/** When the skiing day ends, if the list gives hours: the time by which three lifts in four have stopped. A village gondola or a floodlit piste runs into the night without the resort being open. */
+const lastLift = (d: Detail) => { const ends = d.lifts.flatMap((l) => (l.hours ? [l.hours[1]] : [])).sort(); return ends.length ? ends[Math.ceil(ends.length * 0.75) - 1]! : null; };
 /**
  * Once the lifts have stopped, the day is over: what was only planned did not open, and the list is marked as the day's last.
  * Without hours nobody can tell, and the list stays as it was reported.
