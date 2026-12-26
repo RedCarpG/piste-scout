@@ -35,6 +35,8 @@ export interface Resort {
   railway?: { name: string; from: LonLat; to: LonLat };
   /** Names of lifts on the map that do not run in winter. */
   summerLifts?: string[];
+  /** Published height of a top station, by lift, where the ground beside a needle of rock says less than the building on it. */
+  tops?: Record<string, number>;
   /** School holiday zone the resort is in. */
   zone: Zone;
   /** Mostly visited from a nearby town for the day, rather than for a week. */
