@@ -3,19 +3,29 @@
 // Nothing is sent anywhere. The look is put back by loading the page again without ?test.
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const press = (q) => document.querySelector(q)?.click();
+/** When the buttons were pressed, to see whether a long picture belongs to the start or the end of a move. */
+const pressed = [];
+const press = (q) => { pressed.push(performance.now()); document.querySelector(q)?.click(); };
 /** What counts as a picture that came too late to look smooth, in ms. */
 const LATE = 50;
 
 /** Counts the pictures of the screen while `moves` runs; the first 300 ms are left out, where panels fade. */
-async function watch(moves) {
-  const gaps = []; let on = true, last = 0; const from = performance.now();
-  const beat = (now) => { if (!on) return; if (last && now - from > 300) gaps.push(now - last); last = now; requestAnimationFrame(beat); };
+async function watch(moves, mountain) {
+  const gaps = [], long = []; let on = true, last = 0; const from = performance.now();
+  mountain().probe?.(true);
+  const beat = (now) => { if (!on) return; mountain().probed; if (last && now - from > 300) { gaps.push(now - last); if (now - last > LATE) long.push([last, now]); } last = now; requestAnimationFrame(beat); };
   requestAnimationFrame(beat);
   await moves();
   on = false;
   const all = gaps.reduce((a, g) => a + g, 0), sorted = gaps.toSorted((a, b) => a - b);
-  return !gaps.length ? null : { fps: (1000 * gaps.length) / all, worst: sorted.at(-1), usual: sorted[Math.floor(sorted.length * 0.95)], late: gaps.filter((g) => g > LATE).reduce((a, g) => a + g, 0) / all };
+  // Behind the figures: how long the page itself worked on a picture, how long the graphics card took, and for each long picture
+  // how long after the last press it came and how much of it was the page's own work.
+  const seen = [...mountain().probed].filter((e) => e.at - from > 300), drawn = seen.filter((e) => e.world), mid = (list) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
+  const cpu = drawn.map((e) => e.cpu), gpu = drawn.filter((e) => e.gpu !== null).map((e) => e.gpu);
+  const more = { drawn: drawn.length, of: seen.length, cpu: [mid(cpu), Math.max(0, ...cpu)], gpu: gpu.length ? [mid(gpu), Math.max(...gpu)] : null,
+    long: long.map(([a, b]) => [Math.round(a - (pressed.findLast((t) => t <= a + 5) ?? a)), Math.round(Math.max(0, ...seen.filter((e) => e.at >= a - 5 && e.at <= b + 5).map((e) => e.cpu)))]) };
+  mountain().probe?.(false);
+  return !gaps.length ? null : { more, fps: (1000 * gaps.length) / all, worst: sorted.at(-1), usual: sorted[Math.floor(sorted.length * 0.95)], late: gaps.filter((g) => g > LATE).reduce((a, g) => a + g, 0) / all };
 }
 
 export async function run(mountain, words, ready) {
@@ -40,7 +50,7 @@ export async function run(mountain, words, ready) {
   const rows = [];
   for (const [i, [name, moves]] of steps.entries()) {
     chip.textContent = `${words().running} ${i + 1}/${steps.length} · ${words().steps[name]}`;
-    const r = await watch(moves), p = mountain().pace;
+    const r = await watch(moves, mountain), p = mountain().pace;
     rows.push({ name, r, p });
   }
   chip.remove();
@@ -58,7 +68,8 @@ export async function run(mountain, words, ready) {
     [T.resort, `${document.body.dataset.ready}, ${look}${params.get('weather') ? `, ${params.get('weather')}` : ''}`],
   ];
   const line = ({ name, r, p }) => [T.steps[name], r ? r.fps.toFixed(0) : '-', r ? r.usual.toFixed(0) : '-', r ? r.worst.toFixed(0) : '-', r ? `${(r.late * 100).toFixed(0)}%` : '-', `${p.width}×${p.height}${p.every > 1 ? ` /${p.every}` : ''}${p.slow ? ' slow' : ''}${p.flakes < 1 ? ` flakes ${p.flakes}` : ''}`, grade(r)];
-  const text = [`Piste Scout ?test  ${new Date().toISOString().slice(0, 16)}Z  ${location.host}`, ...facts.map(([k, v]) => `${k}: ${v}`), '', T.heads.join(' | '), ...rows.map((x) => line(x).join(' | '))].join('\n');
+  const behind = ({ name, r }) => !r?.more ? null : `${T.steps[name]}: ${T.behind.drawn} ${r.more.drawn}/${r.more.of}, ${T.behind.page} ${r.more.cpu.map((v) => v.toFixed(0)).join('/')} ms, ${T.behind.card} ${r.more.gpu ? r.more.gpu.map((v) => v.toFixed(0)).join('/') : '-'} ms, ${T.behind.long} ${r.more.long.length}${r.more.long.length ? ': ' + r.more.long.slice(0, 14).map(([after, own]) => `+${after}(${own})`).join(' ') : ''}`;
+  const text = [`Piste Scout ?test  ${new Date().toISOString().slice(0, 16)}Z  ${location.host}`, ...facts.map(([k, v]) => `${k}: ${v}`), '', T.heads.join(' | '), ...rows.map((x) => line(x).join(' | ')), '', T.behind.title, ...rows.map(behind).filter(Boolean)].join('\n');
 
   const el = (tag, style, ...kids) => { const e = document.createElement(tag); Object.assign(e.style, style); e.append(...kids); return e; };
   const cell = { padding: '7px 10px 7px 0', textAlign: 'left', borderBottom: '1px solid var(--hair, #8884)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
