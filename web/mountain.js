@@ -1038,7 +1038,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     for (const [id, l] of lifts) if (!style.lifts.get(id)) stroke(l, LIFT, 0.4 * soft(id), 0.9, { dots: 7 });
     // Ways down that are no pistes: long dashes in a colour of their own, with no arrows, no light and no band of groomed snow. Nobody has made them safe.
     for (const [id, r] of runs) if (isWild(id)) { stroke(r, NIGHT, (dress ? 0.25 : 0.55) * soft(id), 2.2, { extra: 1.6, feather: 0.6, dash: 22 }); stroke(r, colourOf(id), 0.95 * soft(id), 2.2, { dash: 22, behind: 0.15 * soft(id) }); }
-    for (const [id, r] of runs) if (look_(id) === 'closed') stroke(r, dark(id) || !style.grades ? PALE : colourOf(id), 0.62 * soft(id), 1.1, { dots: 7 });
+    // Not open: dots on a faint thread, so the whole resort still shows where a piste runs. No arrows, no light, no band of snow: nothing that says it can be skied.
+    for (const [id, r] of runs) if (look_(id) === 'closed') { const c = dark(id) || !style.grades ? PALE : colourOf(id); stroke(r, NIGHT, (dress ? 0.18 : 0.4) * soft(id), 1.4, { extra: 1.2, feather: 0.6 }); stroke(r, c, 0.22 * soft(id), 1.1); stroke(r, c, 0.78 * soft(id), 1.3, { dots: 7 }); }
     // As on a printed map: first a dark edge under everything that is open, then the colours, so crossings stay clean. The best on top.
     const open = [...runs].filter(([id]) => isOpen(id)).sort(([a], [b]) => (look_(a) === 'good') - (look_(b) === 'good'));
     if (gauge) heads = arrowheads(open, h);

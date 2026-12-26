@@ -38,6 +38,21 @@ function newer<T extends { name: string; state: OpenState }>(old: T[], now: T[])
     ...now.filter((x) => !before.has(key(x.name))),
   ];
 }
+/** The day and the clock in the resorts' own time. */
+const paris = (ms: number) => { const [day = '', clock = ''] = new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).split(' '); return { day, clock: clock.slice(0, 5) }; };
+/** When the last lift of the day stops, if the list gives hours. */
+const lastLift = (d: Detail) => d.lifts.reduce<string | null>((end, l) => (l.hours && (!end || l.hours[1] > end) ? l.hours[1] : end), null);
+/**
+ * Once the lifts have stopped, the day is over: what was only planned did not open, and the list is marked as the day's last.
+ * Without hours nobody can tell, and the list stays as it was reported.
+ */
+function settle(d: Sourced<Detail>, end: string | null, now: number): Sourced<Detail> {
+  if (!d.ok || !end) return d;
+  const then = paris(when(d)), at = paris(now);
+  if (!(at.day > then.day || (at.day === then.day && at.clock > end))) return d;
+  const shut = <T extends { state: OpenState }>(x: T): T => (x.state === 'scheduled' ? { ...x, state: 'closed' } : x);
+  return { ...d, data: { lifts: d.data.lifts.map(shut), pistes: d.data.pistes.map(shut), over: true } };
+}
 const update = (old: Detail, now: Detail): Detail => ({ lifts: newer(old.lifts, now.lifts), pistes: newer(old.pistes, now.pistes) });
 const within = <T extends { name: string }>(all: T[], some: T[]): T[] => { const names = new Set(some.map((x) => key(x.name))); return all.filter((x) => names.has(key(x.name))); };
 
@@ -51,21 +66,27 @@ function ownCounts(whole: Snapshot['summary'], detail: Snapshot['detail']): Snap
   return { ...whole, stale: whole.stale || detail.stale, data: { ...whole.data, state, liftsOpen, liftsTotal: lifts.length, ...(pistes.length ? { pistesOpen: runs(pistes), pistesTotal: pistes.length } : { pistesOpen: null, pistesTotal: null }) } };
 }
 
-export async function collect(r: Resort, get: GetJson, last?: Snapshot): Promise<Snapshot> {
+export async function collect(r: Resort, get: GetJson, last?: Snapshot, now = Date.now()): Promise<Snapshot> {
   const lr = liftradar.resortUrl(r.liftradar), sectors = r.shared?.sectors;
-  const detail = async (): Promise<Snapshot['detail']> => {
+  const lists = async (): Promise<Snapshot['detail']> => {
     const [first, second] = await Promise.all([
       read(get, 'open-piste', openpiste.url(r.openpiste), (body) => openpiste.parse(body, sectors)),
       read(get, 'LiftRadar', liftradar.detailsUrl(r.liftradar), liftradar.parseDetails),
     ]);
     // LiftRadar does not say which part of a valley a lift is in, so there it only updates what open-piste lists.
     if (sectors && second.ok && first.ok) second.data = { lifts: within(second.data.lifts, first.data.lifts), pistes: within(second.data.pistes, first.data.pistes) };
+    if (first.ok && second.ok) {
+      // In the evening open-piste reports the night: everything closed, or tomorrow's plan. The last list from while the lifts ran says more about the day.
+      const end = lastLift(first.data), late = paris(when(first)), day = paris(when(second));
+      if (end && late.clock > end && day.day === late.day && day.clock <= end) return settle({ ...second, source: 'LiftRadar + open-piste', data: update(first.data, second.data) }, end, Math.max(now, when(first)));
+    }
     if (first.ok && second.ok) return when(second) > when(first) ? { ...second, source: 'LiftRadar + open-piste', data: update(first.data, second.data) } : first;
     if (first.ok) return first;
     if (second.ok && !sectors) return second;
     const error = second.ok || first.error === second.error ? first.error : `${first.error}; ${second.error}`;
     return fallback(last?.detail, error) ?? { ok: false, source: 'open-piste and LiftRadar', url: first.url, error };
   };
+  const detail = async () => { const d = await lists(); return d.ok && !d.data.over ? settle(d, lastLift(d.data), now) : d; };
   // One after the other: both come from the same file, so the second read is served from the cache.
   const summary = await read(get, 'LiftRadar', lr, (body) => liftradar.parseSummary(body, r), last?.summary);
   const [avalanche, det, weather] = await Promise.all([
