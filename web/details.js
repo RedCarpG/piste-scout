@@ -24,7 +24,7 @@ export function createDetails({ el, link, button, grade, now, on, age, show, nam
       const { name, line } = nameLift(l), about = [line && T.up(line.topM), running(l.state) && l.hours && l.hours.map((t) => t.replace(/^0/, '')).join('–')].filter(Boolean).join(' · ');
       return entry(l.line, el('i', `ride ${rideOf(line?.type ?? l.type)}`), name, about);
     };
-    return [...['open', 'scheduled', 'on_hold', 'closed', 'unknown'].flatMap((s) => { const rows = all.filter((l) => l.state === s); return group(T.heading(s === 'unknown' ? T.stateUnknown : T[s], rows.length), rows.map(row)); }),
+    return [data.dayOver ? note(T.dayOverNote) : null, ...['open', 'scheduled', 'on_hold', 'closed', 'unknown'].flatMap((s) => { const rows = all.filter((l) => l.state === s); return group(T.heading(s === 'unknown' ? T.stateUnknown : T[s], rows.length), rows.map(row)); }),
       all.some((l) => running(l.state) && l.hours) ? note(T.plannedHours) : null, from(data.detail)];
   }
 
@@ -39,7 +39,7 @@ export function createDetails({ el, link, button, grade, now, on, age, show, nam
     if (!known) return [note(T.noReport), from(data.detail)];
     const rows = order.map((d) => { const mine = all.filter((p) => (order.includes(p.difficulty) ? p.difficulty : null) === d); return { d, mine, open: mine.filter((p) => running(p.state)) }; }).filter((x) => x.mine.length);
     const groomed = all.filter((p) => running(p.state) && p.grooming === 'groomed').length, shut = all.filter((p) => !running(p.state));
-    return [
+    return [data.dayOver ? note(T.dayOverNote) : null,
       el('dl', 'facts', ...rows.map(({ d, mine, open }) => fact(el('span', '', grade(d), T[d] ?? T.noGrade), String(open.length), `/ ${mine.length}`)), groomed ? fact(T.groomed, String(groomed), `/ ${all.length - shut.length}`) : null),
       ...rows.flatMap(({ d, open }) => group(T.openOf(T[d] ?? T.noGrade, open.length), open.map(row))),
       shut.length ? el('details', '', el('summary', '', T.heading(T.notRunning, shut.length)), el('ul', 'rows', ...shut.map((p) => entry(p.runs[0], grade(p.difficulty), namePiste(p), p.state === 'closed' ? '' : p.state === 'unknown' ? T.stateUnknown : T[p.state])))) : null,

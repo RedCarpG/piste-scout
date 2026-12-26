@@ -881,6 +881,7 @@ async function load() {
       if (demo) { d.sky = demo(d.resort); d.gustKmh = d.sky?.gustKmh ?? (wanted === 'wind' ? 75 : 0); d.windFromDeg = 315; }
       mountain?.weather(d.sky && { ...d.sky, cloudM: d.resort.summitM }, d.gustKmh, d.windFromDeg, demo ? +(wanted === 'dusk') : null);
       $('when').textContent = `${on(d.crowd[0].date, { month: 'long', day: 'numeric', weekday: 'long' })}${o.ok ? ` · ${clock(o.reportedAt ?? o.readAt)} ${o.reportedAt ? T.reported : T.read}` : ''}`;
+      if (d.dayOver) $('when').append(el('span', '', T.dayOver(clock(d.detail.reportedAt ?? d.detail.readAt))));
       if (demo) $('when').append(el('span', 'demo', T.demo, el('small', '', ...[...Object.keys(DEMOS), ''].map((k) => { const a = el('a', k === wanted ? 'on' : '', T.demos[k]); a.href = k ? `?weather=${k}` : './'; return a; }))));
       else {
         const now = [d.sky && (d.sky.lineM ? T.sleet(d.sky.lineM) : (d.sky.snowCm ? T.snowing : T.raining)[falls(d.sky)]), d.gustKmh >= 40 && T.windy(Math.round(d.gustKmh), d.windFromDeg ?? null)].filter(Boolean);

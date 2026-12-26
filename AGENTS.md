@@ -10,7 +10,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 
 - **Say when and from where.** Every value keeps its source and time (`Sourced` in `src/types.ts`). What is missing is `null` or `unknown`, never 0 and never a guess.
 - **Not a safety tool.** The avalanche level is only repeated from the Météo-France bulletin (read through LiftRadar), never from open-piste, whose number can differ.
-- **Which list of pistes counts:** the one read last decides what is open; open-piste adds the grooming (`src/collect.ts`).
+- **Which list of pistes counts:** the one read last decides what is open; open-piste adds the grooming (`src/collect.ts`). Once the lifts have stopped, the day stays as it was last reported while they ran, what was only planned counts as not opened, and the page says so.
 - **Names are matched exactly** or by a hand-checked alias in `src/resorts.ts`. No fuzzy matching: a wrong pair shows a closed piste as open.
 - **Limits are provisional** (`src/fit.ts`, `src/geo.ts`, points in `src/crowd.ts`). Change them against real days on the snow, and say so in the README.
 - **Ask the sources gently:** once an hour each. No advertising or subscriptions: Open-Meteo is free for non-commercial use only. Webcams are linked, never copied.

@@ -89,7 +89,11 @@ export interface Avalanche {
   validUntil: string | null;
   bands: { level: string; fromM: number | null; toM: number | null }[];
 }
-export interface Detail { lifts: Lift[]; pistes: PisteStatus[] }
+export interface Detail {
+  lifts: Lift[]; pistes: PisteStatus[];
+  /** The lifts have stopped for the day: this is how the day ended, not what runs now. */
+  over?: true;
+}
 export interface Hour {
   time: string;
   tempC: number | null;

@@ -88,6 +88,7 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     /** Gusts from here on are marked: high lifts may stop. */
     gustLimitKmh: NOTICE.gustKmh,
     detail: origin(s.detail),
+    dayOver: s.detail.ok && !!s.detail.data.over,
     /** Without a report: the pistes of the map, all with state `unknown`. */
     pistes: s.detail.ok ? pisteRows(r, s, terrain, rider, lang) : mapRows(terrain, rider, lang),
     lifts: s.detail.ok ? matchLifts(s.detail.data.lifts, terrain.lifts, r).map((m) => ({ ...m.status, line: m.terrain?.id ?? null })) : [],

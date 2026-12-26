@@ -95,6 +95,37 @@ test('the newer of two lists decides what is open, and the grooming is kept', as
   assert.equal(old.data.pistes[0]!.state, 'closed');
 });
 
+test('after the lifts stop, the day stays as it was last reported while they ran', async () => {
+  // La Plagne on 25 Dec 2026: open-piste read it at 22:00 with every piste closed for the night; LiftRadar had read it at 13:41.
+  const piste = (name: string, status: string) => ({ name, status, difficulty: 'blue', activity_type: 'downhill', grooming: 'groomed' });
+  const lift = (name: string, status: string) => ({ name, status, lift_type: 'chairlift', opening_time: '09:05', closing_time: '16:40' });
+  const night = { pistes_updated_at: '2026-12-25T21:00:56Z', lifts: [lift('Arpette', 'closed'), lift('Bergerie', 'scheduled')], pistes: [piste('Mira', 'closed'), piste('Kamikaze', 'closed'), piste('Mont Blanc', 'scheduled')] };
+  const day = { updated_at: null, fetched_at: '2026-12-25T13:41:51+01:00', lifts: [{ name: 'ARPETTE', status: 'open' }], slopes: [{ name: 'Mira', status: 'open' }, { name: 'Kamikaze', status: 'closed' }] };
+  const at = (iso: string, sources: [string, unknown][]) => collect(by('la-plagne'), web(sources), undefined, Date.parse(iso));
+
+  const { detail } = await at('2026-12-26T02:06:00+01:00', [['details', day], ['open-piste', night]]);
+  assert.ok(detail.ok);
+  assert.equal(detail.data.over, true);
+  assert.equal(detail.reportedAt, '2026-12-25T13:41:51+01:00', 'the time is that of the list shown');
+  assert.deepEqual(detail.data.pistes.map((p) => [p.name, p.state, p.grooming]), [['Mira', 'open', 'groomed'], ['Kamikaze', 'closed', 'groomed'], ['Mont Blanc', 'closed', 'groomed']]);
+  assert.deepEqual(detail.data.lifts.map((l) => [l.name, l.state]), [['Arpette', 'open'], ['Bergerie', 'closed']], 'what was only planned did not open');
+
+  // The same night without the earlier list: only what the evening says, and nothing is planned any more.
+  const alone = await at('2026-12-26T02:06:00+01:00', [['open-piste', night]]);
+  assert.ok(alone.detail.ok && alone.detail.data.over);
+  assert.ok(alone.detail.data.pistes.every((p) => p.state === 'closed'));
+
+  // Before the lifts start, a plan for the day is a plan, and during the day nothing is over.
+  const morning = { ...night, pistes_updated_at: '2026-12-26T05:01:00Z' };
+  const early = await at('2026-12-26T07:30:00+01:00', [['details', day], ['open-piste', morning]]);
+  assert.ok(early.detail.ok && !early.detail.data.over);
+  assert.equal(early.detail.data.pistes[2]!.state, 'scheduled');
+  // With no hours in the list nobody can tell when the day ends.
+  const bare = { ...night, lifts: [{ name: 'Arpette', status: 'scheduled', lift_type: 'chairlift' }] };
+  const unknown = await at('2026-12-26T02:06:00+01:00', [['open-piste', bare]]);
+  assert.ok(unknown.detail.ok && !unknown.detail.data.over && unknown.detail.data.lifts[0]!.state === 'scheduled');
+});
+
 test('one failing source leaves the others alone', async () => {
   const s = await collect(by('isola-2000'), web([['open-piste', await fixture('openpiste-isola-2000')]]));
   assert.ok(!s.summary.ok && !s.weather.ok && s.detail.ok);
