@@ -187,6 +187,9 @@ body > .picklist.two { display: grid; }
 #who .tabs button { min-height: 30px; padding: 0 12px; font-size: 14px; text-shadow: none; }
 .row ul { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .row li { display: flex; align-items: center; gap: 8px; min-height: var(--row); }
+/* An entry of the key that is pointed at answers here, and on the mountain. */
+:is(#legend, #rides) li { margin: 0 -9px; padding: 0 9px; cursor: default; transition: color .12s; }
+:is(#legend, #rides) li:hover { color: var(--ink); background: linear-gradient(90deg, transparent, var(--soft) 12px calc(100% - 12px), transparent); }
 /* The signs that can be taken off the map: each entry of the key is its own switch. */
 #layers button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 11px 0 9px; font-size: 14px; text-shadow: none; }
 #layers button + button { margin-left: 3px; }
@@ -293,6 +296,11 @@ body > .picklist.two { display: grid; }
 #tags .grade { width: 7px; height: 7px; margin-right: 6px; box-shadow: 0 0 0 1.5px var(--rim); }
 #tags span { transition: opacity .22s, visibility .22s; }
 #tags .off { opacity: 0; visibility: hidden; }
+/* While the key is asked about one thing, the names and signs of all others step back. */
+#tags.asked span:not(.lit, .off) { opacity: .2; }
+#tags .lit { z-index: 1; }
+#tags .ride.camera { transition: scale .16s; }
+#tags .lit .ride.camera { scale: 1.35; }
 #tags .on { z-index: 1; }
 #tags .over { z-index: 2; }
 @starting-style { #tags span { opacity: 0; } }
