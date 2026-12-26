@@ -225,23 +225,35 @@ function layers() {
   $('layers').replaceChildren(...some.map((k) => {
     const b = button('', () => { S[k] = !layerOn(k); if (!S[k] && (k === 'cams' ? live?.startsWith('camera:') : live?.startsWith('halt:') && data.transit.halts[+live.slice(5)]?.kind === k)) unwatch(); keep(); smoothly(() => { legend(); mountain?.show(drawing()); }); }, el('i', k === 'cams' ? 'ride camera' : `board ${k}`), T.layer[k]);
     b.dataset.layer = k; b.setAttribute('aria-pressed', layerOn(k));
+    if (layerOn(k)) b.light = { name: (n) => (k === 'cams' ? n.kind === 'camera' : n.kind === 'halt' && n.icon === k) };
     return b;
   }));
 }
 const layerOn = (k) => (k === 'cams' ? camsOn() : S[k]);
 /** What the lines on the mountain mean, with a switch between the two ways to colour them. */
 function legend() {
-  const line = (c, text) => el('li', '', el('i', c), text), known = data.detail.ok;
+  // Each entry also knows what it stands for on the mountain, to bring it out there when it is pointed at.
+  const asks = (e, light) => Object.assign(e, { light }), known = data.detail.ok;
+  const line = (c, text, light) => asks(el('li', '', el('i', c), text), light ?? { run: byGrade() && GRADES.includes(c) ? (r) => r.grade === c && r.look !== 'wild' : (r) => r.look === c });
   parts(); layers();
+  const up = (id) => !data.detail.ok || running(data.lifts.find((l) => l.line === id)?.state), kinds = new Map(terrain.lifts.map((l) => [l.id, rideOf(l.type)]));
   const wild = terrain.routes ? [line('wild', T.wild)] : [];
-  if (!terrain.pistes.length) $('legend').replaceChildren(...wild, line('closed', T.liftShut));
-  else $('legend').replaceChildren(...(byGrade() ? GRADES.map((d) => line(d, T[d])) : [line('good', T.good), line('plain', known ? T.otherOpen : T.otherAll), ...(boards() ? [line('warn', T.longFlat)] : S.level === 'beginner' ? [line('warn', T.tooSteep)] : [])]), ...wild, line('closed', known ? T.closedLine : T.noGrade));
-  document.querySelector('#rides ul').replaceChildren(...['cabin', 'chair', 'drag', 'train'].filter((k) => terrain.lifts.some((l) => rideOf(l.type) === k)).map((k) => line(`ride ${k}`, T.rides[k])));
-  $('gates').replaceChildren(...data.entrances.map((e, i) => part() >= 0 && part() !== i ? null : el('li', '', button('', () => arrive(i), el('i', 'pin', LETTERS[i]), data.entrances.length > 4 ? e.name : placeOf(i)))).filter(Boolean));
+  if (!terrain.pistes.length) $('legend').replaceChildren(...wild, line('closed', T.liftShut, { lift: (id) => !up(id) }));
+  else $('legend').replaceChildren(...(byGrade() ? GRADES.map((d) => line(d, T[d])) : [line('good', T.good), line('plain', known ? T.otherOpen : T.otherAll), ...(boards() ? [line('warn', T.longFlat, { mark: true })] : S.level === 'beginner' ? [line('warn', T.tooSteep, { mark: true })] : [])]), ...wild, line('closed', known ? T.closedLine : T.noGrade));
+  document.querySelector('#rides ul').replaceChildren(...['cabin', 'chair', 'drag', 'train'].filter((k) => terrain.lifts.some((l) => rideOf(l.type) === k)).map((k) => line(`ride ${k}`, T.rides[k], { lift: (id) => kinds.get(id) === k })));
+  $('gates').replaceChildren(...data.entrances.map((e, i) => part() >= 0 && part() !== i ? null : asks(el('li', '', button('', () => arrive(i), el('i', 'pin', LETTERS[i]), data.entrances.length > 4 ? e.name : placeOf(i))), { lift: (id) => e.lifts.includes(id), name: (n) => n.id === `entrance:${i}`, open: true })).filter(Boolean));
   // Of a whole resort in parts there are too many: they are listed with their part.
-  $('halts').replaceChildren(...(data.parts && part() < 0 ? [] : haltsHere()).map(({ h, i }) => el('li', '', button('', () => toHalt(i), el('i', `board ${h.kind}`), haltName(h)))));
+  $('halts').replaceChildren(...(data.parts && part() < 0 ? [] : haltsHere()).map(({ h, i }) => asks(el('li', '', button('', () => toHalt(i), el('i', `board ${h.kind}`), haltName(h))), { name: (n) => n.id === `halt:${i}`, open: true })));
   $('halts').parentElement.hidden = !$('halts').children.length;
 }
+
+/** Pointing at an entry of the key, or reaching it with the keyboard, brings out on the mountain what it stands for. Between two entries the pointer crosses a gap: there it waits a moment, or the mountain would flicker. */
+let lull = 0;
+const bringOut = (e) => { const light = e?.closest('#key li, #layers button')?.light ?? null; clearTimeout(lull); lull = setTimeout(() => mountain?.light(light), light ? 0 : 90); };
+$('key').addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') bringOut(e.target); });
+$('key').addEventListener('pointerleave', () => bringOut(null));
+$('key').addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) bringOut(e.target); });
+$('key').addEventListener('focusout', () => bringOut(null));
 
 /** The number that decides about a piste: its longest flat if that is the problem, else its steepest part. */
 function figure(p) {
