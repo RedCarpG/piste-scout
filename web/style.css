@@ -376,6 +376,18 @@ body > .picklist.two { display: grid; }
 #live .lines a { color: var(--ink); font-weight: 500; text-underline-offset: 4px; text-decoration-color: var(--dim); }
 #live .lines small { display: block; color: var(--dim); font-size: 14px; }
 #live .note { margin-top: 4px; font-size: 13px; line-height: 1.4; }
+/* A photo of the place. It keeps its room while it loads, then fades in; wide and tall ones are cut to the same shape, and a click opens the whole picture. */
+.photo { margin: 10px 0 4px; max-width: 360px; }
+.photo .shot-link { display: block; aspect-ratio: 16 / 9; border-radius: 7px; overflow: hidden; background: var(--soft); pointer-events: auto; }
+@media (min-width: 761px) {
+  /* In a low window the photo is as large as the room below the key allows. */
+  #run .photo .shot-link { max-width: calc(var(--room, 203px) * 16 / 9); }
+  [data-tight] #run .photo { display: none; }
+}
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; opacity: 0; transition: opacity .3s; }
+.photo img[data-ready] { opacity: 1; }
+.photo figcaption { margin-top: 5px; color: var(--dim); font-size: 13px; line-height: 1.4; text-wrap: pretty; }
+.photo figcaption a { color: inherit; pointer-events: auto; text-underline-offset: 3px; text-decoration-color: var(--hair); }
 #run h2 .pin, #run h2 .ride { margin-right: 10px; vertical-align: -2px; }
 #run h2 .ride { width: 24px; height: 24px; vertical-align: -4px; }
 .rides button { display: flex; align-items: center; gap: 9px; min-height: 34px; pointer-events: auto; }

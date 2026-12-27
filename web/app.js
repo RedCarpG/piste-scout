@@ -334,9 +334,27 @@ function placeList({ place }) {
     return el('li', goes(l) ? '' : 'shut', button('', () => { const here = picked; pick(found(l.id)); from = here; run(); }, el('span', '', l.kind === 'lift' ? el('i', `ride ${rideOf(terrain.lifts.find((x) => x.id === l.id).type)}`) : grade(l.difficulty), linkName(l), el('small', '', `${kind}${S.lang === 'zh' ? '，' : ', '}${note}`)), el('em', '', goes(l) ? '' : T.shortState[stateOf(l)])));
   })) : el('p', 'sub', T.nothing[way])]), button('more', leave, T.allPistes));
 }
+/** Pictures already asked for, so that drawing a panel again does not load or fade them again. */
+const shots = new Map();
+/** The photo of a place, with what it shows, its year, author and licence. Its room is kept from the start; if it cannot be read, all of it goes. */
+function photo(spot, name) {
+  const p = data.photos[spot];
+  if (!p) return null;
+  let img = shots.get(p.src);
+  if (!img) {
+    img = Object.assign(el('img'), { alt: '', decoding: 'async', referrerPolicy: 'no-referrer' });
+    img.onload = () => { img.dataset.ready = ''; };
+    img.onerror = () => { shots.delete(p.src); img.closest('figure')?.remove(); };
+    img.src = p.src; shots.set(p.src, img);
+  }
+  const open_ = Object.assign(link('', p.page), { className: 'shot-link' }), terms = p.terms ? link(p.licence, p.terms) : T.publicDomain;
+  open_.setAttribute('aria-label', T.photoOpen(name)); open_.append(img);
+  return el('figure', 'photo', open_, el('figcaption', '', T.photoFrom(T.photo[p.shows], p.year), ' · ', link(T.photoBy(p.author), p.page), S.lang === 'zh' ? '，' : ', ', terms));
+}
 function placeBox(box, p) {
   const top = p.place.station?.end === 'high' ? `lift:${p.place.station.lift}` : null;
   box.replaceChildren(el('h2', '', el('i', 'ride spot'), placeName(p.place)), el('p', 'sub', `${p.place.heightM} m${data.detail.ok ? '' : ` · ${T.allOpen}`}`),
+    ...[p.place.station && photo(`${terrain.lifts.find((l) => l.id === p.place.station.lift).name}/${p.place.station.end}`, placeName(p.place))].filter(Boolean),
     ...(top ? [el('p', 'go', button('', () => setStop(0, top), T.startHere), button('', () => setStop(-1, top), T.goHere))] : []));
 }
 /** Signs for the places of the part that is shown. One right at an entrance has the letter of the entrance already. */
@@ -413,7 +431,7 @@ function timetable() {
   parts.push(el('ul', 'lines', ...h.lines.map((l) => el('li', '', link(l.name, l.url), el('small', '', l.text)))));
   box.className = 'travel';
   box.setAttribute('aria-label', name);
-  box.replaceChildren(el('h2', '', el('i', `board ${h.kind}`), name, closer()), ...parts, el('p', 'note', T.busNote(on(t.checked, { month: 'numeric', day: 'numeric' }))));
+  box.replaceChildren(el('h2', '', el('i', `board ${h.kind}`), name, closer()), ...[photo(`#${h.name}`, name)].filter(Boolean), ...parts, el('p', 'note', T.busNote(on(t.checked, { month: 'numeric', day: 'numeric' }))));
   if (open_) box.querySelector('details')?.setAttribute('open', '');
 }
 /** The window of the lift pass, opened under the name of the resort: it is good for the whole resort, so it has no place on the map. */
@@ -452,8 +470,14 @@ function beside() {
 }
 const signs = new MutationObserver(beside), size = new ResizeObserver(beside);
 /** The key starts below the last line of the head, however many there are. */
-const head = document.querySelector('#scene > header'), makeRoom = () => $('scene').style.setProperty('--head', `${head.offsetTop + head.offsetHeight}px`);
-new ResizeObserver(makeRoom).observe(head);
+const head = document.querySelector('#scene > header'), makeRoom = () => {
+  $('scene').style.setProperty('--head', `${head.offsetTop + head.offsetHeight}px`);
+  // What is left for a photo between the key and the words around it (about 200 px). Too little, and there is none.
+  const room = $('scene').clientHeight - $('key').offsetTop - $('key').offsetHeight - 200;
+  $('scene').style.setProperty('--room', `${Math.max(0, room)}px`); $('scene').toggleAttribute('data-tight', room < 80);
+};
+const rooms = new ResizeObserver(makeRoom);
+for (const x of [head, $('key'), $('scene')]) rooms.observe(x);
 addEventListener('keydown', (e) => {
   if (e.defaultPrevented || $('about').open) return;
   if (e.key === 'Escape') { if (live !== null) unwatch(); else if (bare) only(false); }
@@ -474,7 +498,7 @@ function leave() {
 }
 function gateBox(box, i) {
   const e = data.entrances[i];
-  box.replaceChildren(el('h2', '', el('i', 'pin', LETTERS[i]), T.place[e.kind]), el('p', 'sub', `${e.name} · ${e.bottomM} m`), ...(S.mode === 'route' ? [el('p', 'sub', T.startsHere), el('ul', 'rides', ...e.lifts.map((id) => { const p = liftRow(id); return el('li', '', button('', () => pick(p), el('i', `ride ${rideOf(p.lift.type)}`), `${kindOf(p.lift)} ${p.name}`, el('small', '', `${T.up(p.lift.topM)}${running(p.state) ? '' : ` · ${T[p.state === 'unknown' ? 'stateUnknown' : p.state]}`}`))); }))] : []),
+  box.replaceChildren(el('h2', '', el('i', 'pin', LETTERS[i]), T.place[e.kind]), el('p', 'sub', `${e.name} · ${e.bottomM} m`), ...(S.mode === 'route' ? [el('p', 'sub', T.startsHere), el('ul', 'rides', ...e.lifts.map((id) => { const p = liftRow(id); return el('li', '', button('', () => pick(p), el('i', `ride ${rideOf(p.lift.type)}`), `${kindOf(p.lift)} ${p.name}`, el('small', '', `${T.up(p.lift.topM)}${running(p.state) ? '' : ` · ${T[p.state === 'unknown' ? 'stateUnknown' : p.state]}`}`))); }))] : [photo(`@${e.name}`, placeOf(i))].filter(Boolean)),
     el('p', 'go', button('', () => setStop(0, `entrance:${i}`), T.startHere), button('', () => setStop(-1, `entrance:${i}`), T.goHere)));
 }
 function run() {
