@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { createDetails } from './details.js';
 import { createMountain } from './mountain.js';
+import { dial, facing, ring } from './compass.js';
 import { sheet } from './next.js';
 import { TEXT } from './text.js';
 import { falls } from './weather.js';
@@ -939,6 +940,14 @@ $('mountain').addEventListener('turned', () => { $('hint').hidden = true; }, { o
 $('more').onclick = () => glide($('stats'));
 $('bare').onclick = () => only(!bare);
 $('fold-key').onclick = () => { S.noKey = !S.noKey; keep(); panels(); }; $('fold-list').onclick = () => { S.noList = !S.noList; keep(); panels(); };
+// The compass, on trial in two forms: ?compass=dial, ring or both.
+if (mountain) {
+  const how = new URLSearchParams(location.search).get('compass') ?? '', small_ = how === 'dial' || how === 'both' ? dial(() => { const to = facing(mountain.camera.from); mountain.turn(to > 180 ? 360 - to : -to); }) : null, wide = how === 'ring' || how === 'both' ? ring() : null;
+  document.documentElement.dataset.compass = how;
+  if (small_) $('scene').append(small_.button);
+  if (wide) $('heights').before(wide.box);
+  if (small_ || wide) mountain.follow((camera, project, room) => { small_?.turn(camera, T); wide?.turn(camera, project, room, T); });
+}
 if (!mountain) $('camera').hidden = $('key').hidden = $('fold-key').hidden = true;
 // On a phone the mountain fills the screen and the rest is on a sheet. See web/next.js.
 const deck = document.documentElement.dataset.next !== undefined && mountain ? sheet(() => mountain, () => T.sheet) : null;

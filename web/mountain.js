@@ -425,6 +425,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
   let parted = 0, part = null;
   const backs = new Map();
   let sky = null, falling = null, dirty = false, visible = true, few = 1, pace = 0, aired = 0;
+  let follow = null;
   let P, buffers = [], relief = null, terrain = null, view = null, camera = null, flight = null, frame = 0, eye = null;
   let runs = new Map(), lifts = new Map(), style = { runs: new Map(), lifts: new Map(), names: [], route: null }, chosen = { ids: [], warn: false, at: 0 };
   let dress = 0, scene = null, mask = null, tiles = null, known_ = null, gear = null, near = false, moving = false, calm = true, clock = 0, timed = false, before = null, kept = false, air_ = null, lamps = null, lit = null, shone = null, gusts = 0, evening = null, dusk = 0, blows = heading(null), loose = {};
@@ -1029,7 +1030,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     dusk = dress === 1 ? evening ?? Math.round(lowSun(...(terrain.pistes[0] ?? terrain.lifts[0]).line[0], Date.now()) * 50) / 50 : 0;
     // While the camera rests, the mountain is drawn once and kept; each picture then only adds what moves on it.
     const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, base, drop, dress, closeup(), patches.length, most(), style, detail, scene, dusk, around, afar, lightFrom, present, parted, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
-    if (!same) kept = false;
+    if (!same) { kept = false; follow?.({ ...camera, above: eye.above }, project, { wide: canvas.clientWidth, foot: (phone() ? high() * 0.84 : high() - 74) + drop, small: phone() }); }
     before = now_;
     falling ??= createWeather(gl, program);
     gl.viewport(0, 0, w, h);
@@ -1694,6 +1695,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     stretch(height, down = 0) { base = height; drop = down; kick(); },
     /** To be called when panels over the picture come or go. */
     cleared() { measure(); kick(); },
+    /** Calls `told` with the camera, the way from places to the screen, and the room there is, whenever the picture changes: for the compass. */
+    follow(told) { follow = told; before = null; kick(); },
     get camera() { return { ...camera }; },
     /** For ?test: how the picture is painted right now. */
 /** Starts or ends the record the speed test reads. */
