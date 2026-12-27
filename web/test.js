@@ -25,6 +25,9 @@ async function watch(moves, mountain) {
   const more = { drawn: drawn.length, of: seen.length, cpu: [mid(cpu), Math.max(0, ...cpu)], gpu: gpu.length ? [mid(gpu), Math.max(...gpu)] : null,
     long: long.map(([a, b]) => [Math.round(a - (pressed.findLast((t) => t <= a + 5) ?? a)), Math.round(Math.max(0, ...seen.filter((e) => e.at >= a - 5 && e.at <= b + 5).map((e) => e.cpu)))]) };
   mountain().probe?.(false);
+  // The screen goes on refreshing while the mountain waits for the graphics card, so its pictures are counted by themselves, over the stretches in which it moved.
+  const steps = drawn.slice(1).map((e, i) => e.at - drawn[i].at).filter((g) => g < 250).toSorted((a, b) => a - b), span = steps.reduce((a, g) => a + g, 0);
+  more.anew = steps.length > 4 ? { fps: (1000 * steps.length) / span, usual: steps[Math.floor(steps.length * 0.95)] } : null;
   return !gaps.length ? null : { more, fps: (1000 * gaps.length) / all, worst: sorted.at(-1), usual: sorted[Math.floor(sorted.length * 0.95)], late: gaps.filter((g) => g > LATE).reduce((a, g) => a + g, 0) / all };
 }
 
@@ -57,7 +60,11 @@ export async function run(mountain, words, ready) {
   try { if (kept === null) localStorage.removeItem('piste-scout'); else localStorage.setItem('piste-scout', kept); } catch {}
 
   const T = words(), files = performance.getEntriesByType('resource'), bytes = files.reduce((a, f) => a + (f.transferSize || 0), 0), card = rows[0].p.card;
-  const grade = (r) => (!r ? T.none : r.fps >= 50 && r.late < 0.05 ? T.grades[0] : r.fps >= 30 && r.late < 0.2 ? T.grades[1] : T.grades[2]);
+  const grade = (r) => {
+    if (!r) return T.none;
+    const fps = Math.min(r.fps, r.more.anew?.fps ?? Infinity);
+    return fps >= 50 && r.late < 0.05 ? T.grades[0] : fps >= 30 && r.late < 0.2 ? T.grades[1] : T.grades[2];
+  };
   const facts = [
     [T.device, navigator.userAgent.replace(/^Mozilla\/5\.0 /, '')],
     [T.screen, `${screen.width}×${screen.height} ×${devicePixelRatio}, ${T.window} ${innerWidth}×${innerHeight}`],
@@ -67,15 +74,15 @@ export async function run(mountain, words, ready) {
     [T.opened, `${(readyMs / 1000).toFixed(1)} s`],
     [T.resort, `${document.body.dataset.ready}, ${look}${params.get('weather') ? `, ${params.get('weather')}` : ''}`],
   ];
-  const line = ({ name, r, p }) => [T.steps[name], r ? r.fps.toFixed(0) : '-', r ? r.usual.toFixed(0) : '-', r ? r.worst.toFixed(0) : '-', r ? `${(r.late * 100).toFixed(0)}%` : '-', `${p.width}×${p.height}${p.every > 1 ? ` /${p.every}` : ''}${p.slow ? ' slow' : ''}${p.flakes < 1 ? ` flakes ${p.flakes}` : ''}`, grade(r)];
+  const line = ({ name, r, p }) => [T.steps[name], r ? r.fps.toFixed(0) : '-', r?.more.anew ? `${r.more.anew.fps.toFixed(0)} (${r.more.anew.usual.toFixed(0)} ms)` : '-', r ? r.usual.toFixed(0) : '-', r ? r.worst.toFixed(0) : '-', r ? `${(r.late * 100).toFixed(0)}%` : '-', `${p.width}×${p.height}${p.every > 1 ? ` /${p.every}` : ''}${p.slow ? ' slow' : ''}${p.flakes < 1 ? ` flakes ${p.flakes}` : ''}`, grade(r)];
   const behind = ({ name, r }) => !r?.more ? null : `${T.steps[name]}: ${T.behind.drawn} ${r.more.drawn}/${r.more.of}, ${T.behind.page} ${r.more.cpu.map((v) => v.toFixed(0)).join('/')} ms, ${T.behind.card} ${r.more.gpu ? r.more.gpu.map((v) => v.toFixed(0)).join('/') : '-'} ms, ${T.behind.long} ${r.more.long.length}${r.more.long.length ? ': ' + r.more.long.slice(0, 14).map(([after, own]) => `+${after}(${own})`).join(' ') : ''}`;
   const text = [`Piste Scout ?test  ${new Date().toISOString().slice(0, 16)}Z  ${location.host}`, ...facts.map(([k, v]) => `${k}: ${v}`), '', T.heads.join(' | '), ...rows.map((x) => line(x).join(' | ')), '', T.behind.title, ...rows.map(behind).filter(Boolean)].join('\n');
 
   const el = (tag, style, ...kids) => { const e = document.createElement(tag); Object.assign(e.style, style); e.append(...kids); return e; };
   const cell = { padding: '7px 10px 7px 0', textAlign: 'left', borderBottom: '1px solid var(--hair, #8884)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
   const table = el('table', { borderCollapse: 'collapse', width: '100%', fontSize: '14px' },
-    el('tr', {}, ...[T.heads[0], T.heads[1], T.heads[3], T.heads[6]].map((h) => el('th', { ...cell, fontWeight: 400, color: 'var(--dim, #999)' }, h))),
-    ...rows.map((x) => { const l = line(x); return el('tr', {}, ...[l[0], l[1], x.r ? `${l[3]} ms` : '-', l[6]].map((v, i) => el('td', { ...cell, ...(i === 3 ? { fontWeight: 500 } : {}) }, v))); }));
+    el('tr', {}, ...[T.heads[0], T.heads[2].split(/ ?[（(]/)[0], T.heads[4], T.heads[7]].map((h) => el('th', { ...cell, fontWeight: 400, color: 'var(--dim, #999)' }, h))),
+    ...rows.map((x) => { const l = line(x); return el('tr', {}, ...[l[0], l[2].split(' ')[0], x.r ? `${l[4]} ms` : '-', l[7]].map((v, i) => el('td', { ...cell, ...(i === 3 ? { fontWeight: 500 } : {}) }, v))); }));
   const button = (label, onclick, main) => Object.assign(el('button', { minHeight: '46px', padding: '0 20px', borderRadius: '10px', font: 'inherit', cursor: 'pointer', color: main ? 'var(--lit-ink, #fff)' : 'var(--ink, #fff)', background: main ? 'var(--lit, #345)' : 'none', boxShadow: 'inset 0 0 0 1px var(--hair, #8886)', border: 0 }, label), { type: 'button', onclick });
   const said = el('p', { margin: '10px 0 0', minHeight: '1.4em', fontSize: '14px', color: 'var(--dim, #999)' }, T.hint);
   const raw = Object.assign(el('textarea', { width: '100%', height: '120px', marginTop: '12px', padding: '8px', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid var(--hair, #8886)', background: 'none', color: 'inherit', font: '12px/1.4 ui-monospace, monospace', display: 'none' }), { readOnly: true, value: text });
