@@ -28,40 +28,36 @@ export function dial(onNorth) {
   } };
 }
 
-/** The wide ring, drawn over the mountain and under its names. It keeps its size on the screen, however near the camera is. */
+/** The wide ring: one thin line that lies level around what is looked at, with a small letter in a gap at each of the four directions. Its far side fades, as if it went behind the mountain. It keeps its size on the screen, however near the camera is. */
 export function ring() {
-  const band = svg('path', { class: 'band', 'fill-rule': 'evenodd' }), edge = svg('path', { class: 'edge' }), fine = svg('path', { class: 'fine' }), main = svg('path', { class: 'main' }), north = svg('path', { class: 'north' });
-  const letters = Array.from({ length: 8 }, (_, i) => svg('text', { class: i % 2 ? 'half' : 'whole', 'text-anchor': 'middle', 'dominant-baseline': 'central' }));
-  const box = svg('svg', { id: 'ring', 'aria-hidden': 'true' }, band, edge, fine, main, north, ...letters);
+  const STEPS = 72, parts = Array.from({ length: STEPS }, () => svg('path')), north = svg('path', { class: 'north' });
+  const letters = Array.from({ length: 4 }, () => svg('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' }));
+  const box = svg('svg', { id: 'ring', 'aria-hidden': 'true' }, ...parts, north, ...letters);
   let awake = 0, was = null;
-  return { box, turn(camera, project, size, words) {
-    const at = (a, r) => project([camera.x + Math.sin(a * RAD) * r, camera.y, camera.z - Math.cos(a * RAD) * r]);
+  return { box, turn(camera, project, { wide, foot, small }, words) {
+    const at = (a, r) => project([camera.x + Math.sin(a * RAD) * r, camera.y, camera.z - Math.cos(a * RAD) * r]), side = small ? -0.42 : 0.02;
     // As wide as fits: its near side above the lower edge of the picture, its flanks inside the window.
-    const { wide, foot, small } = size, side = small ? -0.42 : 0.02;
-    let lo = 0.02 * camera.far, hi = 0.9 * camera.far;
+    let R = 0.02 * camera.far, over = 0.9 * camera.far;
     for (let i = 0; i < 14; i++) {
-      const r = (lo + hi) / 2, near = at(camera.from, r), l = at(camera.from + 90, r), o = at(camera.from - 90, r);
-      if (near[2] > 0 && near[1] < foot && Math.min(l[0], o[0]) > side * wide && Math.max(l[0], o[0]) < (1 - side) * wide) lo = r; else hi = r;
+      const r = (R + over) / 2, near = at(camera.from, r), l = at(camera.from + 90, r), o = at(camera.from - 90, r);
+      if (near[2] > 0 && near[1] < foot && Math.min(l[0], o[0]) > side * wide && Math.max(l[0], o[0]) < (1 - side) * wide) R = r; else over = r;
     }
-    const R = lo, circle = (r) => { let d = ''; for (let a = 0; a < 360; a += 3) { const p = at(a, r); d += `${a ? 'L' : 'M'}${f1(p[0])} ${f1(p[1])}`; } return `${d}Z`; };
-    const line = (a, r, s) => { const p = at(a, r * R), q = at(a, s * R); return `M${f1(p[0])} ${f1(p[1])}L${f1(q[0])} ${f1(q[1])}`; };
-    const out = circle(R), inn = circle(R * 0.9);
-    band.setAttribute('d', out + inn); edge.setAttribute('d', out + inn);
-    let small_ = '', big = '';
-    for (let a = 0; a < 360; a += 5) { if (a % 45 === 0) continue; if (a % 15) small_ += line(a, 0.978, 1); else big += line(a, 0.96, 1); }
-    fine.setAttribute('d', small_); main.setAttribute('d', big);
-    const apex = at(0, R * 1.06), foot_ = [at(-1.9, R * 1.01), at(1.9, R * 1.01)];
-    north.setAttribute('d', `M${f1(apex[0])} ${f1(apex[1])}L${f1(foot_[0][0])} ${f1(foot_[0][1])}L${f1(foot_[1][0])} ${f1(foot_[1][1])}Z`);
-    // The letters lie on the ring but always face the reader: their feet point to the camera.
-    const s = Math.sin(camera.from * RAD), c = -Math.cos(camera.from * RAD);
-    letters.forEach((t, i) => {
-      const a = i * 45, x = camera.x + Math.sin(a * RAD) * R * 0.95, z = camera.z - Math.cos(a * RAD) * R * 0.95, step = R * 0.01, p = project([x, camera.y, z]), q = project([x - c * step, camera.y, z + s * step]), d = project([x + s * step, camera.y, z + c * step]);
-      const high = Math.hypot(d[0] - p[0], d[1] - p[1]) / Math.hypot(q[0] - p[0], q[1] - p[1]), k = clamp(p[2] > 0 ? camera.far / p[2] : 1, 0.86, 1.2);
-      t.setAttribute('transform', `translate(${f1(p[0])} ${f1(p[1])}) scale(${k.toFixed(3)} ${(k * clamp(high * 1.5, 0.78, 1)).toFixed(3)})`);
-      if (t.textContent !== words.directions[i]) t.textContent = words.directions[i];
+    // 1 on the side of the reader, almost nothing opposite.
+    const clear = (a) => 0.12 + 0.88 * ((1 + Math.cos((a - camera.from) * RAD)) / 2) ** 1.3;
+    const points = Array.from({ length: STEPS + 1 }, (_, i) => at((i * 360) / STEPS, R)), spots = [0, 90, 180, 270].map((a) => at(a, R));
+    parts.forEach((e, i) => {
+      const p = points[i], q = points[i + 1], x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2;
+      // The line leaves room for the letters.
+      const room = Math.min(...spots.map((s) => Math.hypot(s[0] - x, (s[1] - y) * 1.6)));
+      e.setAttribute('d', `M${f1(p[0])} ${f1(p[1])}L${f1(q[0])} ${f1(q[1])}`); e.setAttribute('stroke-opacity', (clear((i + 0.5) * (360 / STEPS)) * clamp((room - 14) / 26, 0, 1)).toFixed(2));
     });
-    // Fainter while the camera rests, clearer while it turns.
-    if (was !== null && Math.abs(was - camera.from) > 0.05) { box.classList.add('turning'); clearTimeout(awake); awake = setTimeout(() => box.classList.remove('turning'), 1400); }
+    letters.forEach((t, i) => {
+      t.setAttribute('x', f1(spots[i][0])); t.setAttribute('y', f1(spots[i][1])); t.setAttribute('fill-opacity', Math.max(0.45, clear(i * 90)).toFixed(2));
+      if (t.textContent !== words.directions[i * 2]) t.textContent = words.directions[i * 2];
+    });
+    north.setAttribute('d', `M${f1(spots[0][0])} ${f1(spots[0][1] - 16)}l3.6 6h-7.2z`);
+    // It is there while the camera turns and goes again when it rests.
+    if (was !== null && Math.abs(was - camera.from) > 0.05) { box.classList.add('turning'); clearTimeout(awake); awake = setTimeout(() => box.classList.remove('turning'), 900); }
     was = camera.from;
   } };
 }
