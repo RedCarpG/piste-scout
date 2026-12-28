@@ -13,7 +13,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 - **Which list of pistes counts:** the one read last decides what is open; open-piste adds the grooming (`src/collect.ts`). Once the lifts have stopped, the day stays as it was last reported while they ran, what was only planned counts as not opened, and the page says so.
 - **Names are matched exactly** or by a hand-checked alias in `src/resorts.ts`. No fuzzy matching: a wrong pair shows a closed piste as open.
 - **Limits are provisional** (`src/fit.ts`, `src/geo.ts`, points in `src/crowd.ts`). Change them against real days on the snow, and say so in the README.
-- **Ask the sources gently:** once an hour each. No advertising or subscriptions: Open-Meteo is free for non-commercial use only. Webcams are linked, never copied.
+- **Ask the sources gently:** once an hour each. No advertising or subscriptions: Open-Meteo is free for non-commercial use only. Webcams are linked, never copied. Photos only from Wikimedia Commons, with author and licence, and only when it is certain which place they show.
 - **This repository is public.** No trips, places of residence or other personal settings; those live in `~/.piste-scout/`.
 
 ## Where things are
@@ -24,6 +24,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | Match, judge, plan | `src/match.ts`, `src/fit.ts`, `src/crowd.ts`, `src/route.ts`, `src/places.ts`, `src/notices.ts`, `src/sky.ts`, `src/grades.ts` |
 | Ski buses and stops, copied by hand each winter | `src/transit.ts` |
 | Lift passes: prices, shops, how to buy, copied by hand each winter | `src/passes.ts` |
+| Photos of places: file, author, licence, picked by hand | `src/photos.ts` |
 | One screen of data | `src/report.ts` |
 | Buildings, roads, piste widths, rock | `scripts/build-scene.ts` makes them, `web/scene.js` draws them |
 | Heights on the contour map | `web/heights.js` |

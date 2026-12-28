@@ -52,6 +52,8 @@ export interface Resort {
   liftAliases?: Record<string, string[]>;
 }
 
+/** What a photo of a place shows. `here`: the place itself. `view`: what is seen from there. `near`: something right beside it. `far`: the place from a distance. */
+export type PhotoKind = 'here' | 'view' | 'near' | 'far';
 /** `lift`: people at a lift station can be seen. `slopes`: snow and pistes. `village`: streets and car parks. */
 export interface Camera {
   name: string; shows: 'lift' | 'slopes' | 'village'; url: string;

@@ -10,6 +10,7 @@ import { entranceLifts } from './route.ts';
 import { NOTICE, noticeText, notices } from './notices.ts';
 import { gust, sky, windFrom } from './sky.ts';
 import { passes } from './passes.ts';
+import { photos } from './photos.ts';
 import { transit } from './transit.ts';
 import type { Lang } from './text.ts';
 import type { Difficulty, Grooming, OpenState, PisteStatus, Resort, Snapshot, Sourced, TerrainFile, TerrainPiste } from './types.ts';
@@ -78,6 +79,8 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     transit: transit(r.id, lang),
     /** What the lift pass costs, and how to buy it. */
     pass: passes(r.id, lang),
+    /** Photos of entrances, stations and stops, see src/photos.ts for the names they go by. */
+    photos: photos(r.id),
     /** Steps and words for the row of figures. */
     grades: grades(s.summary.ok ? s.summary.data : null, s.avalanche.ok ? s.avalanche.data : null, s.weather.ok ? s.weather.data.filter((h) => { const t = new Date(h.time).getTime(); return t >= Date.now() && t < Date.now() + 86_400_000; }) : [], crowds[0]!.level),
     summary: { origin: origin(s.summary), data: s.summary.ok ? s.summary.data : null },
