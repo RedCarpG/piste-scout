@@ -1686,6 +1686,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     home: () => { if (relief) fly(home()); },
     zoom: (k) => { if (!relief) return; const far = reach(camera.far * k), y = relief.ground(camera.x, camera.z); fly({ far, y: k < 1 ? y + ((camera.y - y) * far) / camera.far : camera.y }, 420); },
     turn: (degrees) => { if (relief) fly({ from: (flight?.to.from ?? camera.from) + degrees }, 420); },
+    /** Turns until north is at the top, the short way round, the longer the way the longer it takes. */
+    north() { if (!relief) return; const way = Math.abs(((180 - camera.from + 540) % 360 + 360) % 360 - 180); if (way > 0.5) fly({ from: 180 }, 420 + way * 4); },
     /** 'night', 'day' or 'map': how the mountain and the lines are painted. */
     look(name) { dress = Math.max(0, LOOKS.indexOf(name)); kick(); },
     /** What falls, as in src/sky.ts, with `cloudM`, the height of the clouds; null for nothing. */

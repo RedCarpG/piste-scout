@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { createDetails } from './details.js';
 import { createMountain } from './mountain.js';
-import { dial, facing, ring } from './compass.js';
+import { dial, ring } from './compass.js';
 import { sheet } from './next.js';
 import { TEXT } from './text.js';
 import { falls } from './weather.js';
@@ -124,7 +124,7 @@ let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, topi
 let mountain = null;
 /** Whether only the mountain is shown, and whether something chosen since then says what it is. See only(). */
 let bare = false, told = false;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#links', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens'), $('heights')); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#links', '#mode', '#camera', '#compass', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens'), $('heights')); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -335,9 +335,27 @@ function placeList({ place }) {
     return el('li', goes(l) ? '' : 'shut', button('', () => { const here = picked; pick(found(l.id)); from = here; run(); }, el('span', '', l.kind === 'lift' ? el('i', `ride ${rideOf(terrain.lifts.find((x) => x.id === l.id).type)}`) : grade(l.difficulty), linkName(l), el('small', '', `${kind}${S.lang === 'zh' ? '，' : ', '}${note}`)), el('em', '', goes(l) ? '' : T.shortState[stateOf(l)])));
   })) : el('p', 'sub', T.nothing[way])]), button('more', leave, T.allPistes));
 }
+/** Pictures already asked for, so that drawing a panel again does not load or fade them again. */
+const shots = new Map();
+/** The photo of a place, with what it shows, its year, author and licence. Its room is kept from the start; if it cannot be read, all of it goes. */
+function photo(spot, name) {
+  const p = data.photos[spot];
+  if (!p) return null;
+  let img = shots.get(p.src);
+  if (!img) {
+    img = Object.assign(el('img'), { alt: '', decoding: 'async', referrerPolicy: 'no-referrer' });
+    img.onload = () => { img.dataset.ready = ''; };
+    img.onerror = () => { shots.delete(p.src); img.closest('figure')?.remove(); };
+    img.src = p.src; shots.set(p.src, img);
+  }
+  const open_ = Object.assign(link('', p.page), { className: 'shot-link' }), terms = p.terms ? link(p.licence, p.terms) : T.publicDomain;
+  open_.setAttribute('aria-label', T.photoOpen(name)); open_.append(img);
+  return el('figure', 'photo', open_, el('figcaption', '', T.photoFrom(T.photo[p.shows], p.year), ' · ', link(T.photoBy(p.author), p.page), S.lang === 'zh' ? '，' : ', ', terms));
+}
 function placeBox(box, p) {
   const top = p.place.station?.end === 'high' ? `lift:${p.place.station.lift}` : null;
   box.replaceChildren(el('h2', '', el('i', 'ride spot'), placeName(p.place)), el('p', 'sub', `${p.place.heightM} m${data.detail.ok ? '' : ` · ${T.allOpen}`}`),
+    ...[p.place.station && photo(`${terrain.lifts.find((l) => l.id === p.place.station.lift).name}/${p.place.station.end}`, placeName(p.place))].filter(Boolean),
     ...(top ? [el('p', 'go', button('', () => setStop(0, top), T.startHere), button('', () => setStop(-1, top), T.goHere))] : []));
 }
 /** Signs for the places of the part that is shown. One right at an entrance has the letter of the entrance already. */
@@ -414,7 +432,7 @@ function timetable() {
   parts.push(el('ul', 'lines', ...h.lines.map((l) => el('li', '', link(l.name, l.url), el('small', '', l.text)))));
   box.className = 'travel';
   box.setAttribute('aria-label', name);
-  box.replaceChildren(el('h2', '', el('i', `board ${h.kind}`), name, closer()), ...parts, el('p', 'note', T.busNote(on(t.checked, { month: 'numeric', day: 'numeric' }))));
+  box.replaceChildren(el('h2', '', el('i', `board ${h.kind}`), name, closer()), ...[photo(`#${h.name}`, name)].filter(Boolean), ...parts, el('p', 'note', T.busNote(on(t.checked, { month: 'numeric', day: 'numeric' }))));
   if (open_) box.querySelector('details')?.setAttribute('open', '');
 }
 /** The window of the lift pass, opened under the name of the resort: it is good for the whole resort, so it has no place on the map. */
@@ -453,8 +471,14 @@ function beside() {
 }
 const signs = new MutationObserver(beside), size = new ResizeObserver(beside);
 /** The key starts below the last line of the head, however many there are. */
-const head = document.querySelector('#scene > header'), makeRoom = () => $('scene').style.setProperty('--head', `${head.offsetTop + head.offsetHeight}px`);
-new ResizeObserver(makeRoom).observe(head);
+const head = document.querySelector('#scene > header'), makeRoom = () => {
+  $('scene').style.setProperty('--head', `${head.offsetTop + head.offsetHeight}px`);
+  // What is left for a photo between the key and the words around it (about 200 px). Too little, and there is none.
+  const room = $('scene').clientHeight - $('key').offsetTop - $('key').offsetHeight - 200;
+  $('scene').style.setProperty('--room', `${Math.max(0, room)}px`); $('scene').toggleAttribute('data-tight', room < 80);
+};
+const rooms = new ResizeObserver(makeRoom);
+for (const x of [head, $('key'), $('scene')]) rooms.observe(x);
 addEventListener('keydown', (e) => {
   if (e.defaultPrevented || $('about').open) return;
   if (e.key === 'Escape') { if (live !== null) unwatch(); else if (bare) only(false); }
@@ -475,7 +499,7 @@ function leave() {
 }
 function gateBox(box, i) {
   const e = data.entrances[i];
-  box.replaceChildren(el('h2', '', el('i', 'pin', LETTERS[i]), T.place[e.kind]), el('p', 'sub', `${e.name} · ${e.bottomM} m`), ...(S.mode === 'route' ? [el('p', 'sub', T.startsHere), el('ul', 'rides', ...e.lifts.map((id) => { const p = liftRow(id); return el('li', '', button('', () => pick(p), el('i', `ride ${rideOf(p.lift.type)}`), `${kindOf(p.lift)} ${p.name}`, el('small', '', `${T.up(p.lift.topM)}${running(p.state) ? '' : ` · ${T[p.state === 'unknown' ? 'stateUnknown' : p.state]}`}`))); }))] : []),
+  box.replaceChildren(el('h2', '', el('i', 'pin', LETTERS[i]), T.place[e.kind]), el('p', 'sub', `${e.name} · ${e.bottomM} m`), ...(S.mode === 'route' ? [el('p', 'sub', T.startsHere), el('ul', 'rides', ...e.lifts.map((id) => { const p = liftRow(id); return el('li', '', button('', () => pick(p), el('i', `ride ${rideOf(p.lift.type)}`), `${kindOf(p.lift)} ${p.name}`, el('small', '', `${T.up(p.lift.topM)}${running(p.state) ? '' : ` · ${T[p.state === 'unknown' ? 'stateUnknown' : p.state]}`}`))); }))] : [photo(`@${e.name}`, placeOf(i))].filter(Boolean)),
     el('p', 'go', button('', () => setStop(0, `entrance:${i}`), T.startHere), button('', () => setStop(-1, `entrance:${i}`), T.goHere)));
 }
 function run() {
@@ -762,7 +786,7 @@ const keep = () => localStorage.setItem('piste-scout', JSON.stringify(S));
 /** Puts away what is not wanted. `inert` takes it from the pointer, the keyboard and the reader; the style fades it, and names on the mountain may use its place. */
 function panels() {
   const folds = !small.matches, noKey = folds && S.noKey, noList = folds && S.noList;
-  const away = { key: bare || noKey, mode: bare || noList, list: bare || noList, 'fold-key': bare, 'fold-list': bare, run: bare && !told, bar: bare, resort: bare, message: bare, hint: bare, moves: bare, more: bare, stats: bare };
+  const away = { key: bare || noKey, mode: bare || noList, list: bare || noList, 'fold-key': bare, 'fold-list': bare, run: bare && !told, bar: bare, resort: bare, message: bare, hint: bare, moves: bare, compass: bare, more: bare, stats: bare };
   for (const [id, off] of Object.entries(away)) $(id).inert = off;
   document.querySelector('main').inert = $('sources').inert = bare;
   Object.assign(document.body.dataset, { bare, nokey: noKey, nolist: noList });
@@ -940,15 +964,13 @@ $('mountain').addEventListener('turned', () => { $('hint').hidden = true; }, { o
 $('more').onclick = () => glide($('stats'));
 $('bare').onclick = () => only(!bare);
 $('fold-key').onclick = () => { S.noKey = !S.noKey; keep(); panels(); }; $('fold-list').onclick = () => { S.noList = !S.noList; keep(); panels(); };
-// The compass, on trial in two forms: ?compass=dial, ring or both.
+// The compass: the dial is always there, the ring comes while the camera turns.
 if (mountain) {
-  const how = new URLSearchParams(location.search).get('compass') ?? '', small_ = how === 'dial' || how === 'both' ? dial(() => { const to = facing(mountain.camera.from); mountain.turn(to > 180 ? 360 - to : -to); }) : null, wide = how === 'ring' || how === 'both' ? ring() : null;
-  document.documentElement.dataset.compass = how;
-  if (small_) $('scene').append(small_.button);
-  if (wide) $('heights').before(wide.box);
-  if (small_ || wide) mountain.follow((camera, project, room) => { small_?.turn(camera, T); wide?.turn(camera, project, room, T); });
+  const small_ = dial($('compass')), wide = ring();
+  $('heights').before(wide.box); $('compass').onclick = () => mountain.north();
+  mountain.follow((camera, project, room) => { small_.turn(camera, T); wide.turn(camera, project, room, T); });
 }
-if (!mountain) $('camera').hidden = $('key').hidden = $('fold-key').hidden = true;
+if (!mountain) $('camera').hidden = $('compass').hidden = $('key').hidden = $('fold-key').hidden = true;
 // On a phone the mountain fills the screen and the rest is on a sheet. See web/next.js.
 const deck = document.documentElement.dataset.next !== undefined && mountain ? sheet(() => mountain, () => T.sheet) : null;
 load();
