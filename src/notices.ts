@@ -1,3 +1,4 @@
+import { nextDay } from './sky.ts';
 import type { Crowd } from './crowd.ts';
 import type { Lang } from './text.ts';
 import type { Snapshot } from './types.ts';
@@ -13,7 +14,7 @@ export function notices(s: Snapshot, crowds: Crowd[], now = Date.now()): Notice[
   if (s.avalanche.ok && s.avalanche.data.level >= NOTICE.avalanche) out.push({ code: 'avalanche', level: s.avalanche.data.level });
   if (s.summary.ok && s.summary.data.state !== 'open') out.push({ code: s.summary.data.state === 'closed' ? 'closed' : 'noReport' });
   if (s.weather.ok && !s.weather.stale) {
-    const day = s.weather.data.filter((h) => { const t = new Date(h.time).getTime(); return t >= now && t < now + 864e5; });
+    const day = nextDay(s.weather.data, now);
     const kmh = Math.round(Math.max(0, ...day.map((h) => h.gustKmh ?? 0))), cm = Math.round(day.reduce((a, h) => a + (h.snowfallCm ?? 0), 0));
     if (kmh >= NOTICE.gustKmh) out.push({ code: 'gust', kmh });
     if (cm >= NOTICE.snowCm) out.push({ code: 'snow', cm });

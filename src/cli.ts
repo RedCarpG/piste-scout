@@ -11,6 +11,7 @@ import { serve } from './serve.ts';
 import { append, cachedGetter, collect, crowdDays, crowdLevelText, crowdText, latest, loadTerrain, pisteRows, RESORTS } from './index.ts';
 import type { Discipline, Lang, Level, Resort, Rider, Snapshot, Sourced } from './index.ts';
 import { isRunning } from './report.ts';
+import { nextDay } from './sky.ts';
 
 const HELP = `piste-scout status [resort ...]        snow, lifts, avalanche bulletin
 piste-scout pistes <resort>            pistes open today, with advice for you
@@ -76,7 +77,7 @@ function printStatus(r: Resort, s: Snapshot): void {
     console.log(`  Avalanche  ${a.level}/5 ${a.massif ?? ''}${bands ? `: ${bands}` : ''}${a.validUntil ? `, valid until ${clock(a.validUntil)}` : ''} (${origin(s.avalanche)})`);
   } else console.log(`  Avalanche  unavailable (${origin(s.avalanche)})`);
   if (s.weather.ok) {
-    const now = Date.now(), next = s.weather.data.filter((h) => { const t = new Date(h.time).getTime(); return t >= now && t < now + 86_400_000; });
+    const next = nextDay(s.weather.data);
     const max = (k: 'gustKmh') => next.reduce((m, h) => Math.max(m, h[k] ?? 0), 0);
     const snow = next.reduce((m, h) => m + (h.snowfallCm ?? 0), 0);
     console.log(`  Next 24 h  ${snow.toFixed(0)} cm new snow, gusts to ${max('gustKmh').toFixed(0)} km/h at the top (${origin(s.weather)})`);

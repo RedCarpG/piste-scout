@@ -15,7 +15,7 @@ const hour = (time: string, x: Partial<Hour>) => ({ time, ...x }) as Hour;
 
 test('notices: an ordinary day says nothing', () => assert.deepEqual(notices(snap({}), days('busy'), now), []));
 test('notices: only the next 24 hours of a fresh forecast count', () => {
-  const hours = [hour('2027-01-12T07:00Z', { gustKmh: 120 }), hour('2027-01-12T12:00Z', { gustKmh: 64.6, snowfallCm: 6 }), hour('2027-01-13T07:00Z', { snowfallCm: 5 }), hour('2027-01-13T09:00Z', { gustKmh: 130 })];
+  const hours = [hour('2027-01-12T08:00', { gustKmh: 120 }), hour('2027-01-12T13:00', { gustKmh: 64.6, snowfallCm: 6 }), hour('2027-01-13T08:00', { snowfallCm: 5 }), hour('2027-01-13T10:00', { gustKmh: 130 })];
   assert.deepEqual(notices(snap({ weather: ok(hours) }), [], now), [{ code: 'gust', kmh: 65 }, { code: 'snow', cm: 11 }]);
   assert.deepEqual(notices(snap({ weather: ok(hours, true) }), [], now), []);
 });
