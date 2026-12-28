@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { createDetails } from './details.js';
 import { createMountain } from './mountain.js';
+import { dial, ring } from './compass.js';
 import { sheet } from './next.js';
 import { TEXT } from './text.js';
 import { falls } from './weather.js';
@@ -125,7 +126,7 @@ let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, topi
 let mountain = null;
 /** Whether only the mountain is shown, and whether something chosen since then says what it is. See only(). */
 let bare = false, told = false;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#links', '#mode', '#camera', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens'), $('heights')); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#links', '#mode', '#camera', '#compass', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens'), $('heights')); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -786,7 +787,7 @@ const keep = () => localStorage.setItem('piste-scout', JSON.stringify(S));
 /** Puts away what is not wanted. `inert` takes it from the pointer, the keyboard and the reader; the style fades it, and names on the mountain may use its place. */
 function panels() {
   const folds = !small.matches, noKey = folds && S.noKey, noList = folds && S.noList;
-  const away = { key: bare || noKey, mode: bare || noList, list: bare || noList, 'fold-key': bare, 'fold-list': bare, run: bare && !told, bar: bare, resort: bare, message: bare, hint: bare, moves: bare, more: bare, stats: bare };
+  const away = { key: bare || noKey, mode: bare || noList, list: bare || noList, 'fold-key': bare, 'fold-list': bare, run: bare && !told, bar: bare, resort: bare, message: bare, hint: bare, moves: bare, compass: bare, more: bare, stats: bare };
   for (const [id, off] of Object.entries(away)) $(id).inert = off;
   document.querySelector('main').inert = $('sources').inert = bare;
   Object.assign(document.body.dataset, { bare, nokey: noKey, nolist: noList });
@@ -964,7 +965,13 @@ $('mountain').addEventListener('turned', () => { $('hint').hidden = true; }, { o
 $('more').onclick = () => glide($('stats'));
 $('bare').onclick = () => only(!bare);
 $('fold-key').onclick = () => { S.noKey = !S.noKey; keep(); panels(); }; $('fold-list').onclick = () => { S.noList = !S.noList; keep(); panels(); };
-if (!mountain) $('camera').hidden = $('key').hidden = $('fold-key').hidden = true;
+// The compass: the dial is always there, the ring comes while the camera turns.
+if (mountain) {
+  const small_ = dial($('compass')), wide = ring();
+  $('heights').before(wide.box); $('compass').onclick = () => mountain.north();
+  mountain.follow((camera, project, room) => { small_.turn(camera, T); wide.turn(camera, project, room, T); });
+}
+if (!mountain) $('camera').hidden = $('compass').hidden = $('key').hidden = $('fold-key').hidden = true;
 // On a phone the mountain fills the screen and the rest is on a sheet. See web/next.js.
 const deck = document.documentElement.dataset.next !== undefined && mountain ? sheet(() => mountain, () => T.sheet) : null;
 load();

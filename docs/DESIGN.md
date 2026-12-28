@@ -74,6 +74,13 @@ Only the map look has them (`web/heights.js`, `heightSigns()` in `web/mountain.j
 
 Each has one fixed place on the ground. Coming nearer adds numbers between those that are there and never moves one. They lie below the veil behind the panels and the title, as the lines do, so towards the edges they pale with the mountain; names and signs, which can be clicked, lie above it. They come last: names, signs and panels take their room first, and a height that is covered fades like a name.
 
+## Compass
+
+| Part | Drawn as |
+|---|---|
+| Dial | A round sign button, always there: beside the list above the tools, on a phone below "Layers". Its needle is filled towards north and only an outline towards south; the letter for north goes round with it and stays upright. All ink, never red: red is a warning. Pressed, the camera turns the short way until north is up and keeps its place, its distance and its angle. It goes with the panels |
+| Ring | Only while the camera turns, and for a second after. One thin line (1.6 px), level around what is looked at, with four small letters in gaps and a small triangle at north. No band and no marks for degrees. Clear on the side of the reader, nearly gone behind the mountain. By night a line of light with a faint glow, by day ink with a white edge, on the map brown ink with an edge of paper. Below the names and the veil; it cannot be clicked. Not on the way to another resort |
+
 ## Close up
 
 The further in, the more the mountain becomes a model on a table: small, exact and quiet. Detail never competes with the lines.
@@ -122,7 +129,7 @@ There are six kinds, and a new control must be one of them.
 |---|---|---|
 | Switch | Choices side by side in one glass panel, the one that is on lit | Things that are one of several: all pistes or for me, board, level, look, pistes or route |
 | Key switch | Like a switch, but each choice has its sign and can be on or off by itself; off, the sign fades | Signs that can be taken off the map: cameras, bus stops, stations. It explains the sign and controls it, so it stands in the key; on a phone it stays right below the picture |
-| Sign button | A sign alone, in a glass panel with its neighbours | Actions on the picture: zoom, turn |
+| Sign button | A sign alone, in a glass panel with its neighbours | Actions on the picture: zoom, turn, north up (the dial of the compass) |
 | Handle | An arrow alone at the edge of the window, a glass tab when pointed at; once the panel is away, a tab with its name | Putting the key or the list away and getting it back; remembered for the next visit. Not on a phone, where nothing lies over the picture |
 | Text link | Underlined words; "Lift pass" has its sign before it, a filled board like a stop | Going somewhere or showing more |
 | List to choose from | The choice in words with a small chevron; the list opens under it on a plate (`--plate`) with round corners, the choice that is on lit and ticked, the one pointed at a shade lighter | One of many, or of a number that will grow: the resort, a stop on the route. Never the browser's own list, which cannot wear the three looks (`chooser` in `web/app.js`) The resorts stand in four groups by region, in two columns, on every screen, so that all are seen at once; the comparison below keeps the same groups |
