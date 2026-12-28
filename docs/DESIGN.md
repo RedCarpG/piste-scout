@@ -147,7 +147,7 @@ A window up to 760 px wide gets its own arrangement (`web/next.js`). The one bef
 - What the map shows and how it is painted (cameras, stops, the three looks, the key) are behind one button under the links, "Layers". Turning and zooming have no buttons there: two fingers do it. "Whole resort" stays.
 - A phone held sideways is wide enough for the wide page and gets it; the page starts again when the phone is turned. That page is not arranged for so low a window yet.
 
-On a phone the back key undoes the last thing opened, one at a time: the window of a camera or a stop, the details of a figure, what was chosen on the mountain, hidden panels. Only with nothing open does it leave the page. The words at the top of the picture stand on a veil that is firm behind them and lets go below, in every look, because close up lines and signs pass under them; signs give way to the two links at the top right as they do to panels. The page keeps clear of the cut-outs of the screen.
+On a phone the back key undoes the last thing opened, one at a time: an open list, the layers, the window of a camera or a stop, the details of a figure, what was chosen on the mountain, hidden panels. Only with nothing open does it leave the page. The words at the top of the picture stand on a veil that is firm behind them and lets go below, in every look, because close up lines and signs pass under them; signs give way to the two links at the top right as they do to panels. The page keeps clear of the cut-outs of the screen.
 
 ## Feedback
 

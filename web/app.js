@@ -10,6 +10,8 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, className, ...kids) => { const e = document.createElement(tag); if (className) e.className = className; e.append(...kids.filter((k) => k !== null && k !== undefined)); return e; };
 const link = (text, href) => Object.assign(el('a', '', text), { href, target: '_blank', rel: 'noreferrer' });
 const button = (className, onclick, ...kids) => Object.assign(el('button', className, ...kids), { type: 'button', onclick });
+/** Closes the list that is open, or null. */
+let unlist = null;
 /**
  * A list to choose one from, drawn by the page: the browser's own cannot be dressed in the three looks. groups: [heading or '', [[value, text], …]].
  * Arrow keys, Home, End and letters move; Enter chooses; Escape closes. While open the list hangs on the body, so no panel cuts it off.
@@ -33,12 +35,12 @@ function chooser(className, label, value, groups, onchange, empty = '') {
   function open() {
     const r = face.getBoundingClientRect(), below = innerHeight - r.bottom - 14, up = below < 220 && r.top > below, wide = Math.min(innerWidth - 16, Math.max(r.width, className === 'two' ? 400 : 230));
     Object.assign(list.style, { left: `${Math.max(8, Math.min(r.left, innerWidth - wide - 8))}px`, minWidth: `${wide}px`, maxWidth: `${innerWidth - 16}px`, top: up ? 'auto' : `${r.bottom + 6}px`, bottom: up ? `${innerHeight - r.top + 6}px` : 'auto', maxHeight: `${Math.max(160, (up ? r.top - 14 : below))}px` });
-    document.body.append(list); list.style.left = `${Math.max(8, Math.min(r.left, innerWidth - list.offsetWidth - 8))}px`; box.classList.add('open'); face.setAttribute('aria-expanded', 'true'); point(at); list.focus({ preventScroll: true }); items[at]?.scrollIntoView({ block: 'nearest' });
+    document.body.append(list); list.style.left = `${Math.max(8, Math.min(r.left, innerWidth - list.offsetWidth - 8))}px`; box.classList.add('open'); unlist = () => shut(true); face.setAttribute('aria-expanded', 'true'); point(at); list.focus({ preventScroll: true }); items[at]?.scrollIntoView({ block: 'nearest' });
     addEventListener('pointerdown', outside, true); addEventListener('resize', moved); addEventListener('scroll', moved, true);
   }
   function shut(back) {
     removeEventListener('pointerdown', outside, true); removeEventListener('resize', moved); removeEventListener('scroll', moved, true);
-    box.classList.remove('open'); face.setAttribute('aria-expanded', 'false'); if (box.isConnected) box.append(list); else list.remove();
+    box.classList.remove('open'); unlist = null; face.setAttribute('aria-expanded', 'false'); if (box.isConnected) box.append(list); else list.remove();
     if (back) face.focus();
   }
   face.onkeydown = (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!box.classList.contains('open')) open(); } };
@@ -972,7 +974,7 @@ if (new URLSearchParams(location.search).has('test')) import('./test.js').then((
 // One entry of the history stands for "something is open"; it is taken away again when everything was closed by hand.
 const fingers = matchMedia('(max-width: 760px), (pointer: coarse)');
 let held = history.state?.open === 1, undoing = false;
-const openNow = () => $('about').open || live !== null || topic !== null || picked !== null || bare || deck?.at === 'full';
+const openNow = () => unlist !== null || !!deck?.layers || $('about').open || live !== null || topic !== null || picked !== null || bare || deck?.at === 'full';
 function remember() {
   if (!fingers.matches || undoing) return;
   if (openNow() && !held) { history.pushState({ open: 1 }, ''); held = true; }
@@ -981,7 +983,7 @@ function remember() {
 addEventListener('popstate', () => {
   held = history.state?.open === 1;
   if (undoing) { undoing = false; return; }
-  if ($('about').open) $('about').close(); else if (live !== null) unwatch(); else if (topic !== null) choose(topic); else if (deck?.at === 'full') deck.rest('half'); else if (picked !== null) leave(); else if (bare) only(false);
+  if (unlist) unlist(); else if (deck?.layers) deck.shut(); else if ($('about').open) $('about').close(); else if (live !== null) unwatch(); else if (topic !== null) choose(topic); else if (deck?.at === 'full') deck.rest('half'); else if (picked !== null) leave(); else if (bare) only(false);
   remember();
 });
 for (const kind of ['click', 'pointerup', 'keyup']) addEventListener(kind, () => { setTimeout(remember, 0); setTimeout(remember, 400); }, true);
