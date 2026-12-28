@@ -1030,7 +1030,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     dusk = dress === 1 ? evening ?? Math.round(lowSun(...(terrain.pistes[0] ?? terrain.lifts[0]).line[0], Date.now()) * 50) / 50 : 0;
     // While the camera rests, the mountain is drawn once and kept; each picture then only adds what moves on it.
     const now_ = [camera.x, camera.y, camera.z, camera.far, camera.from, camera.above, w, h, base, drop, dress, closeup(), patches.length, most(), style, detail, scene, dusk, around, afar, lightFrom, present, parted, ...storm], same = !!before && now_.every((v, i) => v === before[i]);
-    if (!same) { kept = false; follow?.({ ...camera, above: eye.above }, project, { wide: canvas.clientWidth, foot: (phone() ? high() * 0.84 : high() - 74) + drop, small: phone() }); }
+    if (!same) { kept = false; follow?.({ ...camera, above: eye.above }, project, { wide: canvas.clientWidth, foot: (phone() ? high() * 0.84 : tall() ? high() * 0.46 : high() - 74) + drop, small: phone() }); }
     before = now_;
     falling ??= createWeather(gl, program);
     gl.viewport(0, 0, w, h);
