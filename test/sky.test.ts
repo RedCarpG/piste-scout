@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gust, sky, windFrom } from '../src/sky.ts';
+import { gust, moment, nextDay, sky, windFrom } from '../src/sky.ts';
 // @ts-expect-error: the page is plain JavaScript
 import { blowing, crests, heading, lowSun, shine, villages } from '../web/air.js';
 // @ts-expect-error: the page is plain JavaScript
@@ -8,7 +8,7 @@ import { amount, falls, shroud, strength } from '../web/weather.js';
 import { parse } from '../src/sources/openmeteo.ts';
 import type { Hour, Sourced } from '../src/types.ts';
 
-const now = new Date('2026-12-23T19:20').getTime();
+const now = Date.parse('2026-12-23T19:20+01:00');
 const weather = (snowfallCm: number | null, rainMm: number | null, freezingLevelM: number | null, stale = false): Sourced<Hour[]> => {
   const hour = (time: string, on: boolean): Hour => ({ time, tempC: 0, snowfallCm: on ? snowfallCm : 0, rainMm: on ? rainMm : 0, gustKmh: 40, windFromDeg: 200, freezingLevelM, visibilityM: null });
   return { ok: true, source: 'test', url: '', readAt: '', reportedAt: null, stale, data: [hour('2026-12-23T19:00', false), hour('2026-12-23T20:00', true), hour('2026-12-23T21:00', false)] };
@@ -73,4 +73,21 @@ test('a village shines where its houses stand', () => {
   assert.ok(at(-100, 100) > 140); assert.equal(at(200, -200), 0);
   const all = villages([...Array.from({ length: 20 }, (_, i) => [i, i, 0.5]), [2000, 2000, 0.3]]);
   assert.equal(all.length, 1, 'a single hut has no glow above it');
+});
+test('forecast hours are those of the resort, wherever the reader is', () => {
+  const zone = process.env.TZ;
+  try {
+    for (const tz of ['Europe/Paris', 'Asia/Shanghai', 'America/New_York']) {
+      process.env.TZ = tz;
+      assert.equal(moment('2026-12-28T09:00'), Date.parse('2026-12-28T08:00Z'), tz);
+      assert.equal(moment('2027-04-10T09:00'), Date.parse('2027-04-10T07:00Z'), tz);
+      assert.equal(sky(weather(0.7, 0, 1500), 1600, 2600, now)?.snowCm, 0.7, tz);
+      const w = weather(1, 0, 1500);
+      assert.deepEqual(w.ok && nextDay(w.data, now).map((h) => h.time), ['2026-12-23T20:00', '2026-12-23T21:00'], tz);
+    }
+    // The night the clocks go forward.
+    assert.equal(moment('2027-03-28T01:00'), Date.parse('2027-03-28T00:00Z'));
+    assert.equal(moment('2027-03-28T03:00'), Date.parse('2027-03-28T01:00Z'));
+    assert.ok(Number.isNaN(moment('')));
+  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
 });

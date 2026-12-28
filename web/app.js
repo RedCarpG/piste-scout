@@ -640,12 +640,11 @@ function list() {
 }
 
 function stats() {
-  const d = data.summary.data?.state === 'no_report' ? null : data.summary.data, a = data.avalanche.data, hours = data.weather.data;
+  const d = data.summary.data?.state === 'no_report' ? null : data.summary.data, a = data.avalanche.data, next = data.next;
   // The step is told by the bars and the word as well as by the colour. Each figure is a button that shows its details below.
   const meter = (g, words) => (g ? el('span', `grade-of ${g.tone}`, el('i', 'bars', ...Array.from({ length: g.of }, (_, i) => el('i', i < g.step ? 'lit' : ''))), words === undefined ? T.grades[g.word] : words) : null);
   const stat = (icon, which, name, value, note, g, words) => { const none = value === null || value === undefined, b = button(icon, () => choose(which), el('span', 'name', name), el('span', 'value', el('b', '', value ?? '–'), el('small', '', none ? T.none : note ?? ''), none ? null : meter(g, words))); b.dataset.topic = which; return b; }, G = data.grades;
   const number = { low: 1, moderate: 2, considerable: 3, high: 4, very_high: 5 }, low = a?.bands.length > 1 ? a.bands.find((b) => b.toM) : null;
-  const now = Date.now(), next = hours?.filter((h) => { const t = new Date(h.time).getTime(); return t >= now && t < now + 864e5; }) ?? [];
   const top = d?.snowSummitCm ?? null, base = d?.snowBaseCm ?? null;
   $('stats').replaceChildren(
     stat('i-lift', 'lifts', T.lifts, d?.liftsOpen?.toString(), `/ ${d?.liftsTotal ?? '?'}`, G.lifts), stat('i-piste', 'pistes', T.pistes, terrain.pistes.length ? d?.pistesOpen?.toString() : '0', terrain.pistes.length ? `/ ${d?.pistesTotal ?? '?'}` : T.wildOnly, terrain.pistes.length ? G.pistes : null),

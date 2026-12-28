@@ -8,7 +8,7 @@ import { crowdText, fitText } from './text.ts';
 import { placeOfLifts, places } from './places.ts';
 import { entranceLifts } from './route.ts';
 import { NOTICE, noticeText, notices } from './notices.ts';
-import { gust, sky, windFrom } from './sky.ts';
+import { gust, nextDay, sky, windFrom } from './sky.ts';
 import { passes } from './passes.ts';
 import { photos } from './photos.ts';
 import { transit } from './transit.ts';
@@ -70,7 +70,7 @@ export function partsOf(r: Resort, terrain: TerrainFile): Record<string, number>
 
 /** Everything one screen needs about a resort. */
 export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: Calendar, rider: Rider, lang: Lang) {
-  const crowds = crowdDays(r, s, calendar), spots = places(r, terrain);
+  const crowds = crowdDays(r, s, calendar), spots = places(r, terrain), next = s.weather.ok ? nextDay(s.weather.data) : [];
   return {
     resort: { id: r.id, name: r.name, group: r.shared?.name ?? '', website: r.website, bulletins: s.detail.ok ? [] : r.bulletins ?? [], view: r.view, baseM: r.baseM, summitM: r.summitM },
     rider,
@@ -82,10 +82,12 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     /** Photos of entrances, stations and stops, see src/photos.ts for the names they go by. */
     photos: photos(r.id),
     /** Steps and words for the row of figures. */
-    grades: grades(s.summary.ok ? s.summary.data : null, s.avalanche.ok ? s.avalanche.data : null, s.weather.ok ? s.weather.data.filter((h) => { const t = new Date(h.time).getTime(); return t >= Date.now() && t < Date.now() + 86_400_000; }) : [], crowds[0]!.level),
+    grades: grades(s.summary.ok ? s.summary.data : null, s.avalanche.ok ? s.avalanche.data : null, next, crowds[0]!.level),
     summary: { origin: origin(s.summary), data: s.summary.ok ? s.summary.data : null },
     avalanche: { origin: origin(s.avalanche), data: s.avalanche.ok ? s.avalanche.data : null },
     weather: { origin: origin(s.weather), data: s.weather.ok ? s.weather.data : null },
+    /** The forecast hours of the next 24. */
+    next,
     /** What falls this hour, or null. */
     sky: sky(s.weather, r.baseM, r.summitM), gustKmh: gust(s.weather), windFromDeg: windFrom(s.weather),
     /** Gusts from here on are marked: high lifts may stop. */
