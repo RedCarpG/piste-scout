@@ -24,7 +24,7 @@ Where the cameras are on the map comes from their own pages (Serre Chevalier) an
 
 Live cameras are only linked: Stations Nice Côte d’Azur (Isola 2000, Auron), Valberg, Serre Chevalier and Vars (Skaping), the pages of the other resorts, and the tourist office of Chamonix, whose legal notice allows links but no frames or copies. Their pictures are not open data. Valberg's legal notice asks that its pages open in their own window, and Skaping reserves all rights.
 
-The photos were picked by hand on 28 December 2026, each checked against where the place is on the map. The page loads them from Commons at 960 px and shows them cut to 16:9; a click opens the whole picture with its author and licence. So the browser of a visitor who opens such a place asks Wikimedia for the picture, without saying which page it came from. If a photo is removed there, it goes from the page too. Pictures of the resorts themselves are not used: their terms do not allow it.
+The photos were picked by hand on 28 December 2026, those of five activities on 30 December, each checked against where the place is on the map. The page loads them from Commons at 960 px and shows them cut to 16:9; a click opens the whole picture with its author and licence. So the browser of a visitor who opens such a place asks Wikimedia for the picture, without saying which page it came from. If a photo is removed there, it goes from the page too. Pictures of the resorts themselves are not used: their terms do not allow it.
 
 Bus and train times in `src/transit.ts` are facts copied by hand, on 24 December 2026, from the timetables that the operators publish for the winter of 2026-27: [Lignes d'Azur](https://www.lignesdazur.com/preparer-mon-voyage/aller-a-la-montagne/dans-les-stations-de-ski/) (100% Neige, 91, 92), [Zou!](https://zou.maregionsud.fr/zou-neige-vers-valberg-greolieres-les-neiges) (50, 55, 76, 83, 670) and [AltiGo](https://www.monaltigo.fr/lignes/6/horaires) (6) and [Chamonix Mobilité](https://en.chamonix.com/usual-information-services/transports/public-transports) (1, 2 and the ski buses); on 25 December 2026 also Zou! 430, 543, 570, 571 and Navettes Blanches, the ski shuttle of Guillestre, [Altibus](https://www.altibus.com/en/les-fiches-horaires/) (S63 to S83) and the funicular of Les Arcs. The places of the stops come from the operators' open data, read through BusMaps and nice-transports.fr, and for all others from OpenStreetMap.
 
@@ -38,6 +38,6 @@ How long each of these copies counts as up to date is in `src/fresh.ts`.
 
 For the Aiguille du Midi the prices come from the page of the [tourist office](https://en.chamonix.com/activities/practical-information-about-the-lifts/aiguille-du-midi-cable-car), and the bus lines at Chamonix Sud from the winter guide of the valley, both read on 25 December 2026.
 
-The `.json` and `.scene.gz` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL.
+The `.json` and `.scene.gz` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL. The colours of a few pistes are changed to those of the resort's own report (`colours` in `src/resorts.ts`).
 
 The dashboard uses the typeface [Jost](https://github.com/indestructible-type/Jost) (`web/jost.woff2`), under the SIL Open Font License 1.1, see `web/jost-LICENSE.txt`.

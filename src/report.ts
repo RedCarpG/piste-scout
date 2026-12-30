@@ -3,7 +3,7 @@ import { addDays, crowd, parisDay } from './crowd.ts';
 import type { Calendar, CrowdLevel } from './crowd.ts';
 import { fit } from './fit.ts';
 import type { Rider, Verdict } from './fit.ts';
-import { matchLifts, matchPistes } from './match.ts';
+import { coloured, matchLifts, matchPistes } from './match.ts';
 import { crowdText, fitText } from './text.ts';
 import { placeOfLifts, places } from './places.ts';
 import { entranceLifts } from './route.ts';
@@ -35,7 +35,8 @@ export const isRunning = (s: OpenState) => s === 'open' || s === 'scheduled';
 
 const row = (rider: Rider, status: PisteStatus, t: TerrainPiste[], lang: Lang): PisteRow => {
   const f = fit(rider, status, t), why = f.verdict === 'avoid' ? f.reasons.map((x) => x.code) : [];
-  return { ...status, verdict: f.verdict, reasons: f.reasons.map((x) => fitText(x, lang)), issue: why.includes('steepest') ? 'steep' : why.includes('flat') ? 'flat' : null, runs: t.map((x) => x.id) };
+  const colours = new Set(t.map((x) => x.difficulty));
+  return { ...status, difficulty: status.difficulty ?? (colours.size === 1 ? t[0]!.difficulty : null), verdict: f.verdict, reasons: f.reasons.map((x) => fitText(x, lang)), issue: why.includes('steepest') ? 'steep' : why.includes('flat') ? 'flat' : null, runs: t.map((x) => x.id) };
 };
 const order: Record<Verdict, number> = { good: 0, ok: 1, avoid: 2, unknown: 3 };
 const best = (a: PisteRow, b: PisteRow) => +isRunning(b.state) - +isRunning(a.state) || order[a.verdict] - order[b.verdict] || a.name.localeCompare(b.name);
@@ -71,7 +72,7 @@ export function partsOf(r: Resort, terrain: TerrainFile): Record<string, number>
 
 /** Everything one screen needs about a resort. */
 export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: Calendar, rider: Rider, lang: Lang) {
-  const crowds = crowdDays(r, s, calendar), spots = places(r, terrain), next = s.weather.ok ? nextDay(s.weather.data) : [];
+  const crowds = crowdDays(r, s, calendar), spots = places(r, s.detail.ok ? coloured(s.detail.data.pistes, terrain, r) : terrain), next = s.weather.ok ? nextDay(s.weather.data) : [];
   return {
     resort: { id: r.id, name: r.name, group: r.shared?.name ?? '', website: r.website, bulletins: s.detail.ok ? [] : r.bulletins ?? [], view: r.view, baseM: r.baseM, summitM: r.summitM },
     rider,

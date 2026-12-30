@@ -1,7 +1,7 @@
 // The way from one place in a resort to another: down pistes and up lifts, over what runs today.
 import { LIMITS } from './fit.ts';
 import type { Rider } from './fit.ts';
-import { matchLifts, matchPistes } from './match.ts';
+import { coloured, matchLifts, matchPistes } from './match.ts';
 import type { Difficulty, OpenState, Resort, Snapshot, TerrainFile, TerrainLift, TerrainPiste } from './types.ts';
 
 /** `entrance:<index>`, `lift:<id>` (its top) or `run:<id>` (ridden from top to bottom). */
@@ -50,7 +50,7 @@ function graph(r: Resort, s: Snapshot, terrain: TerrainFile, rider: Rider, ignor
   const add = (n: Node) => { nodes.push(n); edges.push([]); return nodes.length - 1; };
   const link = (a: number, b: number, time: number, extra = 0, weight = 1) => edges[a]!.push({ to: b, time, cost: time * weight + extra });
 
-  for (const run of terrain.pistes) {
+  for (const run of (s.detail.ok ? coloured(s.detail.data.pistes, terrain, r) : terrain).pistes) {
     if (closed(run.id) && !ignoreClosed) continue;
     const p = run.line.map(([lon, lat]) => [lon * kx, lat * ky] as const), along = [0];
     for (let i = 1; i < p.length; i++) along.push(along[i - 1]! + Math.hypot(p[i]![0] - p[i - 1]![0], p[i]![1] - p[i - 1]![1]));

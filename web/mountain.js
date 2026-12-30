@@ -1051,7 +1051,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); gl.uniform1f(P.line.u.space, spacing(h)); gl.uniform3f(P.line.u.mist, ...MIST); };
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
     // What is not asked about steps back: everything but the route, or the other parts of the resort.
-    const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : !inside(id) ? 0.3 : style.loud && !style.loud.has(id) ? style.hush : 1);
+    const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : !inside(id) ? 0.3 : style.loud ? (style.loud.has(id) ? 1 : faint(id) ? Math.min(style.hush, 0.3) : style.hush) : faint(id) ? 0.4 : 1);
+    // Coloured by grade for one reader, colour no longer says what suits: strength does.
+    const faint = (id) => style.grades && style.suits && runs.has(id) && look_(id) !== 'good' && !isWild(id);
     const look_ = (id) => style.runs.get(id)?.look ?? 'closed', gradeOf = (id) => style.runs.get(id)?.grade, isWild = (id) => look_(id) === 'wild', isOpen = (id) => look_(id) !== 'closed' && !isWild(id);
     // Around a chosen place the other lines give up their colours, or the gold ones would seem to lead away from it.
     const colourOf = (id) => (style.place ? PALE : isWild(id) ? WILD : style.grades ? GRADES[gradeOf(id)] ?? PALE : look_(id) === 'good' ? GOLD : PALE), dark = (id) => style.grades && !style.place && gradeOf(id) === 'black';
@@ -1065,7 +1067,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     if (gauge) heads = arrowheads(open, h);
     // By night the pistes that suit are lit, and their light falls on the snow beside them.
     if (dress === 0 && !style.grades && !style.route && !style.place) { gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX); for (const [id, r] of open) if (look_(id) === 'good') glow(r, GOLD, 0.42 * soft(id), phone() ? 30 : 52); gl.blendEquation(gl.FUNC_ADD); line(); }
-    const best = (id) => style.grades || look_(id) === 'good';
+    const best = (id) => (style.grades && !style.suits) || look_(id) === 'good';
     // Dyed into the snow: a soft band that keeps the shading of the ground under it (by night, light that falls on it), and a fine line to read.
     // A black piste cannot be light, so by night its band is pale.
     // An open piste is a faint track with arrowheads of light running down it; the ones that suit are wider and brighter. A soft shadow sets it on the ground, and by night its light falls on the snow.
@@ -1074,7 +1076,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     for (const [id, r] of open) stroke(r, dark(id) && !dress ? EDGE : NIGHT, (dress ? 0.22 : 0.5) * soft(id), thin(id), { ...shape(id), extra: 2, feather: 0.75 });
     for (const [id, r] of open) stroke(r, colourOf(id), soft(id), thin(id), { ...shape(id), flow: best(id) ? 1 : 0.4, live: 0.25, feather: 0.2, behind: 0.15 * soft(id) });
     moving ||= open.length > 0 || style.lifts.size > 0;
-    for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && !style.place && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 1.7, { metres: HALF * 0.6, feather: 0.35, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id), shade: 1 + 0.75 * Math.min(0, r.marked), extra: 2.5 * Math.max(0, r.marked) }); }
+    for (const [id, r] of runs) { const { mark } = ((!style.grades || style.suits) && !style.route && !style.place && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, faint(id) ? 1 : Math.min(1, 1.7 * soft(id)), 1.7, { metres: HALF * 0.6, feather: 0.35, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id), shade: 1 + 0.75 * Math.min(0, r.marked), extra: 2.5 * Math.max(0, r.marked) }); }
     // A lift is a cable: straight and firm, with an edge that sets it off from snow, trees and pistes alike: light by day, dark by night. From near, where its pylons and cabins show, it is a little thinner.
     // On the printed map it is the map-maker's sign, a line with strokes across it.
     for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); if (dress === 2) { stroke(l, PAPER, 0.8 * dim, near ? 1 : 0.6, { extra: near ? 1.6 : 3.6 }); stroke(l, LIFT, dim, near ? 1 : 0.6, { extra: near ? 0 : 2.4, ticks: near ? 0 : 9, behind: 0.3 * dim }); } else { const w = near ? 1 : 1.3; stroke(l, dress ? [1, 1, 1] : NIGHT, (dress ? 0.85 : 0.8) * dim, w, { extra: 1.6, feather: 0.4 }); stroke(l, LIFT, dim, w, { behind: 0.3 * dim }); } }
@@ -1176,6 +1178,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
   }
   /** Where the sign of a camera may stand, in pixels from its place. */
   const ASIDE = [[0, 0], [0, -22], [22, 0], [-22, 0], [0, 22], [20, -20], [-20, -20], [34, 0], [-34, 0], [0, -38]];
+  /** The sign for a whole village of shops may stand further away, where the village itself is full of names. */
+  const AROUND = [...ASIDE, [0, 40], [30, -34], [-30, -34], [30, 32], [-30, 32], [50, 0], [-50, 0], [0, -56], [0, 58], [48, -30], [-48, -30], [48, 30], [-48, 30]];
   /** On a phone, from this distance on there is room for every name. */
   const CLOSE = 2400;
   /**
@@ -1185,6 +1189,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
    */
   /** Signs that stand beside their place and may move a little to stay visible. */
   const boarded = (kind) => kind === 'halt' || kind === 'service', stands = (kind) => kind === 'camera' || boarded(kind);
+  let crews = new Map();
   function names(rest = false) {
     const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], count = new Map(), seen = camera_();
     rest ||= !held.size || seen === stood; stood = seen; signs = [];
@@ -1194,12 +1199,25 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       const nth = count.get(n.id) ?? 0, key = `${n.id}|${nth}`; count.set(n.id, nth + 1);
       return { n, i, key, was: held.get(key), on: isOn(n), at: isAt(n) };
     });
-    // A stop has one place, a number has its whole piste: the number moves.
-    const first = ({ n, on }) => (on ? 0 : n.letter || boarded(n.kind) ? 1 : small && n.number ? 2 : 3);
+    // A stop has one place, a number has its whole piste: the number moves. Shops that are only switched on come after the names, so they never push one away.
+    const first = ({ n, on }) => (on ? 0 : n.after ? 4 : n.letter || boarded(n.kind) ? 1 : small && n.number ? 2 : 3);
     all.sort((a, b) => first(a) - first(b) || !!b.was?.shown - !!a.was?.shown || a.i - b.i);
+    // Shops of one village stand in the same spot when seen from far: those within the width of a sign become one, which says how many it stands for.
+    crews = new Map();
+    // Of several kinds the sign shows none, only that there is something to do.
+    const heads = [], mixed = new Set();
+    for (const a of all) {
+      if (a.n.kind !== 'service') continue;
+      const p = project(spot(a.n.at));
+      if (p[2] < 0) continue;
+      const near = (small ? 32 : 28) + (a.was?.joined ? 6 : 0), head = heads.find((o) => o.icon === a.n.icon && Math.hypot(o.p[0] - p[0], o.p[1] - p[1]) < near);
+      if (head && !a.on) { a.joined = true; crews.get(head.id).push(a.n.id); if (head.sign !== a.n.sign) mixed.add(head.id); } else { heads.push({ id: a.n.id, icon: a.n.icon, sign: a.n.sign, p }); crews.set(a.n.id, [a.n.id]); }
+    }
     const keep = new Map([...tags.children].map((e) => [e.dataset.key, e])), now = new Map(), out = [];
-    for (const { n: item, key, was, on, at: over } of all) {
-      const { text, ids = [], kind, at, part, number, letter, icon, minor } = item, forced = on || over;
+    for (const { n: item, key, was, on, at: over, joined } of all) {
+      if (joined) { now.set(key, { f: 0, shown: false, joined }); continue; }
+      const crew = crews.get(item.id)?.length ?? 1, text = crew > 1 && item.many ? item.many(crew) : item.text;
+      const { ids = [], kind, at, part, number, letter, icon, minor } = item, forced = on || over;
       // A phone shows the whole mountain in a few centimetres: names there wait until it is closer.
       const wanted = !(minor && !on && camera.far > (small ? CLOSE : 3000)) && !(small && !on && !letter && !number && !item.always && !stands(kind) && kind !== 'spot' && camera.far > 5600);
       if (!wanted && !forced && !was) continue;
@@ -1210,22 +1228,22 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       const wide = (open) => mark + (open ? widthOf(text, on) + (letter ? 7 : 6) : 0) + (open || !letter ? (sign && !open ? 6 : 16) : 0);
       const place = (f) => {
         const p3 = stands(kind) ? path[0] : path[Math.round(f * (path.length - 1))], p = project(p3);
-        if (stands(kind)) { p[0] += ASIDE[f][0]; p[1] += ASIDE[f][1]; }
+        if (stands(kind)) { p[0] += AROUND[f][0]; p[1] += AROUND[f][1]; }
         // The mark of a sign stays where it is when its name opens, so the pointer does not lose it.
         const left = (open) => (letter ? p[0] - (open ? 18 : 10) : raised ? p[0] - wide(open) / 2 : p[0] - mark / 2 - (open ? 8 : 3));
         return { f, p3, behind: p[2] < 0, left, x: left(full), y: letter ? p[1] - 18 : raised ? p[1] - high / 2 - 7 : p[1] };
       };
       /** What hides it at a place: 'panel', 'name', 'away', or nothing. */
       const hidden = ({ p3, behind, x, y }, shown) => {
-        const long = wide(full), more = shown ? -4 : 0, edge = shown ? -long : stands(kind) ? 2 : 6;
-        const [side, up] = small && number && !full ? [0, -1] : [small ? 10 : 6, 3], box = [x - side - more, y - high / 2 - up - more, x + long + side + more, y + high / 2 + up + more], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
+        const long = wide(full), badge = crew > 1 && !full ? 9 : 0, more = shown ? -4 : 0, edge = shown ? -long : stands(kind) ? 2 : 6;
+        const [side, up] = small && number && !full ? [0, -1] : [small ? 10 : 6, 3], box = [x - side - more, y - high / 2 - up - more - badge, x + long + side + more + badge, y + high / 2 + up + more], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
         if (behind || x < edge || x + long > w - edge || y < (shown ? -high : 14) || y > h - (shown ? -high : 16) || (!on && !letter && !inSight(p3, shown ? 45 : 12))) return 'away';
         if (blocked.some(([a, b, c, d]) => hits(shown ? [a + 6, b + 6, c - 6, d - 6] : [a, b, c, d]))) return 'panel';
         return taken.some(hits) ? 'name' : (taken.push(box), '');
       };
       let spot_ = was && place(was.f), why = !spot_ ? 'new' : wanted ? hidden(spot_, was.shown) : 'unwanted';
       if (forced || (wanted && rest && !was?.shown) ? why === 'new' || (why && why !== 'panel' && why !== 'unwanted' && !was?.shown) : false) {
-        const spots = stands(kind) ? [...ASIDE.keys()] : path.length === 1 ? [0] : [0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
+        const spots = stands(kind) ? [...(kind === 'service' ? AROUND : ASIDE).keys()] : path.length === 1 ? [0] : [0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
         for (const f of spots) { const s = place(f); if (!hidden(s, false)) { spot_ = s; why = wanted ? '' : 'unwanted'; break; } }
         // Whatever is pointed at shows its name, if need be over others.
         if (!spot_ && over) spot_ = spots.map(place).find((s) => !s.behind && s.x > 6 && s.x + wide(true) < w - 6 && s.y > 14 && s.y < h - 16) ?? null;
@@ -1233,20 +1251,23 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       if (!spot_) continue;
       const shown = !why || (over && !spot_.behind), open = full || over;
       now.set(key, { f: spot_.f, shown: !why });
-      const x = forced && !raised && !letter ? Math.min(spot_.left(open), w - 7 - wide(open)) : spot_.left(open);
+      // The name of an open sign keeps out of the panel beside it, and its own room from the others.
+      const from = spot_.left(open), end = on ? blocked.reduce((m, [l, t, , b]) => (l > from + mark && t < spot_.y && b > spot_.y ? Math.min(m, l) : m), w - 7) : w - 7;
+      const x = forced && !raised && !letter ? Math.min(from, end - wide(open)) : from;
+      if (on && why && shown) taken.push([x - 6, spot_.y - high / 2 - 3, x + wide(open) + 6, spot_.y + high / 2 + 3]);
       if (shown) signs.push({ id: item.id, x, y: spot_.y, to: x + wide(open), half: high / 2, more: small && kind === 'spot' ? 8 : 0 });
-      out.push([item, key, x, spot_.y - high / 2, on, open, over && !on, shown, litName(item)]);
+      out.push([{ ...item, text, crew, sign: mixed.has(item.id) ? '' : item.sign ?? '' }, key, x, spot_.y - high / 2, on, open, over && !on, shown, litName(item)]);
     }
     held = now;
     heightSigns(taken, rest);
     // One element for each name, which only changes its look, so that it can fade.
-    const elements = out.map(([{ text, kind, grade, number, letter, icon }, key, x, y, on, open, over, shown, lit_]) => {
-      const s = keep.get(key) ?? document.createElement('span'), look = [text, kind, grade, number, letter, icon, open].join('|');
+    const elements = out.map(([{ text, kind, grade, number, letter, icon, crew, sign }, key, x, y, on, open, over, shown, lit_]) => {
+      const s = keep.get(key) ?? document.createElement('span'), look = [text, kind, grade, number, letter, icon, open, crew, sign].join('|');
       if (s.dataset.look !== look) {
         s.replaceChildren(); s.dataset.key = key; s.dataset.look = look;
         const mark = (c, words = '') => { const e = document.createElement('i'); e.className = c; e.textContent = words; s.append(e); };
         if (letter) mark('pin', letter); else if (number) mark(`number ${kind}`, number);
-        if (icon) mark(`${boarded(kind) ? 'board' : 'ride'} ${icon}`); else if (!letter && !number) mark(`grade ${grade ?? ''}`);
+        if (icon) { mark(`${stands(kind) ? 'board' : 'ride'} ${icon} ${sign}`); if (crew > 1 && !open) { s.lastChild.dataset.crew = crew; } } else if (!letter && !number) mark(`grade ${grade ?? ''}`);
         if (open) s.append(text);
       }
       s.className = [kind, on && 'on', over && 'over', lit_ && 'lit', open ? 'open' : 'bare', !shown && 'off'].filter(Boolean).join(' ');
@@ -1667,7 +1688,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     land() { if (relief && risen) { risen = false; fly(home()); if (present < 1) dissolve(1, 500); mist(0, 600); } },
     /** When the finer ground of the resort that read() was last asked for has arrived. */
     fine: (resort) => (ahead?.resort === resort ? ahead.fine.then(() => {}, () => {}) : Promise.resolve()),
-    /** runs: id -> { look: 'good' | 'plain' | 'closed' | 'wild', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; place: { arrive, leave }, each [{ id, from, to, open }], what leads to a chosen place and away from it, or null; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
+    /** runs: id -> { look: 'good' | 'plain' | 'closed' | 'wild', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; suits: whether they are judged for a reader, those that are not 'good' then step back; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; place: { arrive, leave }, each [{ id, from, to, open }], what leads to a chosen place and away from it, or null; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
     show(next) { style = next; kick(); },
     /** Brings out what the key is asked about, and lets the rest step back: { run: (style of a piste) => bool, lift: (id) => bool, name: (sign) => bool, mark: true for the warned stretches, open: true to open the names }; null to stop. */
     light(what) { if (what !== asking) { asking = what; askedAt = performance.now(); kick(); } },
@@ -1700,6 +1721,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     cleared() { measure(); kick(); },
     /** Calls `told` with the camera, the way from places to the screen, and the room there is, whenever the picture changes: for the compass. */
     follow(told) { follow = told; before = null; kick(); },
+    /** The ids of all the shops that the sign with this id stands for just now. */
+    crew: (id) => crews.get(id) ?? [id],
     get camera() { return { ...camera }; },
     /** For ?test: how the picture is painted right now. */
 /** Starts or ends the record the speed test reads. */
