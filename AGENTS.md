@@ -26,7 +26,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | Ski buses and stops, copied by hand each winter | `src/transit.ts` |
 | Trains: taken out of the SNCF timetable when the website is published, read from there by everyone | `scripts/trains.ts`, `src/sources/sncf.ts` |
 | Lift passes: prices, shops, how to buy, copied by hand each winter | `src/passes.ts` |
-| Rental shops and activities, copied by hand each winter | `src/services.ts` |
+| Rental shops and activities, copied by hand each winter | `src/services/`, one file per region; read through `src/services.ts` |
 | How long copies by hand count as up to date | `src/fresh.ts` |
 | Photos of places: file, author, licence, picked by hand | `src/photos.ts` |
 | One screen of data | `src/report.ts` |

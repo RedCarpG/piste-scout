@@ -16,12 +16,14 @@ test('services: every entry has words in both languages, a secure link, and a pl
       assert.ok(x.name && x.text && zh[k][i]!.name && zh[k][i]!.text !== x.text, x.name);
       assert.match(x.url, /^https:\/\//);
       assert.doesNotMatch(x.text + zh[k][i]!.text, /€/, 'prices are not copied');
-      if (x.at) assert.ok(Math.hypot((x.at[0] - r.lon) * 79, (x.at[1] - r.lat) * 111) < 5, x.name);
+      if (x.at) assert.ok(Math.hypot((x.at[0] - r.lon) * 79, (x.at[1] - r.lat) * 111) < (r.id === 'serre-chevalier' ? 12 : 5), x.name); // that valley is long
     }
   }
   const s = services('isola-2000', 'en')!;
   assert.ok(s.rental.length === 15 && s.activities.some((x) => x.kind === 'sledging'));
-  assert.equal(services('auron', 'en'), null, 'nobody has looked there yet');
+  assert.match(services('auron', 'en')!.rental[0]!.text, /^Central square\. Daily 8:30–18:00, until 13 April\. Also touring skis, snowshoes and sledges$/);
+  assert.match(services('serre-chevalier', 'zh')!.rental[0]!.text, /官网没写营业时间。也租越野滑雪板、雪鞋、雪橇和雪地滑板车$/);
+  assert.equal(services('tignes', 'en'), null, 'nobody has looked there yet');
 });
 test('fresh: good on the last day, out of date on the next, and after the season', () => {
   assert.equal(GOOD_FOR.pass, 30);
