@@ -47,7 +47,7 @@ console.log(a.text);
 | `piste-scout/resorts` | `RESORTS` |
 | `piste-scout` | all of these and the parts they are made of |
 
-**`createScout({ store, fetch?, now?, max?, report? })`.** Each address is read at most once an hour and kept in `store`;
+**`createScout({ store, fetch?, now?, max?, report?, signal?, pause? })`.** Each address is read at most once an hour and kept in `store`;
 please keep it that way, the sources are free. `max` (4) is the most resorts read for one question.
 
 **`ask({ about, resorts, discipline?, level?, date?, lang? })`** returns an `Answer`:
@@ -78,7 +78,14 @@ up to a few dozen pages; those of one website are read one after the other, a se
 keep the result (a day is a good time), and do not put it on a timer. It rejects only when `signal` stops it. An older
 copy of this code asks the right pages when it takes `pages` from the file on the website.
 
-It returns `{ at, changed, gone, unread, same, unsure }`, each a list of `{ what, url, reason, values, why }`: `why` is in
+When somebody asks in a conversation, use `scout.check({ resorts, lang? })` of `createScout` instead. It takes the pages
+from the website, keeps what it found in `store` for a day (an hour when most pages could not be read, ten minutes when none
+could), starts again when the copy was corrected, and never runs twice at once: asked again meanwhile, it gives the same check.
+It can take minutes, so do not make the person wait for it. It returns
+`{ lang, resorts: [{ id, name, group, checked, text }], unknown, left, text }`; `checked` is the result below. `signal` of
+`createScout` stops it.
+
+`check` returns `{ at, changed, gone, unread, same, unsure }`, each a list of `{ what, url, reason, values, why }`: `why` is in
 words, `reason` a fixed word for programs, `values` the prices (`€49.00`), times (`08:30`), days (`04-18`) or files it is about.
 
 | List | Means | Does not mean |

@@ -1,11 +1,14 @@
 // Questions about resorts, answered as data and as text, for any program: the command line, a chat assistant, a script. See docs/API.md.
 // Needs neither the dashboard nor files: only a place to keep what was read (Store) and fetch.
+import { pagesOf } from './check.ts';
+import type { Checked, Page } from './check.ts';
 import { copied, viewOf } from './copied.ts';
 import type { CopiedView } from './copied.ts';
 import type { Discipline, Level, Rider } from './fit.ts';
 import type { Report } from './report.ts';
+import { createRecheck } from './recheck.ts';
 import { RESORTS } from './resorts.ts';
-import { answerText } from './say.ts';
+import { answerText, checkedText } from './say.ts';
 import { site } from './site.ts';
 import type { Store } from './site.ts';
 import type { Lang } from './text.ts';
@@ -43,15 +46,23 @@ export interface Answer {
   /** Everything above in words, ready to show. */
   text: string;
 }
+/** `checked.at` says when the pages were asked: up to a day ago. */
+export interface CheckAnswer { lang: Lang; resorts: (Place & { checked: Checked; text: string })[]; unknown: string[]; left: Place[]; text: string }
 export interface ScoutOptions {
   store: Store; fetch?: typeof fetch; now?: () => number;
   /** The most resorts read for one question, to go easy on the sources. */
   max?: number;
   /** Another way to get a report, for a program that has the terrain and its own cache. */
   report?: (id: string, rider: Rider, lang: Lang) => Promise<Report>;
+  /** Stops a check that is under way; `check` then rejects. */
+  signal?: AbortSignal;
+  /** Milliseconds between two pages of one website in a check. */
+  pause?: number;
 }
 
 const place = (r: Resort): Place => ({ id: r.id, name: r.name, group: r.shared?.name ?? '' });
+const texts = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === 'string');
+const isPage = (x: unknown): x is Page => { const p = x as Partial<Page> | null; return !!p && typeof p === 'object' && typeof p.url === 'string' && URL.canParse(p.url) && texts(p.what) && texts(p.values) && (p.said === undefined || texts(p.said)) && (p.hash === undefined || typeof p.hash === 'string'); };
 const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** By id or name, then by valley, then by whole words that only one name has. Never a guess: "Val" finds nothing. */
@@ -73,7 +84,7 @@ export function createScout(o: ScoutOptions) {
 
   const kept = (key: string): { at: number; body: unknown } | null => { try { return JSON.parse(o.store.getItem(key) ?? 'null') as { at: number; body: unknown } | null; } catch { return null; } };
   /** From the website, at most once an hour, so that new timetables arrive without a new version; else the copy in this code. */
-  async function handCopied(id: string, lang: Lang): Promise<CopiedView> {
+  async function handCopied(id: string, lang: Lang): Promise<{ view: CopiedView; pages: Page[] }> {
     const url = `${SITE}copied/${id}${lang === 'zh' ? '' : `.${lang}`}.json`, key = `piste-scout ${url}`;
     let had = kept(key);
     if (!had || !(now() - had.at < HOUR)) {
@@ -86,13 +97,28 @@ export function createScout(o: ScoutOptions) {
       try { o.store.setItem(key, JSON.stringify(had)); } catch { /* only costs another request */ }
     }
     const at = new Date(now());
-    return viewOf(had.body, at) ?? viewOf(copied(id, lang, at), at)!;
+    const view = viewOf(had.body, at), pages = view && (had.body as { pages?: unknown }).pages;
+    return { view: view ?? viewOf(copied(id, lang, at), at)!, pages: Array.isArray(pages) && pages.length && pages.every(isPage) ? pages : pagesOf(id, lang, at) };
   }
 
   async function read(id: string, about: About, rider: Rider, lang: Lang): Promise<Report | HandCopied> {
     if (LIVE.includes(about)) return report(id, rider, lang);
-    const r = RESORTS.find((x) => x.id === id)!, { from: _, ...view } = await handCopied(id, lang);
+    const r = RESORTS.find((x) => x.id === id)!, { from: _, ...view } = (await handCopied(id, lang)).view;
     return { resort: { id: r.id, name: r.name, website: r.website }, ...view };
+  }
+
+  const recheck = createRecheck({ store: o.store, fetch: o.fetch ?? fetch, now, pages: async (id, lang) => (await handCopied(id, lang)).pages, signal: o.signal, pause: o.pause });
+
+  function pick(said: string[]) {
+    const unknown = said.filter((s) => !findResorts(s).length), found = [...new Map(said.flatMap((s) => findResorts(s)).map((r) => [r.id, r])).values()];
+    return { unknown, found: found.slice(0, max), left: found.slice(max) };
+  }
+  /** What was asked for and is not in the answer, in words. */
+  function missed({ unknown, left }: { unknown: string[]; left: Place[] }, none: boolean, lang: Lang): string[] {
+    const zh = lang === 'zh', names = (x: string[]) => x.join(zh ? '、' : ', '), text: string[] = [];
+    if (unknown.length || none) text.push(`${unknown.length ? (zh ? `没有这几家：${names(unknown)}。` : `Not here: ${names(unknown)}. `) : ''}${zh ? '这里有：' : 'Known: '}${names(RESORTS.map((r) => r.name))}`);
+    if (left.length) text.push(zh ? `一次最多看 ${max} 家，还没看：${names(left.map((r) => r.name))}` : `At most ${max} at once, not read: ${names(left.map((r) => r.name))}`);
+    return text;
   }
 
   return {
@@ -101,9 +127,8 @@ export function createScout(o: ScoutOptions) {
     async ask(q: Question): Promise<Answer> {
       const about = q.about ?? 'today', lang = q.lang ?? 'en', suited = q.discipline !== undefined || q.level !== undefined;
       const rider: Rider = { discipline: q.discipline ?? 'snowboard', level: q.level ?? 'intermediate' };
-      const unknown = q.resorts.filter((s) => !findResorts(s).length);
-      const found = [...new Map(q.resorts.flatMap((s) => findResorts(s)).map((r) => [r.id, r])).values()], left = found.slice(max);
-      const resorts = await Promise.all(found.slice(0, max).map(async (r): Promise<ResortAnswer> => {
+      const { unknown, found, left } = pick(q.resorts);
+      const resorts = await Promise.all(found.map(async (r): Promise<ResortAnswer> => {
         try {
           const data = await read(r.id, about, rider, lang);
           return { ...r, ok: true, data, text: answerText(data, about, { lang, suited, now: now(), date: q.date ?? null }) };
@@ -112,14 +137,18 @@ export function createScout(o: ScoutOptions) {
           return { ...r, ok: false, error, text: lang === 'zh' ? `【${r.name}】没读到：${error}` : `${r.name}: could not be read (${error})` };
         }
       }));
-      const zh = lang === 'zh', names = (x: string[]) => x.join(zh ? '、' : ', '), text = resorts.map((r) => r.text);
-      if (unknown.length || !q.resorts.length) text.push(`${unknown.length ? (zh ? `没有这几家：${names(unknown)}。` : `Not here: ${names(unknown)}. `) : ''}${zh ? '这里有：' : 'Known: '}${names(RESORTS.map((r) => r.name))}`);
-      if (left.length) text.push(zh ? `一次最多看 ${max} 家，还没看：${names(left.map((r) => r.name))}` : `At most ${max} at once, not read: ${names(left.map((r) => r.name))}`);
+      const zh = lang === 'zh', text = [...resorts.map((r) => r.text), ...missed({ unknown, left }, !q.resorts.length, lang)];
       if (about === 'pistes' && suited && resorts.length) {
         const who = zh ? `${rider.discipline === 'ski' ? '双板' : '单板'}、${{ beginner: '初级', intermediate: '中级', advanced: '高级', any: '不限水平' }[rider.level]}` : `${rider.level} ${rider.discipline}`;
         text.push(zh ? `适不适合是按${who}和雪道坡度估的，界限是暂定的。` : `Advice is for ${who}, from the slope of each piste. The limits are provisional.`);
       }
       return { about, lang, resorts, unknown, left, text: text.join('\n\n') };
+    },
+    /** Do the official pages still say what was copied by hand? Can take minutes. Found once, it is kept for a day; asked meanwhile, it gives the same check. */
+    async check(q: { resorts: string[]; lang?: Lang }): Promise<CheckAnswer> {
+      const lang = q.lang ?? 'en', { unknown, found, left } = pick(q.resorts), all = await recheck(found.map((r) => r.id), lang);
+      const resorts = found.map((r) => { const checked = all.get(r.id)!; return { ...r, checked, text: checkedText(r.name, checked, lang) }; });
+      return { lang, resorts, unknown, left, text: [...resorts.map((r) => r.text), ...missed({ unknown, left }, !q.resorts.length, lang)].join('\n\n') };
     },
   };
 }
