@@ -11,7 +11,16 @@
   "bin": {
     "piste-scout": "./src/cli.ts"
   },
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./site": "./src/site.ts",
+    "./copied": "./src/copied.ts"
+  },
+  "files": [
+    "src",
+    "data/school-holidays.json",
+    "data/terrain/*.json"
+  ],
   "scripts": {
     "start": "node src/cli.ts",
     "test": "node --test \"test/*.test.ts\"",
