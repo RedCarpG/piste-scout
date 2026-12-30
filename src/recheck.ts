@@ -13,10 +13,10 @@ function keep(c: Checked): number {
 /** A copy that was corrected since is another copy: what was found about the earlier one no longer counts. */
 const copyOf = (pages: Page[]) => JSON.stringify(pages.map((p) => [p.url, p.said ?? null, p.hash ?? null]).sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)));
 
-export interface RecheckOptions { store: Store; fetch: typeof fetch; now: () => number; pages: (id: string, lang: Lang) => Promise<Page[]>; signal?: AbortSignal; pause?: number }
+export interface RecheckOptions { store: Store; fetch: typeof fetch; now: () => number; /** `only`: just the pages about buses and trains. */ pages: (id: string, lang: Lang, only?: 'transit') => Promise<Page[]>; signal?: AbortSignal; pause?: number }
 
 /** Gives what was found for a resort: kept from the last day, from a check that is under way, or from a new one. */
-export function createRecheck(o: RecheckOptions): (ids: string[], lang: Lang) => Promise<Map<string, Checked>> {
+export function createRecheck(o: RecheckOptions): (ids: string[], lang: Lang, only?: 'transit') => Promise<Map<string, Checked>> {
   const running = new Map<string, Promise<Checked>>();
   let last: Promise<unknown> = Promise.resolve();
 
@@ -27,8 +27,8 @@ export function createRecheck(o: RecheckOptions): (ids: string[], lang: Lang) =>
     } catch { return null; }
   }
 
-  return async (ids, lang) => {
-    const wanted = await Promise.all(ids.map(async (id) => ({ id, key: `piste-scout check ${id} ${lang}`, pages: await o.pages(id, lang) })));
+  return async (ids, lang, only) => {
+    const wanted = await Promise.all(ids.map(async (id) => ({ id, key: `piste-scout check ${id} ${lang}${only ? ` ${only}` : ''}`, pages: await o.pages(id, lang, only) })));
     // From here to the end of `running.set` nothing waits, so two questions at once cannot start the same check.
     const out = new Map<string, Promise<Checked> | Checked>(), fresh: typeof wanted = [];
     for (const w of wanted) {

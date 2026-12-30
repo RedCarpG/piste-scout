@@ -14,6 +14,7 @@ piste-scout bus <resort ...> [--date YYYY-MM-DD]
 piste-scout pass <resort ...>
 piste-scout rental <resort ...>
 piste-scout activities <resort ...>
+piste-scout day <resort> --date YYYY-MM-DD [--pages] [--since FILE]
 piste-scout check [resort ...]
 piste-scout link <resort> [place] [--kind <kind>]
 ```
@@ -43,6 +44,7 @@ console.log(a.text);
 |---|---|
 | `piste-scout/answer` | `createScout`, `findResorts`, `ABOUT` |
 | `piste-scout/store` | `fileStore(folder)`; any object with `getItem` and `setItem`, such as `localStorage`, works too |
+| `piste-scout/day` | `compareDays`, `dayText`, see below |
 | `piste-scout/check` | `check`, `pagesOf`, see below |
 | `piste-scout/copied` | the hand-copied data: `copied(resort, lang)`, `viewOf(file)` |
 | `piste-scout/spots` | `findSpots`, `SPOTS` |
@@ -90,6 +92,36 @@ the same in every language, but it is made from the name, so it changes when a s
 
 `piste-scout link isola-2000 avenue` prints the address, and with `--json` the object above. It exits with 1 when not exactly
 one place fits.
+
+## A day somebody plans
+
+```ts
+import { compareDays } from 'piste-scout/day';
+
+const told = await scout.day({ resort: 'isola-2000', date: '2027-01-16', lang: 'en' });   // show told.text, keep told
+const next = compareDays(told, await scout.day({ resort: 'isola-2000', date: '2027-01-16', lang: 'en' }), 'en');
+for (const c of next.changes) console.log(c.text);                                        // then keep next.told
+```
+
+`scout.day({ resort, date, lang?, pages? })` puts together what is known about one day: `weather` (new snow, gusts, rain, temperature
+at the top), `opening` (lifts, with the time of the report), `depth`, `avalanche`, `bus` (the ski bus from Nice, where there is
+one) and `text`, all of it in words. It never fails because a source does: what could not be read is `null`. It rejects for a
+resort or a day that does not exist. The forecast reaches three days ahead, the ski bus six.
+
+`compareDays(told, now, lang)` returns `{ changes, told }`. A change has a `code` (`snow`, `wind`, `rain`, `closed`, `open`,
+`lifts`, `avalanche`, `bus`, `timetable`), `text` and sometimes a `url`. Only what matters counts (`CHANGE` in `src/day.ts`, provisional),
+and what is `null` on either side is never a change. Keep `told` for the next time: small steps then add up until they matter.
+Everything is JSON, so it can be kept in a file.
+
+With `pages: true` it also compares the few official pages about the buses with our copy, at most once a day, and `pages`
+says what differs. That is meant for the last days before a trip, for the resort somebody is going to. A cancelled bus or a
+closed road is not in any of this.
+
+Nothing here remembers trips or reminds anybody: when to ask, and how to tell, is up to the program. Three days before is
+soon enough to start, and once an hour is the most that brings anything new.
+
+On the command line, `--json` prints the same with a `schema` number (1). `--since FILE` reads an earlier output and adds `changes`
+and `told`.
 
 ## Do the copies still hold?
 

@@ -4,6 +4,8 @@ import { pagesOf } from './check.ts';
 import type { Checked, Page } from './check.ts';
 import { copied, viewOf } from './copied.ts';
 import type { CopiedView } from './copied.ts';
+import { dayFacts, dayText } from './day.ts';
+import type { DayFacts } from './day.ts';
 import type { Discipline, Level, Rider } from './fit.ts';
 import type { Report } from './report.ts';
 import { createRecheck } from './recheck.ts';
@@ -50,6 +52,14 @@ export interface Answer {
 }
 /** `checked.at` says when the pages were asked: up to a day ago. */
 export interface CheckAnswer { lang: Lang; resorts: (Place & { checked: Checked; text: string })[]; unknown: string[]; left: Place[]; text: string }
+export interface DayQuestion {
+  /** Id or name of one resort. */
+  resort: string;
+  /** YYYY-MM-DD. */
+  date: string; lang?: Lang;
+  /** Also compare the official pages about its buses with our copy, at most once a day. Takes some seconds. */
+  pages?: boolean;
+}
 export interface Wanted {
   /** Id or name of one resort. */
   resort: string;
@@ -84,7 +94,16 @@ export interface ScoutOptions {
 
 const place = (r: Resort): Place => ({ id: r.id, name: r.name, group: r.shared?.name ?? '' });
 const texts = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === 'string');
+/** The pages behind the ways to get there, and those on which their leaflets are listed. */
+function transitPages(view: CopiedView, all: Page[]): Page[] {
+  const t = view.transit, urls = new Set([...(t?.bus ? [t.bus.timetable, t.bus.book] : []), ...(t?.halts.flatMap((h) => h.lines.map((l) => l.url)) ?? [])]);
+  const files = new Set([...urls].map((u) => `link ${new URL(u).pathname.split('/').at(-1)!.toLowerCase()}`));
+  return all.filter((p) => urls.has(p.url) || p.values.some((v) => files.has(v)));
+}
 const isPage = (x: unknown): x is Page => { const p = x as Partial<Page> | null; return !!p && typeof p === 'object' && typeof p.url === 'string' && URL.canParse(p.url) && texts(p.what) && texts(p.values) && (p.said === undefined || texts(p.said)) && (p.hash === undefined || typeof p.hash === 'string'); };
+
+/** A day of the calendar, written YYYY-MM-DD. */
+export const isDay = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
 
 /** By id or name, then by valley, then by whole words that only one name has. Never a guess: "Val" finds nothing. */
 export function findResorts(said: string, all: readonly Place[] = RESORTS.map(place)): Place[] {
@@ -128,7 +147,7 @@ export function createScout(o: ScoutOptions) {
     return { resort: { id: r.id, name: r.name, website: r.website }, ...view };
   }
 
-  const recheck = createRecheck({ store: o.store, fetch: o.fetch ?? fetch, now, pages: async (id, lang) => (await handCopied(id, lang)).pages, signal: o.signal, pause: o.pause });
+  const recheck = createRecheck({ store: o.store, fetch: o.fetch ?? fetch, now, pages: async (id, lang, only) => { const { view, pages } = await handCopied(id, lang); return only ? transitPages(view, pages) : pages; }, signal: o.signal, pause: o.pause });
 
   function pick(said: string[]) {
     const unknown = said.filter((s) => !findResorts(s).length), found = [...new Map(said.flatMap((s) => findResorts(s)).map((r) => [r.id, r])).values()];
@@ -174,6 +193,19 @@ export function createScout(o: ScoutOptions) {
       if (!q.place?.trim() || q.kind === 'pass') return to(list, null, []);
       const data = await report(resort.id, { discipline: 'ski', level: 'any' }, lang), all = data.spots, fit = findSpots(q.place, q.kind ? all.filter((x) => x.kind === q.kind) : all);
       return fit.length === 1 ? to(`${home}/${fit[0]!.kind}/${fit[0]!.id}`, fit[0]!, [], spotText(data, fit[0]!, lang, now())) : to(list, null, fit);
+    },
+    /** What is known about one day at one resort, for a trip. A part that cannot be read is null and stops nothing else; `compareDays` in src/day.ts tells what changed since. Rejects for a resort or a day that does not exist. */
+    async day(q: DayQuestion): Promise<DayFacts & { text: string }> {
+      const found = findResorts(q.resort), lang = q.lang ?? 'en', r = RESORTS.find((x) => x.id === found[0]?.id);
+      if (found.length !== 1 || !r) throw new Error(found.length ? `which one: ${found.map((x) => x.name).join(', ')}` : 'unknown resort');
+      if (!isDay(q.date)) throw new Error('not a day: write YYYY-MM-DD');
+      const [live, copy, checked] = await Promise.all([
+        report(r.id, { discipline: 'ski', level: 'any' }, lang).catch(() => null),
+        read(r.id, 'bus', { discipline: 'ski', level: 'any' }, lang) as Promise<HandCopied>,
+        q.pages ? recheck([r.id], lang, 'transit').then((m) => m.get(r.id) ?? null, () => { o.signal?.throwIfAborted(); return null; }) : null,
+      ]);
+      const facts = dayFacts({ id: r.id, name: r.name, website: r.website }, q.date, now(), live, copy, checked);
+      return { ...facts, text: dayText(facts, lang) };
     },
     /** Do the official pages still say what was copied by hand? Can take minutes. Found once, it is kept for a day; asked meanwhile, it gives the same check. */
     async check(q: { resorts: string[]; lang?: Lang }): Promise<CheckAnswer> {

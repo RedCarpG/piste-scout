@@ -4,14 +4,16 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadCalendar } from './calendar.ts';
-import { findResorts } from './answer.ts';
+import { findResorts, isDay } from './answer.ts';
 import { askTwice, compare, pagesOf } from './check.ts';
 import type { Checked } from './check.ts';
 import { addDays, crowd, parisDay } from './crowd.ts';
 import type { CrowdLevel } from './crowd.ts';
 import { LEVELS as CROWD_LEVELS, logCrowd } from './crowdlog.ts';
+import { compareDays } from './day.ts';
+import type { DayFacts } from './day.ts';
 import { serve } from './serve.ts';
-import { answerCommand, linkCommand } from './cli-answer.ts';
+import { answerCommand, dayCommand, linkCommand } from './cli-answer.ts';
 import { SPOTS } from './spots.ts';
 import { append, cachedGetter, collect, crowdDays, crowdLevelText, crowdText, latest, loadTerrain, pisteRows, RESORTS } from './index.ts';
 import type { About, Discipline, Lang, Level, Resort, Rider, Snapshot, Sourced } from './index.ts';
@@ -28,6 +30,10 @@ piste-scout activities <resort ...>    what else there is to do
 piste-scout crowd <resort>             how busy the next 7 days may be
 piste-scout crowd <resort> --log quiet|medium|busy|peak [--date YYYY-MM-DD]
                                        note how it really was, to correct the estimate later
+piste-scout day <resort> --date YYYY-MM-DD
+                                       a day you plan: forecast, lifts, ski bus [--pages also asks the
+                                       official pages about the bus; --since FILE says what changed since
+                                       an earlier --json of this command, kept in that file]
 piste-scout check [resort ...]         do the official pages still say the timetables, prices
                                        and shops that were copied from them?
 piste-scout link <resort> [place]      address that opens the dashboard at a piste, lift, stop, shop ...
@@ -112,7 +118,7 @@ async function main(): Promise<void> {
   const { values: v, positionals } = parseArgs({
     allowPositionals: true,
     options: { discipline: { type: 'string' }, level: { type: 'string' }, all: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
-      lang: { type: 'string' }, log: { type: 'string' }, date: { type: 'string' }, kind: { type: 'string' }, port: { type: 'string' } },
+      lang: { type: 'string' }, log: { type: 'string' }, date: { type: 'string' }, kind: { type: 'string' }, since: { type: 'string' }, pages: { type: 'boolean' }, port: { type: 'string' } },
   });
   const [command, ...args] = positionals, c = await config();
   if (v.help || !command) { console.log(HELP); return; }
@@ -151,6 +157,18 @@ async function main(): Promise<void> {
       const day = new Date(`${d.date}T12:00:00Z`).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
       console.log(`  ${day.padEnd(14)}${crowdLevelText(d.level, lang).padEnd(8)}${d.reasons.map((x) => crowdText(x, lang)).join(lang === 'zh' ? '；' : '; ')}`);
     }
+  } else if (command === 'day') {
+    if (args.length !== 1 || !v.date || !isDay(v.date)) throw new UsageError('Name one resort and a day, for example: piste-scout day isola-2000 --date 2027-01-16');
+    const some = findResorts(args[0]!);
+    if (some.length > 1) throw new UsageError(`Which one? ${some.map((r) => r.id).join(', ')}`);
+    const r = some[0] ?? resort(args[0]!), found = await dayCommand({ resort: r.id, date: v.date, pages: v.pages, lang }, home, snapshot);
+    let past: { changes: { code: string; text: string }[]; told: DayFacts } | null = null;
+    if (v.since !== undefined) {
+      try { const had = JSON.parse(await readFile(v.since, 'utf8')) as DayFacts & { told?: DayFacts }; past = compareDays(had.told ?? had, found, lang); } catch (e) { throw new UsageError(`--since ${v.since}: ${e instanceof Error ? e.message : String(e)}`); }
+    }
+    if (v.json) console.log(JSON.stringify({ schema: 1, ...found, ...past }, null, 2));
+    else console.log([...(past ? [past.changes.length ? (lang === 'zh' ? '有变化：' : 'Changed:') : (lang === 'zh' ? '没有要紧的变化' : 'Nothing much has changed'), ...past.changes.map((c) => `- ${c.text}`), ''] : []), found.text].join('\n'));
+    if (!found.opening && !found.weather && !found.bus) process.exitCode = 1;
   } else if (command === 'check') {
     const ids = args.length ? args : Array.isArray(c.resorts) ? c.resorts.map(String) : RESORTS.map((r) => r.id);
     const now = new Date(), rs = [...new Map(ids.flatMap((x) => { const some = findResorts(x); return some.length ? some.map((p) => resort(p.id)) : [resort(x)]; }).map((r) => [r.id, r])).values()], pages = rs.map((r) => pagesOf(r.id, lang, now));
