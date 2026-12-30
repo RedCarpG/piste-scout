@@ -1184,7 +1184,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
    * Closed pistes get their names close up, or when pointed at.
    */
   /** Signs that stand beside their place and may move a little to stay visible. */
-  const stands = (kind) => kind === 'camera' || kind === 'halt';
+  const boarded = (kind) => kind === 'halt' || kind === 'service', stands = (kind) => kind === 'camera' || boarded(kind);
   function names(rest = false) {
     const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], count = new Map(), seen = camera_();
     rest ||= !held.size || seen === stood; stood = seen; signs = [];
@@ -1195,7 +1195,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       return { n, i, key, was: held.get(key), on: isOn(n), at: isAt(n) };
     });
     // A stop has one place, a number has its whole piste: the number moves.
-    const first = ({ n, on }) => (on ? 0 : n.letter || n.kind === 'halt' ? 1 : small && n.number ? 2 : 3);
+    const first = ({ n, on }) => (on ? 0 : n.letter || boarded(n.kind) ? 1 : small && n.number ? 2 : 3);
     all.sort((a, b) => first(a) - first(b) || !!b.was?.shown - !!a.was?.shown || a.i - b.i);
     const keep = new Map([...tags.children].map((e) => [e.dataset.key, e])), now = new Map(), out = [];
     for (const { n: item, key, was, on, at: over } of all) {
@@ -1246,7 +1246,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
         s.replaceChildren(); s.dataset.key = key; s.dataset.look = look;
         const mark = (c, words = '') => { const e = document.createElement('i'); e.className = c; e.textContent = words; s.append(e); };
         if (letter) mark('pin', letter); else if (number) mark(`number ${kind}`, number);
-        if (icon) mark(`${kind === 'halt' ? 'board' : 'ride'} ${icon}`); else if (!letter && !number) mark(`grade ${grade ?? ''}`);
+        if (icon) mark(`${boarded(kind) ? 'board' : 'ride'} ${icon}`); else if (!letter && !number) mark(`grade ${grade ?? ''}`);
         if (open) s.append(text);
       }
       s.className = [kind, on && 'on', over && 'over', lit_ && 'lit', open ? 'open' : 'bare', !shown && 'off'].filter(Boolean).join(' ');
@@ -1682,7 +1682,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     /** Brings these parts of lines, [{ id, from, to }], into the picture. */
     gather(parts) { const points = relief ? parts.filter((p) => lineOf(p.id)).flatMap((p) => partOf(lineOf(p.id), p.from, p.to)) : []; if (points.length) fly(frameOf(points, camera.from, camera.above, 3300)); },
     /** Goes to one place. */
-    visit(at) { if (relief) fly(frameOf([spot(at)], camera.from, camera.above, 3300)); },
+    /** `least`: metres to stay away. Shops of one village stand close together and need a nearer look than a stop. */
+    visit(at, least = 3300) { if (relief) fly(frameOf([spot(at)], camera.from, camera.above, least)); },
     home: () => { if (relief) fly(home()); },
     zoom: (k) => { if (!relief) return; const far = reach(camera.far * k), y = relief.ground(camera.x, camera.z); fly({ far, y: k < 1 ? y + ((camera.y - y) * far) / camera.far : camera.y }, 420); },
     turn: (degrees) => { if (relief) fly({ from: (flight?.to.from ?? camera.from) + degrees }, 420); },

@@ -99,10 +99,11 @@ body > .picklist.two { display: grid; }
 #when .demo a { display: inline-block; padding: 8px 0 8px 12px; color: var(--dim); pointer-events: auto; text-underline-offset: 4px; }
 #when .demo a.on { color: inherit; text-decoration: none; font-weight: 500; }
 #message { color: var(--gold); }
-/* The lift pass belongs to the whole resort, so it stands with its name. */
-#pass { display: flex; align-items: center; gap: 8px; min-height: 34px; margin-top: 6px; pointer-events: auto; color: var(--ink); text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 4px; }
-#pass[hidden] { display: none; }
-#pass:hover { text-decoration-color: currentColor; }
+/* What belongs to the whole resort stands with its name: the lift pass, rental, activities. */
+#doors { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 6px; }
+#doors button { display: flex; align-items: center; gap: 8px; min-height: 34px; pointer-events: auto; color: var(--ink); text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 4px; }
+#doors [hidden] { display: none; }
+#doors button:hover { text-decoration-color: currentColor; }
 #bar { position: absolute; z-index: 3; right: var(--edge); top: 32px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 14px; max-width: calc(100% - 2 * var(--edge) - 270px); align-items: center; }
 /* Switches look like switches: glass around the choices, the one that is on lit. */
 .tabs { display: flex; width: max-content; max-width: 100%; padding: 3px; border-radius: 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px rgb(from var(--drop) r g b / .4); }
@@ -155,8 +156,8 @@ body > .picklist.two { display: grid; }
 :is(#mode, #list)[inert] { translate: 24px; }
 :is(#run, #more, #bar, #moves, #hint)[inert] { translate: 0 14px; }
 #when { transition: opacity .4s, visibility .4s, color .4s, text-shadow .4s; }
-#pass { transition: opacity .4s, visibility .4s, scale .08s; }
-:is([data-bare=true], [data-shifting]) #pass { opacity: 0; visibility: hidden; }
+#doors { transition: opacity .4s, visibility .4s; }
+:is([data-bare=true], [data-shifting]) #doors { opacity: 0; visibility: hidden; }
 [data-bare=true] #when:has(.demo) { color: transparent; text-shadow: none; }
 [data-bare=true] #when:not(:has(.demo)) { opacity: 0; visibility: hidden; }
 [data-bare=true] #when .demo::before { content: none; }
@@ -170,7 +171,7 @@ body > .picklist.two { display: grid; }
 .wide :is(#scene > header, #live), [data-bare=true] #camera { position: fixed; }
 [data-bare=true] #run { position: fixed; bottom: 14px; width: auto; max-width: 400px; padding: 12px 18px 14px; border-radius: 10px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair); }
 [data-bare=true] #run :is(.go, .shades) { display: none; }
-@media (prefers-reduced-motion: reduce) { #key, #mode, #list, #run, #bar, #resort, #message, #hint, #moves, #more, .fold, #when, #pass, #scene::after, #shift, #camera, #live, #stats, main { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #key, #mode, #list, #run, #bar, #resort, #message, #hint, #moves, #more, .fold, #when, #doors, #scene::after, #shift, #camera, #live, #stats, main { transition: none; } }
 
 /* --head: where the lines under the resort's name end, set by app.js. A notice or the word that this is a demo moves the key down. */
 #key, #fold-key { --top: 128px; }
@@ -323,9 +324,11 @@ body > .picklist.two { display: grid; }
 .board::before { content: ""; position: absolute; inset: 3px; background: var(--board-ink); mask: var(--sign) center / contain no-repeat; }
 .board.bus { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.200 3.200h11.600v9.300H3.200zM3.200 8.200h11.600M5.600 12.700v2M12.400 12.700v2'/%3E%3Ccircle cx='6' cy='10.4' r='.6'/%3E%3Ccircle cx='12' cy='10.4' r='.6'/%3E%3C/svg%3E"); }
 .board.pass { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.500 4.500h13v2.700a1.900 1.900 0 0 0 0 3.600v2.700h-13v-2.700a1.900 1.900 0 0 0 0-3.600zM11 7.200v.2M11 10.600v.2'/%3E%3C/svg%3E"); }
+.board.rental { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 16V4.500a2 2 0 0 1 2-2M11.500 16V4.500a2 2 0 0 1 2-2M3 10.500h4M9.500 10.500h4'/%3E%3C/svg%3E"); }
+.board.fun { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 7.500h10.500M4.500 7.500v5M10.500 7.500v5M2 12.500h11a2.800 2.800 0 0 0 2.800-2.800V7.500'/%3E%3C/svg%3E"); }
 .board.train { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2.500h10v9.500a1.500 1.500 0 0 1-1.500 1.500h-7A1.500 1.500 0 0 1 4 12zM4 7.800h10M6.500 13.500 4.800 16M11.500 13.500l1.700 2.500'/%3E%3Ccircle cx='6.6' cy='10.6' r='.6'/%3E%3Ccircle cx='11.4' cy='10.6' r='.6'/%3E%3C/svg%3E"); }
-#tags span.halt { gap: 6px; padding: 0; }
-#tags span.halt:is(.on, .over) { padding: 0 10px 0 4px; }
+#tags span:is(.halt, .service) { gap: 6px; padding: 0; }
+#tags span:is(.halt, .service):is(.on, .over) { padding: 0 10px 0 4px; }
 /* The signpost to the town outside the map is the only name on glass: it belongs to the edge of the picture, not to the mountain. */
 /* A small window beside a sign on the map. */
 #live { position: absolute; z-index: 4; left: 0; top: 0; width: 340px; max-width: calc(100% - 16px); padding: 12px 14px 10px; border-radius: 10px; background: var(--glass); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px rgb(from var(--drop) r g b / .4); }
@@ -375,6 +378,18 @@ body > .picklist.two { display: grid; }
 #live .lines li { padding: 6px 0; border-top: 1px solid var(--hair); line-height: 1.4; }
 #live .lines a { color: var(--ink); font-weight: 500; text-underline-offset: 4px; text-decoration-color: var(--dim); }
 #live .lines small { display: block; color: var(--dim); font-size: 14px; }
+/* Shops and things to do: a long list, which scrolls while its heading stays. */
+#live.offers { width: 340px; }
+#live.offers .lines { margin-top: 6px; }
+@media (min-width: 761px) { #live.offers:not([hidden]) { display: flex; flex-direction: column; max-height: min(600px, calc(100% - 172px)); } #live.offers > * { flex: none; } #live.offers .lines { flex: 0 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; margin-inline: -14px -10px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--hair); } }
+#live.offers .lines li { margin: 0 -8px; padding: 6px 8px; }
+#live.offers .lines li.on { background: var(--soft); border-radius: 7px; }
+#live.offers .lines div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+#live.offers .lines :is(button, span) { color: var(--ink); font-weight: 500; text-align: left; }
+#live.offers .lines button { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--dim); }
+#live.offers .lines button:hover { text-decoration-color: currentColor; }
+#live.offers .lines a { flex: none; font-size: 14px; font-weight: 400; color: var(--dim); }
+#live.offers .lines small { text-wrap: pretty; }
 #live .note { margin-top: 4px; font-size: 13px; line-height: 1.4; }
 /* A photo of the place. It keeps its room while it loads, then fades in; wide and tall ones are cut to the same shape, and a click opens the whole picture. */
 .photo { margin: 10px 0 4px; max-width: 360px; }
@@ -608,7 +623,7 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
   #resort { font-size: 32px; }
   #resort .pick > button::after { width: 8px; height: 8px; margin: 0 5px 5px 3px; }
   #when, #message { font-size: 14px; }
-  #pass { min-height: 44px; margin-top: 0; padding-right: 10px; font-size: 14px; }
+  #doors { gap: 0 16px; margin-top: 0; } #doors button { min-height: 44px; font-size: 14px; }
   #when span { display: block; }
   #when span::before { content: none; }
   #when small { display: block; }
@@ -639,6 +654,7 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
   #list li button { min-height: 48px; }
   #live, #live.travel { width: 300px; }
   #live.fares { width: 340px; }
+  #sheet-body > #live.offers { width: auto; } #live.offers .lines li { padding: 2px 8px 10px; } #live.offers .lines :is(button, a) { min-height: 44px; }
   #live .days-of button { min-height: 46px; }
   #live .lines a { display: inline-flex; align-items: center; min-height: 32px; }
   #live summary { min-height: 44px; }

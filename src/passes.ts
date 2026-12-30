@@ -1,4 +1,5 @@
 import { parisDay } from './crowd.ts';
+import { expired } from './fresh.ts';
 import type { Lang } from './text.ts';
 
 /** Copied by hand from the price lists and shops of the lift companies for the winter of 2026-27, see DATA.md. Nothing here is live. */
@@ -225,7 +226,7 @@ export function passes(resort: string, lang: Lang, now = new Date()) {
   if (!s) return null;
   const today = parisDay(now), r = s.rates.find((x) => today >= x.from && today <= x.to);
   return {
-    checked: PASSES_CHECKED, name: s.name, covers: s.covers?.[lang] ?? null, shop: s.shop, list: s.list,
+    checked: PASSES_CHECKED, expired: expired(PASSES_CHECKED, 'pass', now), name: s.name, covers: s.covers?.[lang] ?? null, shop: s.shop, list: s.list,
     ages: s.ages.map(([group, years]) => ({ group: group[lang], years: years.replaceAll('-', '\u2060–\u2060') })),
     rates: r ? { to: r.dated ? r.to : null, rows: r.rows.map(([name, prices]) => ({ name: name[lang], prices: prices.map(priceText) })) } : null,
     steps: s.steps.map((x) => x[lang]),

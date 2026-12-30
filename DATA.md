@@ -29,6 +29,10 @@ Bus and train times in `src/transit.ts` are facts copied by hand, on 24 December
 
 Lift pass prices and the ways to buy in `src/passes.ts` are facts copied by hand, on 25 December 2026, from the pages of the lift companies: [Isola 2000](https://isola2000.com/en/ski-pass/), [Auron](https://www.auron-skipass.com/fr/), [Valberg](https://www.valberg.com/app/uploads/2024/03/valberg-tarifs-forfaits-hiver26-27-2.pdf), [Serre Chevalier](https://www.serrechevalier-pass.com/fr/grille-tarifaire), [Chamonix](https://domaineschamonix.montblancnaturalresort.com/en/ticketing/chamonix-lepass) and [Les Houches](https://leshouches.montblancnaturalresort.com/en/ticketing/houches-saint-gervais-pass). For the ten resorts added later the price list behind each card is its source (`list` in that file). The age groups of Courchevel were not on its page.
 
+Shops that rent and things to do in `src/services.ts` are facts copied by hand, on 30 December 2026, from the pages of the tourist office of [Isola 2000](https://isola2000.com/annuaire/boutiques-hiver/location-de-materiels-de-glisse/); the words are our own. Their places come from the listings of the tourist offices of [Nice Côte d'Azur](https://www.explorenicecotedazur.com/) and the [Côte d'Azur](https://cotedazurfrance.fr/), the chapel from OpenStreetMap. Where no page gives a place, or two differ, there is none. Prices are not copied.
+
+How long each of these copies counts as up to date is in `src/fresh.ts`.
+
 For the Aiguille du Midi the prices come from the page of the [tourist office](https://en.chamonix.com/activities/practical-information-about-the-lifts/aiguille-du-midi-cable-car), and the bus lines at Chamonix Sud from the winter guide of the valley, both read on 25 December 2026.
 
 The `.json` and `.scene.gz` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL.

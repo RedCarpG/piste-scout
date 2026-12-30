@@ -1,4 +1,5 @@
 import { addDays, isPublicHoliday, parisDay } from './crowd.ts';
+import { expired } from './fresh.ts';
 import type { Lang } from './text.ts';
 import type { LonLat } from './types.ts';
 
@@ -166,7 +167,7 @@ export function transit(resort: string, lang: Lang, now = new Date()) {
     return { date: d.date, holiday: d.holiday, out: runs ? b.out(d) : [], back: runs ? b.back(d) : [], bookable: bookable(d.date, now) };
   }) : [];
   return {
-    checked: CHECKED,
+    checked: CHECKED, expired: expired(CHECKED, 'transit', now),
     bus: b && { name: b.name, city: lang === 'zh' ? '尼斯' : 'Nice', minutes: b.minutes, single: b.single, both: b.both, book: b.book, timetable: b.timetable, town: b.town, airport: b.airport, ways: b.ways.map((w) => w[lang]), from: b.from, to: b.to, days },
     halts: t.halts.map(({ lines, part = null, ...h }) => ({ ...h, part, lines: lines.map((l) => ({ name: l.name[lang], url: l.url, text: (typeof l.text === 'function' ? l.text(today) : l.text)[lang] })) })),
   };
