@@ -15,6 +15,7 @@ piste-scout pass <resort ...>
 piste-scout rental <resort ...>
 piste-scout activities <resort ...>
 piste-scout check [resort ...]
+piste-scout link <resort> [place] [--kind <kind>]
 ```
 
 Several resorts at once compare them. `--lang en|zh` sets the language, `--json` prints the `Answer` described below.
@@ -44,6 +45,7 @@ console.log(a.text);
 | `piste-scout/store` | `fileStore(folder)`; any object with `getItem` and `setItem`, such as `localStorage`, works too |
 | `piste-scout/check` | `check`, `pagesOf`, see below |
 | `piste-scout/copied` | the hand-copied data: `copied(resort, lang)`, `viewOf(file)` |
+| `piste-scout/spots` | `findSpots`, `SPOTS` |
 | `piste-scout/resorts` | `RESORTS` |
 | `piste-scout` | all of these and the parts they are made of |
 
@@ -63,6 +65,30 @@ please keep it that way, the sources are free. `max` (4) is the most resorts rea
 `{ resort, transit, pass, services }`, copied by hand, each with `checked` (the day) and `expired`. `services` has `rental` and `activities`, and a word on each list where one is needed: `rentalNote` and `note`. An activity may have a `photo` (`src`, `page`, `author`, `year`, `licence`); show it only with its author and licence.
 
 Give `discipline` or `level` only when the person said so: the pistes are then sorted by how they suit them, else by colour.
+
+## Open the dashboard at a place
+
+What comes after `#` in the address says what to show. It works on the public website and on a dashboard of your own
+(`piste-scout serve`), and nothing has to be installed for it:
+
+| Address ends with | Shows |
+|---|---|
+| `#isola-2000` | the resort |
+| `#isola-2000/piste/avenue` | a piste, and in the same way `lift`, `entrance`, `stop` (bus and train), `rental`, `activity`, `camera` |
+| `#isola-2000/rental`, `/activity`, `/pass` | the whole list of shops or activities, or the lift passes |
+
+While the page is open, a new `#…` goes there without loading the page again: in a frame, set the address to the same page
+with another `#…`. The page takes it out of the address once it has read it, so the same link works twice. A resort that is
+not here is ignored; a place that is not here opens the resort and says so.
+
+`scout.locate({ resort, place?, kind?, lang? })` finds the link for a name: `{ resort, resorts, spot, spots, hash, url }`.
+`url` is on the public website; for another dashboard, put `hash` behind its address. A name is matched whole or by whole
+words. When several fit, `spot` is null and `spots` has them all: ask which one is meant. When none fits, `spots` is empty.
+Both times `hash` still leads to the resort. Every report has all its places in `spots`: `{ kind, id, name, ref }`. An `id` is
+the same in every language, but it is made from the name, so it changes when a source renames the place.
+
+`piste-scout link isola-2000 avenue` prints the address, and with `--json` the object above. It exits with 1 when not exactly
+one place fits.
 
 ## Do the copies still hold?
 

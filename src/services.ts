@@ -5,6 +5,7 @@ import { photos } from './photos.ts';
 import { NICE } from './services/nice.ts';
 import { SAVOIE } from './services/savoie.ts';
 import { SOUTH } from './services/south.ts';
+import { slug } from './spots.ts';
 import type { Lang } from './text.ts';
 
 export type { ServiceKind } from './services/entry.ts';
@@ -19,7 +20,7 @@ export function services(resort: string, lang: Lang, now = new Date()) {
   const s = SERVICES[resort];
   if (!s) return null;
   const shots = photos(resort);
-  /** `photo` is only there for the few that have one on Wikimedia Commons. */
-  const list = (all: Entry[]) => all.map(({ name, text, ...rest }) => { const photo = shots[`!${typeof name === 'string' ? name : name.en}`]; return { name: typeof name === 'string' ? name : name[lang], ...rest, text: text[lang], ...(photo ? { photo } : {}) }; });
+  /** `id` is the same in every language. `photo` is only there for the few that have one on Wikimedia Commons. */
+  const list = (all: Entry[]) => all.map(({ name, text, ...rest }) => { const photo = shots[`!${typeof name === 'string' ? name : name.en}`]; return { id: slug(typeof name === 'string' ? name : name.en), name: typeof name === 'string' ? name : name[lang], ...rest, text: text[lang], ...(photo ? { photo } : {}) }; });
   return { checked: SERVICES_CHECKED, expired: expired(SERVICES_CHECKED, 'services', now), rental: list(s.rental), activities: list(s.activities), note: s.note?.[lang] ?? null, rentalNote: s.rentalNote?.[lang] ?? null };
 }

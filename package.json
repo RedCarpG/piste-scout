@@ -18,6 +18,7 @@
     "./site": "./src/site.ts",
     "./copied": "./src/copied.ts",
     "./check": "./src/check.ts",
+    "./spots": "./src/spots.ts",
     "./resorts": "./src/resorts.ts"
   },
   "files": [

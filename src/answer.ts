@@ -10,6 +10,8 @@ import { createRecheck } from './recheck.ts';
 import { RESORTS } from './resorts.ts';
 import { answerText, checkedText } from './say.ts';
 import { site } from './site.ts';
+import { findSpots, plain } from './spots.ts';
+import type { Spot, SpotKind } from './spots.ts';
 import type { Store } from './site.ts';
 import type { Lang } from './text.ts';
 import type { Resort } from './types.ts';
@@ -48,6 +50,24 @@ export interface Answer {
 }
 /** `checked.at` says when the pages were asked: up to a day ago. */
 export interface CheckAnswer { lang: Lang; resorts: (Place & { checked: Checked; text: string })[]; unknown: string[]; left: Place[]; text: string }
+export interface Wanted {
+  /** Id or name of one resort. */
+  resort: string;
+  /** What to show there, by its name in either language of the page or its id; without it the whole resort. */
+  place?: string;
+  /** Narrows `place` down. By itself `pass`, `rental` or `activity` opens that list. */
+  kind?: SpotKind | 'pass';
+  lang?: Lang;
+}
+export interface Shown {
+  /** Null when the name is not here or stands for several, which are then in `resorts`. */
+  resort: Place | null; resorts: Place[];
+  spot: Spot | null;
+  /** When not exactly one place fits: those that do, or none. */
+  spots: Spot[];
+  /** Opens a page of Piste Scout there: put it behind the address of any of them. `url` is the public one. */
+  hash: string; url: string;
+}
 export interface ScoutOptions {
   store: Store; fetch?: typeof fetch; now?: () => number;
   /** The most resorts read for one question, to go easy on the sources. */
@@ -63,7 +83,6 @@ export interface ScoutOptions {
 const place = (r: Resort): Place => ({ id: r.id, name: r.name, group: r.shared?.name ?? '' });
 const texts = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === 'string');
 const isPage = (x: unknown): x is Page => { const p = x as Partial<Page> | null; return !!p && typeof p === 'object' && typeof p.url === 'string' && URL.canParse(p.url) && texts(p.what) && texts(p.values) && (p.said === undefined || texts(p.said)) && (p.hash === undefined || typeof p.hash === 'string'); };
-const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** By id or name, then by valley, then by whole words that only one name has. Never a guess: "Val" finds nothing. */
 export function findResorts(said: string, all: readonly Place[] = RESORTS.map(place)): Place[] {
@@ -143,6 +162,16 @@ export function createScout(o: ScoutOptions) {
         text.push(zh ? `适不适合是按${who}和雪道坡度估的，界限是暂定的。` : `Advice is for ${who}, from the slope of each piste. The limits are provisional.`);
       }
       return { about, lang, resorts, unknown, left, text: text.join('\n\n') };
+    },
+    /** Where on the page something is. The link leads to the resort alone while `spot` is null. */
+    async locate(q: Wanted): Promise<Shown> {
+      const resorts = findResorts(q.resort), resort = resorts.length === 1 ? resorts[0]! : null, lang = q.lang ?? 'en';
+      const to = (hash: string, spot: Spot | null, spots: Spot[]): Shown => ({ resort, resorts, spot, spots, hash, url: SITE + hash });
+      if (!resort) return to('', null, []);
+      const home = `#${resort.id}`, list = q.kind === 'pass' || q.kind === 'rental' || q.kind === 'activity' ? `${home}/${q.kind}` : home;
+      if (!q.place?.trim() || q.kind === 'pass') return to(list, null, []);
+      const all = (await report(resort.id, { discipline: 'ski', level: 'any' }, lang)).spots, fit = findSpots(q.place, q.kind ? all.filter((x) => x.kind === q.kind) : all);
+      return fit.length === 1 ? to(`${home}/${fit[0]!.kind}/${fit[0]!.id}`, fit[0]!, []) : to(list, null, fit);
     },
     /** Do the official pages still say what was copied by hand? Can take minutes. Found once, it is kept for a day; asked meanwhile, it gives the same check. */
     async check(q: { resorts: string[]; lang?: Lang }): Promise<CheckAnswer> {

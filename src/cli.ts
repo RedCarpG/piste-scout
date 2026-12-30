@@ -11,7 +11,8 @@ import { addDays, crowd, parisDay } from './crowd.ts';
 import type { CrowdLevel } from './crowd.ts';
 import { LEVELS as CROWD_LEVELS, logCrowd } from './crowdlog.ts';
 import { serve } from './serve.ts';
-import { answerCommand } from './cli-answer.ts';
+import { answerCommand, linkCommand } from './cli-answer.ts';
+import { SPOTS } from './spots.ts';
 import { append, cachedGetter, collect, crowdDays, crowdLevelText, crowdText, latest, loadTerrain, pisteRows, RESORTS } from './index.ts';
 import type { About, Discipline, Lang, Level, Resort, Rider, Snapshot, Sourced } from './index.ts';
 import { isRunning } from './report.ts';
@@ -29,6 +30,8 @@ piste-scout crowd <resort> --log quiet|medium|busy|peak [--date YYYY-MM-DD]
                                        note how it really was, to correct the estimate later
 piste-scout check [resort ...]         do the official pages still say the timetables, prices
                                        and shops that were copied from them?
+piste-scout link <resort> [place]      address that opens the dashboard at a piste, lift, stop, shop ...
+                                       [--kind piste|lift|entrance|stop|rental|activity|camera|pass]
 piste-scout serve [--port 8765]        dashboard in your browser
 
   --discipline snowboard|ski   --level beginner|intermediate|advanced
@@ -109,7 +112,7 @@ async function main(): Promise<void> {
   const { values: v, positionals } = parseArgs({
     allowPositionals: true,
     options: { discipline: { type: 'string' }, level: { type: 'string' }, all: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
-      lang: { type: 'string' }, log: { type: 'string' }, date: { type: 'string' }, port: { type: 'string' } },
+      lang: { type: 'string' }, log: { type: 'string' }, date: { type: 'string' }, kind: { type: 'string' }, port: { type: 'string' } },
   });
   const [command, ...args] = positionals, c = await config();
   if (v.help || !command) { console.log(HELP); return; }
@@ -155,6 +158,15 @@ async function main(): Promise<void> {
     const answers = await askTwice(pages.flat(), now), done = rs.map((r, i) => ({ resort: r.id, ...compare(pages[i]!, answers, lang, now) }));
     if (v.json) console.log(JSON.stringify(done, null, 2));
     else rs.forEach((r, i) => printChecked(r, done[i]!, lang));
+  } else if (command === 'link') {
+    if (!args.length) throw new UsageError('Name a resort, for example: piste-scout link isola-2000 lombarde');
+    const s = await linkCommand({ resort: args[0]!, place: args.slice(1).join(' '), kind: v.kind === undefined ? undefined : choice('kind', v.kind, [...SPOTS, 'pass'] as const), lang }, home, snapshot);
+    if (!s.resort) throw new UsageError(s.resorts.length ? `Which one? ${s.resorts.map((r) => r.id).join(', ')}` : `Unknown resort "${args[0]}". Known: ${RESORTS.map((r) => r.id).join(', ')}`);
+    const found = args.length < 2 || v.kind === 'pass' || !!s.spot;
+    if (v.json) console.log(JSON.stringify(s, null, 2));
+    else if (found) console.log(s.url);
+    else console.error(s.spots.length ? `Which one?\n${s.spots.map((x) => `  --kind ${x.kind} ${x.id}   ${x.name}`).join('\n')}` : `Nothing on the map of ${s.resort.name} has that name.`);
+    if (!found) process.exitCode = 1;
   } else if (command === 'serve') {
     const port = Number(v.port ?? 8765);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new UsageError('--port must be a number from 1 to 65535');
