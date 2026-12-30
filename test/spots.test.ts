@@ -60,6 +60,9 @@ test('locate: says what is known about the place, and what is not', async (c) =>
   assert.match(await say('isoglisse'), /P1 停车场.*https:.*\n资料 .*核对的/);
   assert.equal(await say('nothing'), '');
   mock.timers.setTime(Date.parse('2026-12-26T07:00:00Z'));
+  assert.match(await say('levant'), /开没开不知道（open-piste and LiftRadar 这次没读到）/);
+  // Saved today, but the resort wrote it days ago.
+  (routes['status/'] as { at: number }).at = Date.now();
   assert.match(await say('levant'), /旧清单里写的是没开，不是今天的情况.*\n.*超过一天/);
 });
 test('page: every kind of link is handled', async () => {
