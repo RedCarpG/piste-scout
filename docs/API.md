@@ -74,7 +74,8 @@ const found = await check(pagesOf('isola-2000', 'en'), { lang: 'en' });
 
 `check(pages, { lang?, now?, fetcher?, signal?, pause? })` reads the official pages behind the timetables, prices, shops and
 activities of a resort and compares them with the copy. It needs no AI, writes nothing and corrects nothing. A resort has
-up to a few dozen pages; those of one website are read one after the other, a second apart. So run it when somebody asks,
+from a few pages to a hundred; those of one website are read one after the other, a second apart, so the largest take about
+two minutes. Run it when somebody asks,
 keep the result (a day is a good time), and do not put it on a timer. It rejects only when `signal` stops it. An older
 copy of this code asks the right pages when it takes `pages` from the file on the website.
 
@@ -97,7 +98,7 @@ words, `reason` a fixed word for programs, `values` the prices (`€49.00`), tim
 | `unsure` | Read, but nothing to compare | unchanged |
 
 The command line does the same: `piste-scout check isola-2000`, with `--json` a list of these, each with its `resort`.
-It names every resort when you name none, about 90 pages.
+It takes every resort when you name none: over 600 pages, two to three minutes.
 
 ## Files on the website
 
