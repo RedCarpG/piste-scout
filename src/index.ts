@@ -21,5 +21,8 @@ export { services } from './services.ts';
 export type { ServiceKind } from './services.ts';
 export { expired } from './fresh.ts';
 export { transit } from './transit.ts';
+export { ABOUT, createScout, findResorts } from './answer.ts';
+export type { About, Answer, HandCopied, Question, ResortAnswer, Scout, ScoutOptions } from './answer.ts';
+export { fileStore } from './store.ts';
 export { crowdLevelText, crowdText, fitText } from './text.ts';
 export type { Lang } from './text.ts';
