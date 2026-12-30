@@ -16,7 +16,7 @@ test('services: every entry has words in both languages, a secure link, and a pl
       assert.ok(x.name && x.text && zh[k][i]!.name && zh[k][i]!.text !== x.text, x.name);
       assert.match(x.url, /^https:\/\//);
       assert.doesNotMatch(x.text + zh[k][i]!.text, /€/, 'prices are not copied');
-      if (x.at) assert.ok(Math.hypot((x.at[0] - r.lon) * 79, (x.at[1] - r.lat) * 111) < (r.id === 'serre-chevalier' ? 12 : 5), x.name); // that valley is long
+      if (x.at) assert.ok(Math.hypot((x.at[0] - r.lon) * 79, (x.at[1] - r.lat) * 111) < (r.id === 'serre-chevalier' ? 12 : r.id === 'aiguille-du-midi' ? 6 : 5), x.name); // a long valley, and a town far below its summit
     }
   }
   const s = services('isola-2000', 'en')!;

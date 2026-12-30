@@ -1,4 +1,5 @@
 import { expired } from './fresh.ts';
+import { CHAMONIX } from './services/chamonix.ts';
 import type { Entry, Services } from './services/entry.ts';
 import { NICE } from './services/nice.ts';
 import { SOUTH } from './services/south.ts';
@@ -9,7 +10,7 @@ export type { ServiceKind } from './services/entry.ts';
 /** Shops that rent boards and skis, and what else there is to do. Copied by hand from the pages of the tourist offices, see DATA.md. Nothing here is live. */
 export const SERVICES_CHECKED = '2026-12-30';
 
-const SERVICES: Record<string, Services> = { ...NICE, ...SOUTH };
+const SERVICES: Record<string, Services> = { ...NICE, ...SOUTH, ...CHAMONIX };
 
 /** Where to rent, and what to do beside skiing. Null for a resort where nobody has looked yet. */
 export function services(resort: string, lang: Lang, now = new Date()) {

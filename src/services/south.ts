@@ -1,7 +1,8 @@
-import { rents, thing } from './entry.ts';
+import { rents, shop, thing } from './entry.ts';
 import type { Services } from './entry.ts';
 
 const SERRE = 'https://www.serre-chevalier.com/en/', SHOP = `${SERRE}resort/practice/shops-and-services/`, DO = `${SERRE}activities/`;
+const VARS = 'https://www.vars.com/fr/offres/', VARS_DO = 'https://www.vars.com/fr/activites-et-experiences/', RISOUL = 'https://www.risoul.com/', PSV = 'https://www.paysdesecrins.com/fiche/';
 
 /** The southern Alps. */
 export const SOUTH: Record<string, Services> = {
@@ -69,5 +70,90 @@ export const SOUTH: Record<string, Services> = {
       thing('games', '保龄球馆', 'Bowling and games', [6.628862, 44.904201], `${SERRE}go-out/restaurants/bowling-bar-games-room`, { zh: 'Briançon，Grande Boucle 购物中心，全年每天。6 条球道、台球、游戏机', en: 'Briançon, shopping centre Grande Boucle, daily all year. Six lanes, billiards, video games' }),
     ],
     note: { zh: '山谷长 13 公里，先看清是哪个村。', en: 'The valley is 13 km long, so check which village it is.' },
+  },
+  'vars': {
+    // All in Les Claux.
+    rental: [
+      rents('La Godille Netski', [6.680331, 44.571585], `${VARS}la-godille-netski-vars-fr-6701240/`, '114 Cours Brayer', null, '04-11', ['shoes', 'sledges']),
+      rents('Orain Sport Skiset', [6.680278, 44.573103], `${VARS}orain-sport-skiset-vars-fr-6701209/`, '128 Cours Fontanarosa', null, '04-11', ['touring', 'nordic', 'shoes', 'sledges']),
+      rents('Dominique Sport', [6.680492, 44.573197], `${VARS}dominique-sport-vars-fr-6701165/`, 'Le Seignon', null, '04-15', ['touring', 'shoes', 'sledges']),
+      rents('Intersport Centre Vars', [6.680781, 44.573306], `${VARS}intersport-centre-vars-vars-fr-6701132/`, '56 Cours Fontanarosa', null, '04-11', ['shoes', 'sledges', 'scoot']),
+      shop('Avalanche Ski Shop', [6.680926, 44.573407], `${VARS}avalanche-ski-shop-vars-fr-6701157/`, '56 Cours Fontanarosa。全年开，官网没写几点。也租登山滑雪板、雪鞋、雪橇、滑雪服和雪崩安全装备', '56 Cours Fontanarosa. Open all year, its page gives no hours. Also touring skis, snowshoes, sledges, ski clothing and avalanche gear'),
+      rents('Gliss Center', [6.68143, 44.573503], `${VARS}gliss-center-vars-fr-6701206/`, 'Résidence Centre Vars', null, '04-11', ['shoes', 'sledges']),
+      rents('La Charpenterie, Sport 2000', [6.682717, 44.569942], `${VARS}la-charpenterie-sport-2000-vars-fr-6701161/`, '85 Cours Rohner', null, '04-15', ['touring', 'shoes', 'sledges', 'beacon']),
+      rents('Intersport Point Show', [6.68238, 44.569383], `${VARS}intersport-point-show-vars-fr-6701239/`, { zh: 'Point Show 商场，雪道脚下，对着 Sibières 缆车', en: 'Shopping centre Point Show, at the foot of the pistes by the chairlift Sibières' }, null, '04-11', ['touring', 'shoes', 'sledges', 'beacon']),
+      rents('L’Eterlou Sport', [6.683286, 44.569386], `${VARS}leterlou-sport-vars-fr-6701230/`, { zh: 'Cours Rohner，Point Show 旁边', en: 'Cours Rohner, by Point Show' }, false, null, ['touring', 'nordic', 'shoes', 'sledges', 'scoot', 'beacon']),
+      rents('La Charpenterie, Les Marmottons', [6.685404, 44.567691], `${VARS}la-charpenterie-sport-les-marmottons-vars-fr-6701192/`, 'Résidence Les Marmottons', null, '04-15', ['touring', 'shoes', 'sledges', 'scoot', 'beacon']),
+    ],
+    activities: [
+      thing('sledging', '轨道雪橇 Luge du Caribou', 'Rail sledge Luge du Caribou', [6.684755, 44.566144], `${VARS}luge-sur-rail-du-caribou-vars-fr-6868565/`, { zh: '1,027 米，3 岁起。每天 10:30–18:30，到 4 月 11 日', en: '1,027 m, from age 3. Daily 10:30–18:30, until 11 April' }),
+      thing('sledging', '雪橇场 Le Fournet', 'Sledging area at Le Fournet', null, `${VARS_DO}les-activites-station/luge-2/`, { zh: '免费，雪季里每天', en: 'Free, daily in the season' }),
+      thing('sledging', '长雪橇列车 Snake Gliss', 'Snake Gliss, a train of sledges', [6.679215, 44.572433], `${VARS}snake-gliss-vars-vars-fr-6862461/`, { zh: '身高 1.2 米起。每天，到 4 月 11 日', en: 'For riders at least 1.20 m tall. Daily until 11 April' }),
+      thing('karting', '雪地卡丁车 Mountain Kart', 'Mountain karts', null, `${VARS_DO}les-activites-station/vars-mountain-kart/`, { zh: '2.9 公里下坡。每天 16:15 在 Chabrières 缆车脚下集合，到 4 月 11 日。不能穿雪靴，头盔有', en: '2.9 km downhill. Meet daily at 16:15 at the foot of the lift Chabrières, until 11 April. No ski boots; helmets are lent' }),
+      thing('snowmobile', '儿童雪地摩托', 'Snowmobiles for children', [6.685513, 44.566548], `${VARS}scoot-paradize-manege-des-neiges-vars-fr-6872639/`, { zh: 'Le Fournet，4 到 13 岁，不用预订。每天，到 3 月 19 日', en: 'Le Fournet, ages 4 to 13, no booking. Daily until 19 March' }),
+      thing('dog-sled', '狗拉雪橇 Mush and Co', 'Dog sledding, Mush and Co', [6.671194, 44.592622], `${VARS}mush-and-co-vars-fr-6870781/`, { zh: 'Sainte-Marie 缆车上站，要预订', en: 'At the top of the chairlift Sainte-Marie. Book ahead' }),
+      thing('snowshoe', '步行和雪鞋路线', 'Walks and snowshoe routes', null, `${VARS_DO}les-activites-de-lhiver/activites-outdoor-fun-et-insolites/balade-pietons-raquettes/`, { zh: '20 条有标记的路线，共 50 多公里', en: '20 marked routes, more than 50 km' }),
+      thing('pool', '露天温水泳池', 'Heated outdoor pool', [6.682402, 44.569047], `${VARS}piscine-vars-fr-6868543/`, { zh: 'Point Show。每天 13:30–19:00，关门前 45 分钟停止入场，到 4 月 11 日', en: 'Point Show. Daily 13:30–19:00, last entry 45 min before closing, until 11 April' }),
+      thing('spa', '水疗', 'Spas', null, `${VARS_DO}les-activites-de-lhiver/activites-outdoor-fun-et-insolites/bien-etre/`, { zh: '几家酒店里有，官网列了名单', en: 'In several hotels, listed on the page' }),
+    ],
+    note: { zh: '店铺都在 Les Claux。官网没找到溜冰场和电影院。', en: 'The shops are all in Les Claux. We found no ice rink or cinema on the official pages.' },
+  },
+  'risoul': {
+    // All in the resort, Risoul 1850.
+    rental: [
+      rents('Sport 2000 Le Chalet du Skieur', [6.63493, 44.622926], `${RISOUL}risoul/sport-2000-le-chalet-du-skieur.html`, 'Rue Principale', false, null, ['scoot']),
+      rents('Skimium Catinat Sports', [6.634737, 44.623239], `${RISOUL}risoul/skimium-catinat-sports.html`, 'Rue Principale', false, null),
+      rents('Intersport Simond', [6.63494, 44.622269], `${RISOUL}risoul/intersport-simond.html`, 'Rue Principale', false, null),
+      rents('Bernard Sports Précision Ski', [6.634801, 44.622368], `${RISOUL}risoul/bernard-sports-precision-ski-risoul.html`, { zh: '114 rue de la Forêt Blanche，Le Valbel 还有一家', en: '114 rue de la Forêt Blanche, with a second shop at Le Valbel' }, '8:30–19:00', null),
+      rents('Loca’ski', [6.63434, 44.622025], `${RISOUL}risoul/locaski.html`, '146 rue de la Forêt Blanche', '8:15–19:15', null, ['shoes', 'sledges', 'scoot']),
+      shop('Gliss Concept, Ski Republic', [6.634039, 44.622116], `${RISOUL}risoul/gliss-concept-ski-republic.html`, '17 Les Gentianes。每天开，官网没写几点。也租登山滑雪板', '17 Les Gentianes. Daily, its page gives no hours. Also touring skis'),
+      rents('Risoul Sports', [6.634372, 44.621847], `${RISOUL}risoul/risoul-sports.html`, 'Le Valbel', false, null, ['touring']),
+      rents('Skiset Evasion Sports', [6.634032, 44.621787], `${RISOUL}risoul/skiset-evasion-sports.html`, { zh: '雪道脚下，Le Valbel', en: 'At the foot of the pistes, Le Valbel' }, '8:45–18:00', null),
+      rents('Ski et Montagne Pro Shop', [6.633755, 44.621913], `${RISOUL}risoul/ski-et-montagne-pro-shop.html`, 'Le Laus', false, null, ['shoes']),
+      rents('Skiset Les Mélèzes', [6.631111, 44.62145], `${RISOUL}risoul/skiset-les-melezes.html`, 'Les Mélèzes A', '8:45–19:00', null, ['shoes', 'sledges']),
+      rents('Skiset Snow Shop', [6.631082, 44.621437], `${RISOUL}risoul/skiset-snow-shop.html`, 'Les Mélèzes A', '8:45–19:00', null),
+      rents('Netski Freeride', [6.631146, 44.621421], `${RISOUL}risoul/netski-freeride.html`, 'Les Mélèzes C', false, null, ['touring']),
+      rents('Intersport Les Mélèzes', [6.630883, 44.621374], `${RISOUL}risoul/intersport-les-melezes.html`, 'Les Mélèzes', false, null),
+      rents('Skiset Bételgeuse', [6.63066, 44.621641], `${RISOUL}risoul/skiset-betelgeuse.html`, 'Résidence Bételgeuse', false, null, ['shoes', 'sledges']),
+    ],
+    activities: [
+      thing('sledging', '轨道雪橇 La Luge Dévale', 'Rail sledge La Luge Dévale', [6.634315, 44.620571], `${RISOUL}la-luge-devale.html`, { zh: '1,200 米，3 岁起。每天，到 4 月 11 日。官网上有两套不同的时间，去之前先问', en: '1,200 m, from age 3. Daily until 11 April. Its page gives two different sets of hours, so ask first' }),
+      thing('sledging', '长雪橇列车 Snake Gliss', 'Snake Gliss, a train of sledges', [6.63306, 44.619941], `${RISOUL}risoul/snake-gliss.html`, { zh: '3 公里多。每天 16:30 在溜冰场集合，到 4 月 11 日。要预订，要有雪票', en: 'More than 3 km. Meet daily at 16:30 at the ice rink, until 11 April. Book ahead; a lift pass is needed' }),
+      thing('sledging', '雪橇道 Orée du Bois', 'Sledge run Orée du Bois', [6.636442, 44.62178], `${RISOUL}piste-de-luge-oree-du-bois.html`, { zh: '免费，在 SKISEO 泳池下面', en: 'Free, below the pool SKISEO' }),
+      thing('ice-rink', '天然冰溜冰场', 'Natural ice rink', [6.63309, 44.619913], `${RISOUL}patinoire.html`, { zh: '雪道脚下最上头。到 3 月 6 日：学校假期每天 10:00–19:00，平时只开下午', en: 'At the top of the snow front. Until 6 March: daily 10:00–19:00 in the school holidays, afternoons only at other times' }),
+      thing('pool', '露天温水泳池 SKISEO', 'Heated outdoor pool SKISEO', [6.636234, 44.621531], `${RISOUL}skiseo-centre-aqualudique-de-detente-hiver.html`, { zh: '有蒸汽浴。13:00–19:00，18:15 停止入场，周二关，到 4 月 11 日', en: 'With a steam bath. 13:00–19:00, last entry 18:15, closed on Tuesdays, until 11 April' }),
+      thing('dog-sled', '狗拉雪橇', 'Dog sledding', [6.63762, 44.615213], `${RISOUL}risoul/traineaux-de-la-foret-blanche.html`, { zh: 'Traîneaux de la Forêt Blanche，要预订。也有夜里的，和 6 到 12 岁儿童专场', en: 'Traîneaux de la Forêt Blanche, book ahead. Also at night, and sessions for ages 6 to 12' }),
+      thing('snowshoe', '步行和雪鞋路线', 'Walks and snowshoe routes', null, `${RISOUL}itineraires-partages.html`, { zh: '路上没有标记，先在官网下载地图', en: 'Not marked on the ground: download the map from the page first' }),
+      thing('cinema', '电影院 La Forêt Blanche', 'Cinema La Forêt Blanche', [6.6326, 44.622541], `${RISOUL}cinema-la-foret-blanche.html`, { zh: '每天，到 4 月 11 日', en: 'Daily until 11 April' }),
+      thing('spa', '水疗 MMV Le Silvana', 'Spa by MMV Le Silvana', [6.629116, 44.622541], `${RISOUL}le-spa-by-mmv-le-silvana.html`, { zh: '每天，时间看官网', en: 'Daily, see its page for the hours' }),
+    ],
+    note: null,
+  },
+  'puy-saint-vincent': {
+    // From the lowest level to the highest.
+    rental: [
+      rents('Bernard Chaud Sport Skiset', [6.497147, 44.826953], `${PSV}bernard-chaud-sport-skiset-1400/`, { zh: '1400，105 montée de Saint-Roch', en: '1400, 105 montée de Saint-Roch' }, '9:00–18:00', '04-19', ['touring', 'beacon']),
+      rents('L’Envie de Ski Skimium', [6.500445, 44.824676], `${PSV}lenvie-de-ski-skimium-1400/`, { zh: '1400，8 chemin des Prés，学校假期开到 19:00', en: '1400, 8 chemin des Prés, until 19:00 in the school holidays' }, '9:00–18:00', '04-18'),
+      rents('Sport 2000, 1400', [6.499152, 44.826674], `${PSV}sport-2000-puy-saint-vincent-1400/`, { zh: '1400，Résidence Le Chalet', en: '1400, Résidence Le Chalet' }, '9:00–18:00', '04-18', ['yooner', 'sledges']),
+      rents('Chaud Sport 1600 Précision Ski', [6.48699, 44.818726], `${PSV}chaud-sport-1600-precision-ski/`, '1600', '9:00–18:30', '04-12'),
+      rents('Intersport Snow Valley', [6.485789, 44.818852], `${PSV}intersport-snow-valley-1600/`, { zh: '1600，学校假期以外 12:30–14:00 休息', en: '1600, closed 12:30–14:00 outside the school holidays' }, '9:00–18:00', '04-11'),
+      rents('Atouskigliss', [6.486191, 44.818876], `${PSV}atouskigliss-1600/`, { zh: '1600，La Voile 商场', en: '1600, shopping centre La Voile' }, false, '04-13'),
+      rents('Snowride La Voile Skiset', [6.486744, 44.818811], `${PSV}snowride-la-voile-skiset/`, { zh: '1600，La Voile', en: '1600, La Voile' }, false, '04-17', ['scoot', 'beacon']),
+      rents('Sport 2000, 1600', [6.482876, 44.819458], `${PSV}sport-2000-puy-saint-vincent-1600/`, { zh: '1600，260 route de 1800', en: '1600, 260 route de 1800' }, '9:00–18:00', '04-18', ['yooner', 'sledges']),
+      rents('Snowride Les Écrins Skiset', [6.482567, 44.81862], `${PSV}snowride-les-ecrins-skiset/`, '1700', false, '04-13'),
+      rents('Chaud Sport 1800, Ski Republic', [6.482205, 44.817247], `${PSV}chaud-sport-1800-ski-republic/`, '1800', false, '04-08'),
+      rents('Skiset Le Parc aux Étoiles', [6.481193, 44.816718], `${PSV}skiset-le-parc-aux-etoiles/`, '1800', '9:00–18:00', '04-08', ['touring', 'beacon']),
+    ],
+    activities: [
+      thing('games', '保龄球和攀岩 Le Panoramic', 'Bowling and climbing at Le Panoramic', null, `https://complexepanoramic.fr/`, { zh: '1600，有天桥通到雪道。每天 13:30–23:00。4 条球道、抱石墙、台球、游戏机、酒吧', en: '1600, a footbridge leads to the pistes. Daily 13:30–23:00. Four lanes, a bouldering wall, billiards, video games and a bar' }),
+      thing('ice-rink', '仿真冰溜冰场 Le Panoramic', 'Synthetic ice rink at Le Panoramic', null, `https://complexepanoramic.fr/patinoire/`, { zh: '四楼，不是真冰，144 平方米。每天 13:30–23:00，可租冰鞋和轮滑鞋', en: 'On the fourth floor, 144 m², not real ice. Daily 13:30–23:00, skates for hire' }),
+      thing('dog-sled', '狗拉雪橇 Mushing Addict', 'Dog sledding, Mushing Addict', [6.494667, 44.810658], `${PSV}chiens-de-traineau-mushing-addict/`, { zh: 'Chemin du Chambon，要预订，收支票或现金', en: 'Chemin du Chambon. Book ahead, cheque or cash' }),
+      thing('paragliding', '踩雪板的双人滑翔伞', 'Tandem paragliding on skis', [6.486895, 44.818335], `${PSV}esprit-parapente-parapente-puy-saint-vincent/`, { zh: 'Esprit Parapente，1600。每天，到 4 月 5 日', en: 'Esprit Parapente, 1600. Daily until 5 April' }),
+      thing('fatbike', '雪地自行车', 'Fat bikes on snow', null, `https://www.paysdesecrins.com/mes-activites-outdoor/fat-bike/`, { zh: 'Prés 缆车顶上有专门的场地和两条下坡，时间看官网', en: 'An area of its own and two descents from the top of the chairlift Prés, see the page for the times' }),
+      thing('snowshoe', '雪鞋和越野滑雪', 'Snowshoeing and cross-country skiing', null, `https://www.paysdesecrins.com/ma-station-mon-village/puy-saint-vincent/domaine-nordique-de-puy-saint-vincent/`, { zh: '30 公里有标记的步行和雪鞋路线，约 29 公里越野雪道。从 1400、1600、1800 都能走', en: '30 km of marked walks and snowshoe routes, about 29 km of cross-country tracks, from 1400, 1600 and 1800' }),
+      thing('visit', '冰屋里吃奶酪火锅', 'Fondue in an igloo', null, `${PSV}fondue-sous-igloo-sylvain-theobald/`, { zh: '周二和周五，8 岁起，到 4 月 13 日，要预订', en: 'Tuesdays and Fridays, from age 8, until 13 April. Book ahead' }),
+      thing('games', '儿童游戏室', 'Games room for small children', [6.486138, 44.818305], `${PSV}la-ludotheque-1600-m/`, { zh: '1600，6 岁以下，免费。周一到周五 17:00–19:00，只在 1 月 3 日前和 2 月 8 日到 3 月 7 日开', en: '1600, under 6, free. Monday to Friday 17:00–19:00, only until 3 January and from 8 February to 7 March' }),
+    ],
+    note: { zh: '1600 的露天泳池冬天不开。官网没找到雪橇道和电影院。', en: 'The outdoor pool at 1600 is closed in winter. We found no sledge run or cinema on the official pages.' },
   },
 };
