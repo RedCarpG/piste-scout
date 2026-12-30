@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
+import { copied } from '../src/copied.ts';
 import { RESORTS } from '../src/resorts.ts';
 import { parse, url } from '../src/sources/openpiste.ts';
 
@@ -37,6 +38,10 @@ for (const f of code) {
   const text = f.endsWith('.js') ? old.replace(/(\bfrom\s+'\.[^']+\.js)(')/g, `$1?v=${version}$2`) : f === 'index.html' ? old.replace(/((?:href|src)="[\w-]+\.(?:js|css))(")/g, `$1?v=${version}$2`) : old;
   if (text !== old) await writeFile(file, text);
 }
+
+// Timetables, prices and shops for programs that read them, see src/copied.ts. The page itself has them in its code.
+await mkdir(new URL('copied/', out), { recursive: true });
+for (const r of RESORTS) await writeFile(new URL(`copied/${r.id}.json`, out), JSON.stringify(copied(r.id, 'zh')));
 
 await mkdir(new URL('status/', out), { recursive: true });
 // Places in one valley share a report, which is asked for once.

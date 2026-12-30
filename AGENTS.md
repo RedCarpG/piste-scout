@@ -35,7 +35,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | Speed test on a real device, `?test` | `web/test.js` |
 | Phone arrangement (the earlier one: `?old`) | `web/next.js`, the last block of `web/style.css` |
 | Page | `web/`; `web/api.js` talks to the local server, `src/site.ts` replaces it on the public website |
-| For other programs | `src/index.ts` |
+| For other programs | `src/index.ts`; `src/site.ts` without files or a server; `src/copied.ts`, the hand-copied data on the website as `copied/<resort>.json` |
 
 `src/` runs both in Node and, with the types stripped, in the browser. Whatever `src/site.ts` imports must not use Node modules, and only syntax that can be stripped is allowed (no enums). There are no runtime dependencies; keep it that way.
 
