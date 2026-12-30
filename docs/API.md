@@ -81,7 +81,8 @@ While the page is open, a new `#…` goes there without loading the page again: 
 with another `#…`. The page takes it out of the address once it has read it, so the same link works twice. A resort that is
 not here is ignored; a place that is not here opens the resort and says so.
 
-`scout.locate({ resort, place?, kind?, lang? })` finds the link for a name: `{ resort, resorts, spot, spots, hash, url }`.
+`scout.locate({ resort, place?, kind?, lang? })` finds the link for a name: `{ resort, resorts, spot, spots, text, hash, url }`.
+`text` says what is known about the place (open or not, groomed, opening hours of a shop), with its date.
 `url` is on the public website; for another dashboard, put `hash` behind its address. A name is matched whole or by whole
 words. When several fit, `spot` is null and `spots` has them all: ask which one is meant. When none fits, `spots` is empty.
 Both times `hash` still leads to the resort. Every report has all its places in `spots`: `{ kind, id, name, ref }`. An `id` is

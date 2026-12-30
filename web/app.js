@@ -1088,7 +1088,7 @@ async function reach() {
     await smoothly(() => { chrome(); legend(); });
     if (data.resort.id !== g.resort) return;
   }
-  if (s.kind === 'piste') pick(data.pistes[s.ref]);
+  if (s.kind === 'piste') pick(typeof s.ref === 'string' ? found(s.ref) : data.pistes[s.ref]);
   else if (s.kind === 'lift') pick(liftRow(s.ref));
   else if (s.kind === 'entrance') arrive(s.ref);
   else if (s.kind === 'stop') toHalt(s.ref);

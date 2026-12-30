@@ -8,7 +8,7 @@ import type { Discipline, Level, Rider } from './fit.ts';
 import type { Report } from './report.ts';
 import { createRecheck } from './recheck.ts';
 import { RESORTS } from './resorts.ts';
-import { answerText, checkedText } from './say.ts';
+import { answerText, checkedText, spotText } from './say.ts';
 import { site } from './site.ts';
 import { findSpots, plain } from './spots.ts';
 import type { Spot, SpotKind } from './spots.ts';
@@ -65,6 +65,8 @@ export interface Shown {
   spot: Spot | null;
   /** When not exactly one place fits: those that do, or none. */
   spots: Spot[];
+  /** What is known about `spot`, in words and with its date; empty while that is null. */
+  text: string;
   /** Opens a page of Piste Scout there: put it behind the address of any of them. `url` is the public one. */
   hash: string; url: string;
 }
@@ -166,12 +168,12 @@ export function createScout(o: ScoutOptions) {
     /** Where on the page something is. The link leads to the resort alone while `spot` is null. */
     async locate(q: Wanted): Promise<Shown> {
       const resorts = findResorts(q.resort), resort = resorts.length === 1 ? resorts[0]! : null, lang = q.lang ?? 'en';
-      const to = (hash: string, spot: Spot | null, spots: Spot[]): Shown => ({ resort, resorts, spot, spots, hash, url: SITE + hash });
+      const to = (hash: string, spot: Spot | null, spots: Spot[], text = ''): Shown => ({ resort, resorts, spot, spots, text, hash, url: SITE + hash });
       if (!resort) return to('', null, []);
       const home = `#${resort.id}`, list = q.kind === 'pass' || q.kind === 'rental' || q.kind === 'activity' ? `${home}/${q.kind}` : home;
       if (!q.place?.trim() || q.kind === 'pass') return to(list, null, []);
-      const all = (await report(resort.id, { discipline: 'ski', level: 'any' }, lang)).spots, fit = findSpots(q.place, q.kind ? all.filter((x) => x.kind === q.kind) : all);
-      return fit.length === 1 ? to(`${home}/${fit[0]!.kind}/${fit[0]!.id}`, fit[0]!, []) : to(list, null, fit);
+      const data = await report(resort.id, { discipline: 'ski', level: 'any' }, lang), all = data.spots, fit = findSpots(q.place, q.kind ? all.filter((x) => x.kind === q.kind) : all);
+      return fit.length === 1 ? to(`${home}/${fit[0]!.kind}/${fit[0]!.id}`, fit[0]!, [], spotText(data, fit[0]!, lang, now())) : to(list, null, fit);
     },
     /** Do the official pages still say what was copied by hand? Can take minutes. Found once, it is kept for a day; asked meanwhile, it gives the same check. */
     async check(q: { resorts: string[]; lang?: Lang }): Promise<CheckAnswer> {

@@ -3,7 +3,7 @@ import type { Difficulty, TerrainFile } from './types.ts';
 
 export const SPOTS = ['piste', 'lift', 'entrance', 'stop', 'rental', 'activity', 'camera'] as const;
 export type SpotKind = (typeof SPOTS)[number];
-/** `id` is the same in every language and is what the link has. `ref`: a lift's line on the map, for the others the number in their list of the report. */
+/** `id` is the same in every language and is what the link has. `ref`: the number in its list of the report, or the id of a line on the map: for a lift, and for a piste that the list of the day leaves out. */
 export interface Spot { kind: SpotKind; id: string; name: string; ref: number | string; difficulty?: Difficulty }
 
 /** Letters that Unicode does not take apart. */
@@ -13,7 +13,7 @@ export const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').t
 export const slug = (s: string) => plain(s).replaceAll(' ', '-');
 
 interface Lists {
-  pistes: { name: string; difficulty: Difficulty | null }[]; lifts: { name: string; line: string | null }[];
+  pistes: { name: string; difficulty: Difficulty | null; runs: string[] }[]; lifts: { name: string; line: string | null }[];
   entrances: { name: string }[]; cameras: { name: string }[];
   transit: { halts: { name: string }[] } | null; services: { rental: { id: string; name: string }[]; activities: { id: string; name: string }[] } | null;
 }
@@ -21,8 +21,10 @@ interface Lists {
 /** Two pistes of one name are told apart by their colour; whatever else shares a name gets a number, in the order of the list. */
 export function spotsOf(r: Lists, terrain: TerrainFile): Spot[] {
   const list = (kind: SpotKind, all: { name: string; id?: string }[]): Spot[] => all.map((x, ref) => ({ kind, id: x.id ?? slug(x.name), name: x.name, ref }));
-  const names = Map.groupBy(r.pistes, (p) => slug(p.name));
-  const pistes = r.pistes.map((p, ref): Spot => ({ kind: 'piste', id: names.get(slug(p.name))!.length > 1 && p.difficulty ? `${slug(p.name)}-${p.difficulty}` : slug(p.name), name: p.name, ref, ...(p.difficulty ? { difficulty: p.difficulty } : {}) }));
+  // A piste of the map can be missing from the list of the day. It can still be shown, though nobody says whether it is open.
+  const listed = new Set(r.pistes.flatMap((p) => [slug(p.name), ...p.runs])), extra = new Map(terrain.pistes.filter((p) => p.name && !listed.has(p.id) && !listed.has(slug(p.name))).map((p) => [slug(p.name), { name: p.name, difficulty: p.difficulty, ref: p.id }]));
+  const every: { name: string; difficulty: Difficulty | null; ref: number | string }[] = [...r.pistes.map((p, ref) => ({ ...p, ref })), ...extra.values()], names = Map.groupBy(every, (p) => slug(p.name));
+  const pistes = every.map(({ ref, ...p }): Spot => ({ kind: 'piste', id: names.get(slug(p.name))!.length > 1 && p.difficulty ? `${slug(p.name)}-${p.difficulty}` : slug(p.name), name: p.name, ref, ...(p.difficulty ? { difficulty: p.difficulty } : {}) }));
   // Without a report the lifts of the map are all there is. One that the map does not have cannot be shown.
   const lines = r.lifts.length ? r.lifts : terrain.lifts.map((l) => ({ name: l.name, line: l.id }));
   const lifts = lines.flatMap((l): Spot[] => (l.line && l.name ? [{ kind: 'lift', id: slug(l.name), name: l.name, ref: l.line }] : []));
