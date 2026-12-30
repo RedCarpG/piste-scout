@@ -119,7 +119,19 @@ export interface Snapshot {
   avalanche: Sourced<Avalanche>;
   detail: Sourced<Detail>;
   weather: Sourced<Hour[]>;
+  /** Only where a railway station stands on the map. */
+  trains?: Sourced<Trains>;
 }
+
+export type TrainKind = 'train' | 'night' | 'coach';
+/** Planned times at one station on one day. `left` is when the train set out where it comes `from`, `there` when it reaches where it goes `to`; the days say how far from `date` that is, -1 for the evening before. */
+export interface StationDay {
+  date: string;
+  arrive: { time: string; from: string; left: string; leftDay: number; kind: TrainKind }[];
+  depart: { time: string; to: string; there: string; thereDay: number; kind: TrainKind }[];
+}
+/** By the station's eight-digit code. */
+export interface Trains { stations: Record<string, StationDay[]> }
 
 export interface TerrainPiste {
   id: string;
