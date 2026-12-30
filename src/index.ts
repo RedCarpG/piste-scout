@@ -24,7 +24,7 @@ export { check, pagesOf } from './check.ts';
 export type { Checked, CheckOptions, Finding, Page } from './check.ts';
 export { transit } from './transit.ts';
 export { ABOUT, createScout, findResorts } from './answer.ts';
-export type { About, Answer, HandCopied, Question, ResortAnswer, Scout, ScoutOptions } from './answer.ts';
+export type { About, Answer, CheckAnswer, HandCopied, Question, ResortAnswer, Scout, ScoutOptions } from './answer.ts';
 export { fileStore } from './store.ts';
 export { crowdLevelText, crowdText, fitText } from './text.ts';
 export type { Lang } from './text.ts';

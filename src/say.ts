@@ -1,5 +1,6 @@
 // A report in words. Every part says when its data was reported or read, or when it was checked by hand.
 import type { About, HandCopied } from './answer.ts';
+import type { Checked, Finding } from './check.ts';
 import type { Origin, Report } from './report.ts';
 import { crowdLevelText } from './text.ts';
 import type { Lang } from './text.ts';
@@ -155,4 +156,21 @@ export function answerText(data: Report | HandCopied, about: About, { lang, suit
   const live = () => data as Report, copy = () => data as HandCopied;
   const body = { today: () => today(live()), pistes: () => pistes(live()), weather: () => weather(live()), bus: () => bus(copy()), pass: () => pass(copy()), rental: () => places(copy(), 'rental'), activities: () => places(copy(), 'activities') }[about]();
   return [zh ? `【${line(data.resort.name)}】` : line(data.resort.name), ...body].join('\n');
+}
+
+/** What a check found, in words. What needs a look comes first, with its address. */
+export function checkedText(name: string, c: Checked, lang: Lang): string {
+  const zh = lang === 'zh', t = (a: string, b: string) => (zh ? a : b), at = new Date(c.at).toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 16);
+  const what = (f: Finding) => f.what.map((w) => line(w, 80)).join(t('、', ', ')), full = (f: Finding) => `- ${what(f)}${t('：', ': ')}${line(f.why)} ${f.url}`;
+  const total = c.changed.length + c.gone.length + c.unread.length + c.same.length + c.unsure.length;
+  const out = [zh ? `【${line(name)}】` : line(name), t(`巴黎时间 ${at} 核对了 ${total} 个官方页面：对不上 ${c.changed.length}，页面没了 ${c.gone.length}，没读到 ${c.unread.length}，没有能比的 ${c.unsure.length}，还对得上 ${c.same.length}。`,
+    `${total} official pages checked at ${at} Paris time: ${c.changed.length} differ, ${c.gone.length} gone, ${c.unread.length} not read, ${c.unsure.length} with nothing to compare, ${c.same.length} still the same.`)];
+  const part = (list: Finding[], head: string) => { if (list.length) out.push(head, ...list.map(full)); };
+  part(c.changed, t('和抄录的对不上（要有人去看，不一定是抄错）：', 'Differs from our copy (somebody has to look, the copy may still be right):'));
+  part(c.gone, t('页面没有了：', 'The page is gone:'));
+  part(c.unread, t('没读到，不算核对过：', 'Could not be read, so not checked:'));
+  if (c.unsure.length) out.push(t('读到了，但没有能比的数字：', 'Read, but nothing to compare: ') + c.unsure.map(what).join(t('；', '; ')));
+  if (c.same.length) out.push(t('还对得上：', 'Still the same: ') + c.same.map(what).join(t('；', '; ')));
+  out.push(t('「还对得上」只是说抄来的数字还在页面上，不是说没有新加的内容。PDF 只看得出换没换。', '"Still the same" means that the copied numbers are still on the page, not that nothing was added. For a PDF it only says whether it is another file.'));
+  return out.join('\n');
 }
