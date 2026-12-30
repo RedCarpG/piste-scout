@@ -14,7 +14,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./site": "./src/site.ts",
-    "./copied": "./src/copied.ts"
+    "./copied": "./src/copied.ts",
+    "./resorts": "./src/resorts.ts"
   },
   "files": [
     "src",
