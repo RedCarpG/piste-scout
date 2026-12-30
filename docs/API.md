@@ -79,8 +79,8 @@ keep the result (a day is a good time), and do not put it on a timer. It rejects
 copy of this code asks the right pages when it takes `pages` from the file on the website.
 
 When somebody asks in a conversation, use `scout.check({ resorts, lang? })` of `createScout` instead. It takes the pages
-from the website, keeps what it found in `store` for a day (an hour when most pages could not be read, ten minutes when none
-could), starts again when the copy was corrected, and never runs twice at once: asked again meanwhile, it gives the same check.
+from the website, keeps what it found in `store` for a day (an hour when most pages failed, ten minutes when all
+did; a website that refuses programs does not count as failed), starts again when the copy was corrected, and never runs twice at once: asked again meanwhile, it gives the same check.
 It can take minutes, so do not make the person wait for it. It returns
 `{ lang, resorts: [{ id, name, group, checked, text }], unknown, left, text }`; `checked` is the result below. `signal` of
 `createScout` stops it.
