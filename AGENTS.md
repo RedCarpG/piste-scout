@@ -28,6 +28,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | Lift passes: prices, shops, how to buy, copied by hand each winter | `src/passes.ts` |
 | Rental shops and activities, copied by hand each winter | `src/services.ts` |
 | How long copies by hand count as up to date | `src/fresh.ts` |
+| Compare the copies with the official pages: `src/said.ts` is what those said last time | `src/check.ts`, `scripts/save-said.ts` |
 | Photos of places: file, author, licence, picked by hand | `src/photos.ts` |
 | One screen of data | `src/report.ts` |
 | Buildings, roads, piste widths, rock | `scripts/build-scene.ts` makes them, `web/scene.js` draws them |
@@ -45,6 +46,14 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 The art is decided and written down in [docs/DESIGN.md](docs/DESIGN.md): three looks (night, day, contour map) that share one set of rules for colour, lines, signs, buttons and feedback. In each, suitable pistes are gold or orange, what to avoid is red, the rest steps back. Follow it; where it is silent, decide as a designer would and add the rule there. Text on the page exists in English and Chinese (`web/text.js`, `src/text.ts`); both READMEs change together.
 
 Trips and alerts are not built here. They belong to a separate plug-in that uses `src/index.ts`.
+
+## Checking the copies again
+
+Do it for one resort when somebody is going there, not on a timer.
+
+1. `node src/cli.ts check <resort>` asks every official page behind it. No AI and no packages needed.
+2. Compare by hand what changed, is gone, could not be read or had nothing to compare. "Same" means that our prices, times and days still stand on the page, not that nothing was added.
+3. Correct the copy and its day of checking, then run `npm run said -- <resort>` and commit `src/said.ts`. Save only what you have compared: what is saved counts as right from then on. After adding entries, save too.
 
 ## Before pushing
 

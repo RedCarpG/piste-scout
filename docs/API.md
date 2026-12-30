@@ -14,6 +14,7 @@ piste-scout bus <resort ...> [--date YYYY-MM-DD]
 piste-scout pass <resort ...>
 piste-scout rental <resort ...>
 piste-scout activities <resort ...>
+piste-scout check [resort ...]
 ```
 
 Several resorts at once compare them. `--lang en|zh` sets the language, `--json` prints the `Answer` described below.
@@ -41,6 +42,7 @@ console.log(a.text);
 |---|---|
 | `piste-scout/answer` | `createScout`, `findResorts`, `ABOUT` |
 | `piste-scout/store` | `fileStore(folder)`; any object with `getItem` and `setItem`, such as `localStorage`, works too |
+| `piste-scout/check` | `check`, `pagesOf`, see below |
 | `piste-scout/copied` | the hand-copied data: `copied(resort, lang)`, `viewOf(file)` |
 | `piste-scout/resorts` | `RESORTS` |
 | `piste-scout` | all of these and the parts they are made of |
@@ -62,11 +64,39 @@ please keep it that way, the sources are free. `max` (4) is the most resorts rea
 
 Give `discipline` or `level` only when the person said so: the pistes are then sorted by how they suit them, else by colour.
 
+## Do the copies still hold?
+
+```ts
+import { check, pagesOf } from 'piste-scout/check';
+
+const found = await check(pagesOf('isola-2000', 'en'), { lang: 'en' });
+```
+
+`check(pages, { lang?, now?, fetcher?, signal?, pause? })` reads the official pages behind the timetables, prices, shops and
+activities of a resort and compares them with the copy. It needs no AI, writes nothing and corrects nothing. A resort has
+up to a few dozen pages; those of one website are read one after the other, a second apart. So run it when somebody asks,
+keep the result (a day is a good time), and do not put it on a timer. It rejects only when `signal` stops it. An older
+copy of this code asks the right pages when it takes `pages` from the file on the website.
+
+It returns `{ at, changed, gone, unread, same, unsure }`, each a list of `{ what, url, reason, values, why }`: `why` is in
+words, `reason` a fixed word for programs, `values` the prices (`€49.00`), times (`08:30`), days (`04-18`) or files it is about.
+
+| List | Means | Does not mean |
+|---|---|---|
+| `changed` | Something we copied is no longer on the page, or the file is another one | that our copy is wrong: somebody has to look |
+| `gone` | The page is not there any more | |
+| `unread` | The website refused or failed | unchanged |
+| `same` | What is in `values` is still there | that nothing was added, or that the rest was compared |
+| `unsure` | Read, but nothing to compare | unchanged |
+
+The command line does the same: `piste-scout check isola-2000`, with `--json` a list of these, each with its `resort`.
+It names every resort when you name none, about 90 pages.
+
 ## Files on the website
 
 `https://redcarpg.github.io/piste-scout/copied/<resort>.json` (Chinese) and `<resort>.en.json` (English) hold the
 timetables, prices, shops and activities, for programs in any language. They are written four times a day:
-`{ at, until, views: [{ from, transit, pass, services }] }`. Use the last view whose `from` has passed, and none of them
+`{ at, until, views: [{ from, transit, pass, services }], pages }`; `pages` is for `check`, see above. Use the last view whose `from` has passed, and none of them
 after `until`.
 
 ## When you show an answer

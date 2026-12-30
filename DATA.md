@@ -32,6 +32,8 @@ Lift pass prices and the ways to buy in `src/passes.ts` are facts copied by hand
 
 Shops that rent and things to do in `src/services.ts` are facts copied by hand, on 30 December 2026, from the pages of the tourist office of [Isola 2000](https://isola2000.com/annuaire/boutiques-hiver/location-de-materiels-de-glisse/); the words are our own. Their places come from the listings of the tourist offices of [Nice Côte d'Azur](https://www.explorenicecotedazur.com/) and the [Côte d'Azur](https://cotedazurfrance.fr/), the chapel from OpenStreetMap. Where no page gives a place, or two differ, there is none. Prices are not copied.
 
+Whether these copies still hold can be asked of the official pages with `node src/cli.ts check <resort>` (`src/check.ts`). It runs only when somebody asks, reads each page once, and keeps of it only those of our own prices, times and days that stand on it, the names of its price lists and timetables, and the fingerprint of a PDF (`src/said.ts`). It corrects nothing: a page that changed is compared by hand.
+
 How long each of these copies counts as up to date is in `src/fresh.ts`.
 
 For the Aiguille du Midi the prices come from the page of the [tourist office](https://en.chamonix.com/activities/practical-information-about-the-lifts/aiguille-du-midi-cable-car), and the bus lines at Chamonix Sud from the winter guide of the valley, both read on 25 December 2026.
