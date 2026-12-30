@@ -24,6 +24,8 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | Match, judge, plan | `src/match.ts`, `src/fit.ts`, `src/crowd.ts`, `src/route.ts`, `src/places.ts`, `src/notices.ts`, `src/sky.ts`, `src/grades.ts` |
 | Ski buses and stops, copied by hand each winter | `src/transit.ts` |
 | Lift passes: prices, shops, how to buy, copied by hand each winter | `src/passes.ts` |
+| Rental shops and activities, copied by hand each winter | `src/services.ts` |
+| How long copies by hand count as up to date | `src/fresh.ts` |
 | Photos of places: file, author, licence, picked by hand | `src/photos.ts` |
 | One screen of data | `src/report.ts` |
 | Buildings, roads, piste widths, rock | `scripts/build-scene.ts` makes them, `web/scene.js` draws them |

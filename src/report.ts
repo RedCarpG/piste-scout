@@ -11,6 +11,7 @@ import { NOTICE, noticeText, notices } from './notices.ts';
 import { gust, nextDay, sky, windFrom } from './sky.ts';
 import { passes } from './passes.ts';
 import { photos } from './photos.ts';
+import { services } from './services.ts';
 import { transit } from './transit.ts';
 import type { Lang } from './text.ts';
 import type { Difficulty, Grooming, OpenState, PisteStatus, Resort, Snapshot, Sourced, TerrainFile, TerrainPiste } from './types.ts';
@@ -79,6 +80,8 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     transit: transit(r.id, lang),
     /** What the lift pass costs, and how to buy it. */
     pass: passes(r.id, lang),
+    /** Where to rent boards and skis, and what else there is to do. */
+    services: services(r.id, lang),
     /** Photos of entrances, stations and stops, see src/photos.ts for the names they go by. */
     photos: photos(r.id),
     /** Steps and words for the row of figures. */

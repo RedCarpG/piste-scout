@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { expired, GOOD_FOR, SEASON_END } from '../src/fresh.ts';
+import { passes } from '../src/passes.ts';
+import { RESORTS } from '../src/resorts.ts';
+import { services } from '../src/services.ts';
+import { transit } from '../src/transit.ts';
+
+const at = (date: string) => new Date(`${date}T09:00:00Z`);
+
+test('services: every entry has words in both languages, a secure link, and a place in its own valley or none', () => {
+  for (const r of RESORTS) {
+    const zh = services(r.id, 'zh', at('2027-01-05')), en = services(r.id, 'en', at('2027-01-05'));
+    if (!zh || !en) { assert.equal(zh, en); continue; }
+    for (const k of ['rental', 'activities'] as const) for (const [i, x] of en[k].entries()) {
+      assert.ok(x.name && x.text && zh[k][i]!.name && zh[k][i]!.text !== x.text, x.name);
+      assert.match(x.url, /^https:\/\//);
+      assert.doesNotMatch(x.text + zh[k][i]!.text, /€/, 'prices are not copied');
+      if (x.at) assert.ok(Math.hypot((x.at[0] - r.lon) * 79, (x.at[1] - r.lat) * 111) < 5, x.name);
+    }
+  }
+  const s = services('isola-2000', 'en')!;
+  assert.ok(s.rental.length === 15 && s.activities.some((x) => x.kind === 'sledging'));
+  assert.equal(services('auron', 'en'), null, 'nobody has looked there yet');
+});
+test('fresh: good on the last day, out of date on the next, and after the season', () => {
+  assert.equal(GOOD_FOR.pass, 30);
+  assert.equal(expired('2027-01-01', 'pass', at('2027-01-31')), false);
+  assert.equal(expired('2027-01-01', 'pass', at('2027-02-01')), true);
+  assert.equal(expired(SEASON_END, 'pass', at(SEASON_END)), false);
+  assert.equal(expired(SEASON_END, 'pass', at('2027-05-03')), true);
+});
+test('fresh: buses, passes and services all say whether they are out of date', () => {
+  const all = (d: string) => [transit('isola-2000', 'en', at(d)), passes('isola-2000', 'en', at(d)), services('isola-2000', 'en', at(d))].map((x) => x!.expired);
+  assert.deepEqual(all('2026-12-31'), [false, false, false]);
+  assert.deepEqual(all('2027-04-01'), [true, true, true]);
+});
