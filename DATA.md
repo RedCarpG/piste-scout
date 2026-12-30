@@ -38,6 +38,6 @@ How long each of these copies counts as up to date is in `src/fresh.ts`.
 
 For the Aiguille du Midi the prices come from the page of the [tourist office](https://en.chamonix.com/activities/practical-information-about-the-lifts/aiguille-du-midi-cable-car), and the bus lines at Chamonix Sud from the winter guide of the valley, both read on 25 December 2026.
 
-The `.json` and `.scene.gz` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL.
+The `.json` and `.scene.gz` files in `data/terrain/` are derived from OpenStreetMap data and are therefore available under the ODbL. The colours of a few pistes are changed to those of the resort's own report (`colours` in `src/resorts.ts`).
 
 The dashboard uses the typeface [Jost](https://github.com/indestructible-type/Jost) (`web/jost.woff2`), under the SIL Open Font License 1.1, see `web/jost-LICENSE.txt`.
