@@ -19,7 +19,7 @@ Isola 2000, beginner ski (open-piste, reported 23 Dec, 06:01)
 
 ![Isola 2000 at night: real terrain, suitable pistes in gold](docs/dashboard.jpg)
 
-**Status: early.** A command-line tool and a local dashboard for 19 places in the French Alps, in four groups: near Nice Isola 2000, Valberg, Auron and Val d'Allos; in the southern Alps Serre Chevalier, Vars, Risoul and Puy-Saint-Vincent; in the valley of Chamonix Brévent-Flégère, Grands Montets, Balme, Les Houches and the Aiguille du Midi; and in Savoie Val Thorens, Tignes, Val d'Isère, Les Arcs, La Plagne and Courchevel. Alerts sent to your phone and piste previews in first person are planned.
+**Status: early.** A command-line tool and a local dashboard for 19 places in the French Alps, in four groups: near Nice Isola 2000, Valberg, Auron and Val d'Allos; in the southern Alps Serre Chevalier, Vars, Risoul and Puy-Saint-Vincent; in the valley of Chamonix Brévent-Flégère, Grands Montets, Balme, Les Houches and the Aiguille du Midi; and in Savoie Val Thorens, Tignes, Val d'Isère, Les Arcs, La Plagne and Courchevel. Trips and alerts are left to other programs, see [docs/API.md](docs/API.md).
 
 ## Use it
 

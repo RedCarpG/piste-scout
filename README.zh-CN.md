@@ -10,7 +10,7 @@ Piste Scout 把雪场公布的信息（缆车、雪道、雪深、雪崩公报�
 
 ![Isola 2000 夜景：真实地形，适合的雪道是金色](docs/dashboard.jpg)
 
-**目前是早期版本**，有命令行和本机看板，支持法国阿尔卑斯的 19 处，分四组：尼斯周边的 Isola 2000、Valberg、Auron、Val d'Allos；南阿尔卑斯的 Serre Chevalier、Vars、Risoul、Puy-Saint-Vincent；霞慕尼山谷的 Brévent-Flégère、Grands Montets、Balme、Les Houches、Aiguille du Midi（南针峰）；萨瓦的 Val Thorens、Tignes、Val d'Isère、Les Arcs、La Plagne、Courchevel。计划中：发到手机的预警、第一人称雪道预览。
+**目前是早期版本**，有命令行和本机看板，支持法国阿尔卑斯的 19 处，分四组：尼斯周边的 Isola 2000、Valberg、Auron、Val d'Allos；南阿尔卑斯的 Serre Chevalier、Vars、Risoul、Puy-Saint-Vincent；霞慕尼山谷的 Brévent-Flégère、Grands Montets、Balme、Les Houches、Aiguille du Midi（南针峰）；萨瓦的 Val Thorens、Tignes、Val d'Isère、Les Arcs、La Plagne、Courchevel。行程和预警不在这里做，交给别的程序，见 [docs/API.md](docs/API.md)（英文）。
 
 ## 使用
 
