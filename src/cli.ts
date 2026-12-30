@@ -4,19 +4,26 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadCalendar } from './calendar.ts';
+import { findResorts } from './answer.ts';
 import { askTwice, compare, pagesOf } from './check.ts';
 import type { Checked } from './check.ts';
 import { addDays, crowd, parisDay } from './crowd.ts';
 import type { CrowdLevel } from './crowd.ts';
 import { LEVELS as CROWD_LEVELS, logCrowd } from './crowdlog.ts';
 import { serve } from './serve.ts';
+import { answerCommand } from './cli-answer.ts';
 import { append, cachedGetter, collect, crowdDays, crowdLevelText, crowdText, latest, loadTerrain, pisteRows, RESORTS } from './index.ts';
-import type { Discipline, Lang, Level, Resort, Rider, Snapshot, Sourced } from './index.ts';
+import type { About, Discipline, Lang, Level, Resort, Rider, Snapshot, Sourced } from './index.ts';
 import { isRunning } from './report.ts';
 import { nextDay } from './sky.ts';
 
 const HELP = `piste-scout status [resort ...]        snow, lifts, avalanche bulletin
 piste-scout pistes <resort>            pistes open today, with advice for you
+piste-scout weather <resort ...>       forecast by day
+piste-scout bus <resort ...>           ski bus and stops [--date YYYY-MM-DD for trains]
+piste-scout pass <resort ...>          lift pass prices and where to buy
+piste-scout rental <resort ...>        shops that rent boards and skis
+piste-scout activities <resort ...>    what else there is to do
 piste-scout crowd <resort>             how busy the next 7 days may be
 piste-scout crowd <resort> --log quiet|medium|busy|peak [--date YYYY-MM-DD]
                                        note how it really was, to correct the estimate later
@@ -32,6 +39,7 @@ Defaults come from ~/.piste-scout/config.json: {"resorts": [...], "discipline": 
 Resorts: ${RESORTS.map((r) => r.id).join(', ')}`;
 
 const DISCIPLINES: Discipline[] = ['snowboard', 'ski'], LEVELS: Level[] = ['beginner', 'intermediate', 'advanced'];
+const ANSWERS: About[] = ['weather', 'bus', 'pass', 'rental', 'activities'];
 class UsageError extends Error {}
 const home = process.env.PISTE_SCOUT_HOME ?? join(homedir(), '.piste-scout');
 
@@ -142,7 +150,7 @@ async function main(): Promise<void> {
     }
   } else if (command === 'check') {
     const ids = args.length ? args : Array.isArray(c.resorts) ? c.resorts.map(String) : RESORTS.map((r) => r.id);
-    const now = new Date(), rs = ids.map(resort), pages = rs.map((r) => pagesOf(r.id, lang, now));
+    const now = new Date(), rs = [...new Map(ids.flatMap((x) => { const some = findResorts(x); return some.length ? some.map((p) => resort(p.id)) : [resort(x)]; }).map((r) => [r.id, r])).values()], pages = rs.map((r) => pagesOf(r.id, lang, now));
     // A page that several resorts share is asked once.
     const answers = await askTwice(pages.flat(), now), done = rs.map((r, i) => ({ resort: r.id, ...compare(pages[i]!, answers, lang, now) }));
     if (v.json) console.log(JSON.stringify(done, null, 2));
@@ -152,6 +160,13 @@ async function main(): Promise<void> {
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new UsageError('--port must be a number from 1 to 65535');
     await serve({ port, home, snapshot, defaults: { resort: Array.isArray(c.resorts) ? c.resorts[0] : undefined, discipline: c.discipline, level: c.level, lang: c.lang } });
     console.log(`Piste Scout: http://127.0.0.1:${port}  (Ctrl+C to stop)`);
+  } else if (ANSWERS.includes(command as About)) {
+    if (!args.length) throw new UsageError(`Name a resort, for example: piste-scout ${command} isola-2000`);
+    if (v.date !== undefined && !(/^\d{4}-\d{2}-\d{2}$/.test(v.date) && addDays(v.date, 0) === v.date)) throw new UsageError('--date must be a day, as YYYY-MM-DD');
+    const a = await answerCommand({ about: command as About, resorts: args, date: v.date, lang }, home, snapshot);
+    if (a.unknown.length) throw new UsageError(`Unknown resort "${a.unknown.join('", "')}". Known: ${RESORTS.map((x) => x.id).join(', ')}`);
+    console.log(v.json ? JSON.stringify(a, null, 2) : a.text);
+    if (a.resorts.every((x) => !x.ok)) process.exitCode = 1;
   } else throw new UsageError(`Unknown command "${command}"\n\n${HELP}`);
 }
 

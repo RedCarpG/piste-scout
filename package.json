@@ -13,6 +13,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./answer": "./src/answer.ts",
+    "./store": "./src/store.ts",
     "./site": "./src/site.ts",
     "./copied": "./src/copied.ts",
     "./check": "./src/check.ts",

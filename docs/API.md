@@ -1,0 +1,108 @@
+# Using Piste Scout from another program
+
+Everything the dashboard knows about a resort can be asked for without it: on the command line, as code, or as files on
+the public website. None of it needs an account or a running server.
+
+Exported names and the fields of the results are only added to, not renamed or removed. New values (a new kind of activity,
+for example) can appear at any time, so show what you do not know instead of failing.
+
+## Command line
+
+```
+piste-scout weather <resort ...>
+piste-scout bus <resort ...> [--date YYYY-MM-DD]
+piste-scout pass <resort ...>
+piste-scout rental <resort ...>
+piste-scout activities <resort ...>
+piste-scout check [resort ...]
+```
+
+Several resorts at once compare them. `--lang en|zh` sets the language, `--json` prints the `Answer` described below.
+A resort is an id (`isola-2000`), a name, a whole word that only one name has (`isola`), or a valley (`chamonix`) for all
+its places. It exits with 2 for an unknown resort or option and with 1 when nothing could be read. `status`, `pistes`
+and `crowd` print the data of the day; their `--json` has its own shapes.
+
+## Code
+
+Node 22.18 or later, ES modules, no dependencies. The files are TypeScript that Node runs as it is. Node does not do that
+inside `node_modules`, so a program that installs the package needs a bundler that reads TypeScript, such as esbuild.
+Install a fixed commit: `git+https://github.com/RedCarpG/piste-scout.git#<commit>`.
+
+```ts
+import { createScout } from 'piste-scout/answer';
+import { fileStore } from 'piste-scout/store';
+
+const scout = createScout({ store: fileStore('/some/folder') });
+scout.find('Chamonix');           // the places it stands for, or [] when it is not clear
+const a = await scout.ask({ about: 'today', resorts: ['Isola 2000', 'Valberg'], lang: 'en' });
+console.log(a.text);
+```
+
+| Entry | What it has |
+|---|---|
+| `piste-scout/answer` | `createScout`, `findResorts`, `ABOUT` |
+| `piste-scout/store` | `fileStore(folder)`; any object with `getItem` and `setItem`, such as `localStorage`, works too |
+| `piste-scout/check` | `check`, `pagesOf`, see below |
+| `piste-scout/copied` | the hand-copied data: `copied(resort, lang)`, `viewOf(file)` |
+| `piste-scout/resorts` | `RESORTS` |
+| `piste-scout` | all of these and the parts they are made of |
+
+**`createScout({ store, fetch?, now?, max?, report? })`.** Each address is read at most once an hour and kept in `store`;
+please keep it that way, the sources are free. `max` (4) is the most resorts read for one question.
+
+**`ask({ about, resorts, discipline?, level?, date?, lang? })`** returns an `Answer`:
+
+| Field | |
+|---|---|
+| `about` | `today`, `pistes`, `weather`, `bus`, `pass`, `rental` or `activities` |
+| `resorts` | for each resort `{ id, name, group, ok: true, data, text }`, or `{ …, ok: false, error, text }`: one that fails does not stop the others |
+| `unknown`, `left` | names that are not here; resorts beyond `max` |
+| `text` | all of it in words, in `lang` |
+
+`data` is a `Report` (`src/report.ts`) for `today`, `pistes` and `weather`. For the others it is
+`{ resort, transit, pass, services }`, copied by hand, each with `checked` (the day) and `expired`.
+
+Give `discipline` or `level` only when the person said so: the pistes are then sorted by how they suit them, else by colour.
+
+## Do the copies still hold?
+
+```ts
+import { check, pagesOf } from 'piste-scout/check';
+
+const found = await check(pagesOf('isola-2000', 'en'), { lang: 'en' });
+```
+
+`check(pages, { lang?, now?, fetcher?, signal?, pause? })` reads the official pages behind the timetables, prices, shops and
+activities of a resort and compares them with the copy. It needs no AI, writes nothing and corrects nothing. A resort has
+up to a few dozen pages; those of one website are read one after the other, a second apart. So run it when somebody asks,
+keep the result (a day is a good time), and do not put it on a timer. It rejects only when `signal` stops it. An older
+copy of this code asks the right pages when it takes `pages` from the file on the website.
+
+It returns `{ at, changed, gone, unread, same, unsure }`, each a list of `{ what, url, reason, values, why }`: `why` is in
+words, `reason` a fixed word for programs, `values` the prices (`€49.00`), times (`08:30`), days (`04-18`) or files it is about.
+
+| List | Means | Does not mean |
+|---|---|---|
+| `changed` | Something we copied is no longer on the page, or the file is another one | that our copy is wrong: somebody has to look |
+| `gone` | The page is not there any more | |
+| `unread` | The website refused or failed | unchanged |
+| `same` | What is in `values` is still there | that nothing was added, or that the rest was compared |
+| `unsure` | Read, but nothing to compare | unchanged |
+
+The command line does the same: `piste-scout check isola-2000`, with `--json` a list of these, each with its `resort`.
+It names every resort when you name none, about 90 pages.
+
+## Files on the website
+
+`https://redcarpg.github.io/piste-scout/copied/<resort>.json` (Chinese) and `<resort>.en.json` (English) hold the
+timetables, prices, shops and activities, for programs in any language. They are written four times a day:
+`{ at, until, views: [{ from, transit, pass, services }], pages }`; `pages` is for `check`, see above. Use the last view whose `from` has passed, and none of them
+after `until`.
+
+## When you show an answer
+
+- Say when the data was reported, read or checked. `text` does; with `data` it is up to you.
+- What is `null` is not known. It is not 0, not closed and not free.
+- With `expired: true`, say that it may be out of date before anything else.
+- The avalanche level is only repeated from the bulletin. Never turn it into "safe".
+- Buying and booking happen on the official pages. Pass on the links.

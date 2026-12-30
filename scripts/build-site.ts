@@ -42,7 +42,7 @@ for (const f of code) {
 
 // Timetables, prices and shops for programs that read them, see src/copied.ts. The page itself has them in its code. `pages`: the official pages to compare them with, see src/check.ts.
 await mkdir(new URL('copied/', out), { recursive: true });
-for (const r of RESORTS) await writeFile(new URL(`copied/${r.id}.json`, out), JSON.stringify({ ...copied(r.id, 'zh'), pages: pagesOf(r.id, 'zh') }));
+for (const r of RESORTS) for (const lang of ['zh', 'en'] as const) await writeFile(new URL(`copied/${r.id}${lang === 'zh' ? '' : `.${lang}`}.json`, out), JSON.stringify({ ...copied(r.id, lang), pages: pagesOf(r.id, lang) }));
 
 await mkdir(new URL('status/', out), { recursive: true });
 // Places in one valley share a report, which is asked for once.
