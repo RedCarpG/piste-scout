@@ -5,10 +5,10 @@ import type { Store } from './site.ts';
 import type { Lang } from './text.ts';
 
 const MINUTE = 60_000;
-/** How long a result counts. Pages that could not be read may answer soon, so then it is worth asking again earlier. */
+/** How long a result counts. Pages that failed may answer soon, so then it is worth asking again earlier; a website that refuses programs will do so in an hour too. */
 function keep(c: Checked): number {
-  const all = c.changed.length + c.gone.length + c.unread.length + c.same.length + c.unsure.length;
-  return c.unread.length === all ? 10 * MINUTE : c.unread.length * 2 > all ? 60 * MINUTE : 24 * 60 * MINUTE;
+  const all = c.changed.length + c.gone.length + c.unread.length + c.same.length + c.unsure.length, failed = c.unread.filter((f) => f.reason !== 'refused').length;
+  return !failed ? 24 * 60 * MINUTE : failed === all ? 10 * MINUTE : failed * 2 > all ? 60 * MINUTE : 24 * 60 * MINUTE;
 }
 /** A copy that was corrected since is another copy: what was found about the earlier one no longer counts. */
 const copyOf = (pages: Page[]) => JSON.stringify(pages.map((p) => [p.url, p.said ?? null, p.hash ?? null]).sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)));

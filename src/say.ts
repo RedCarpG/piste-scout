@@ -165,12 +165,15 @@ export function checkedText(name: string, c: Checked, lang: Lang): string {
   const total = c.changed.length + c.gone.length + c.unread.length + c.same.length + c.unsure.length;
   const out = [zh ? `【${line(name)}】` : line(name), t(`巴黎时间 ${at} 核对了 ${total} 个官方页面：对不上 ${c.changed.length}，页面没了 ${c.gone.length}，没读到 ${c.unread.length}，没有能比的 ${c.unsure.length}，还对得上 ${c.same.length}。`,
     `${total} official pages checked at ${at} Paris time: ${c.changed.length} differ, ${c.gone.length} gone, ${c.unread.length} not read, ${c.unsure.length} with nothing to compare, ${c.same.length} still the same.`)];
+  const some = (list: Finding[], max: number, between: string) => list.slice(0, max).map(what).join(between) + (list.length > max ? t(` 等 ${list.length} 个`, ` and ${list.length - max} more`) : '');
   const part = (list: Finding[], head: string) => { if (list.length) out.push(head, ...list.map(full)); };
   part(c.changed, t('和抄录的对不上（要有人去看，不一定是抄错）：', 'Differs from our copy (somebody has to look, the copy may still be right):'));
   part(c.gone, t('页面没有了：', 'The page is gone:'));
-  part(c.unread, t('没读到，不算核对过：', 'Could not be read, so not checked:'));
-  if (c.unsure.length) out.push(t('读到了，但没有能比的数字：', 'Read, but nothing to compare: ') + c.unsure.map(what).join(t('；', '; ')));
-  if (c.same.length) out.push(t('还对得上：', 'Still the same: ') + c.same.map(what).join(t('；', '; ')));
+  // A website that refuses does so for all its pages: said once, with one address.
+  if (c.unread.length) out.push(t('没读到，不算核对过：', 'Could not be read, so not checked:'));
+  for (const same of Map.groupBy(c.unread, (f) => `${new URL(f.url).host} ${f.why}`).values()) out.push(`- ${some(same, 6, t('、', ', '))}${t('：', ': ')}${line(same[0]!.why)} ${same[0]!.url}`);
+  if (c.unsure.length) out.push(t('读到了，但没有能比的数字：', 'Read, but nothing to compare: ') + some(c.unsure, 12, t('；', '; ')));
+  if (c.same.length) out.push(t('还对得上：', 'Still the same: ') + some(c.same, 12, t('；', '; ')));
   out.push(t('「还对得上」只是说抄来的数字还在页面上，不是说没有新加的内容。PDF 只看得出换没换。', '"Still the same" means that the copied numbers are still on the page, not that nothing was added. For a PDF it only says whether it is another file.'));
   return out.join('\n');
 }

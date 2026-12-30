@@ -66,7 +66,8 @@ export function site(store: Store, base: string, fetcher: typeof fetch) {
     async report(id: string, rider: Rider, lang: Lang) {
       const r = find(id), key = `piste-scout last ${id}`, last = load<Snapshot>(store, key) ?? undefined;
       const [s, terrain, calendar] = await Promise.all([collect(r, get, last), file<TerrainFile>(`terrain/${id}.json`), file<Calendar>('school-holidays.json')]);
-      save(store, key, { ...s, trains: undefined }); // The trains are long, and the store is small. seen.set(id, s);
+      seen.set(id, s);
+      save(store, key, { ...s, trains: undefined }); // The trains are long, and the store is small.
       return { ...build(r, s, terrain, calendar, rider, lang), noted: load<CrowdLevel>(store, noteKey(id)) };
     },
     async route(id: string, rider: Rider, stops: string[]) {

@@ -1010,6 +1010,7 @@ async function load() {
     if (passing) { await wait(Math.max(0, mountain.travel() - 350)); if (mine !== turn) return; }
     if (opening) unveil(); else uncover();
     document.body.dataset.ready = S.resort;
+    reach();
     compare(reports);
     // The other resorts are only for the table far down the page and for the snow depths: they are read when one of the two comes near, not on a phone that never scrolls there.
     await nearTable(() => mine !== turn);
@@ -1052,6 +1053,50 @@ if (mountain) {
 if (!mountain) $('camera').hidden = $('compass').hidden = $('key').hidden = $('fold-key').hidden = true;
 // On a phone the mountain fills the screen and the rest is on a sheet. See web/next.js.
 const deck = document.documentElement.dataset.next !== undefined && mountain ? sheet(() => mountain, () => T.sheet) : null;
+// A link can lead to a resort and to something in it: #isola-2000, #isola-2000/piste/lombarde, #isola-2000/rental. The names are those of src/spots.ts.
+// Set while the page is open, it goes there without loading the page again.
+let goal = null, before = null;
+/** Takes the wish out of the address, so that the same link works again after the reader has moved on. */
+function wish() {
+  if (location.hash.length < 2) return false;
+  let words = [];
+  try { words = decodeURIComponent(location.hash.slice(1)).split('/'); } catch { /* not a link of ours */ }
+  history.replaceState(history.state, '', location.pathname + location.search);
+  const [resort, kind = '', id = ''] = words;
+  if (!resorts.some((r) => r.id === resort)) return false;
+  goal = { resort, kind, id }; S.resort = resort;
+  return true;
+}
+/** Shows what was wished for, once its resort is on the page. */
+async function reach() {
+  const g = goal;
+  goal = null;
+  if (!g || g.resort !== data.resort.id) return;
+  if ($('about').open) $('about').close();
+  if (before !== null) { if ($('message').textContent === T.noSpot) $('message').textContent = before; before = null; }
+  only(false); unwatch(); glide($('scene'));
+  if (picked !== null) leave();
+  if (!g.kind) return;
+  const list = { rental: 'rental', activity: 'fun' }[g.kind], s = g.id ? data.spots?.find((x) => x.kind === g.kind && x.id === g.id) : null;
+  if (!s) {
+    if (list && data.services) offer(list); else if (g.kind === 'pass' && data.pass) buy();
+    if (g.id) { before = $('message').textContent; $('message').textContent = T.noSpot; }
+    return;
+  }
+  if (S.mode === 'route' && ['piste', 'lift', 'entrance'].includes(s.kind)) {
+    S.mode = 'pistes'; asked++; way = null; keep();
+    await smoothly(() => { chrome(); legend(); });
+    if (data.resort.id !== g.resort) return;
+  }
+  if (s.kind === 'piste') pick(data.pistes[s.ref]);
+  else if (s.kind === 'lift') pick(liftRow(s.ref));
+  else if (s.kind === 'entrance') arrive(s.ref);
+  else if (s.kind === 'stop') toHalt(s.ref);
+  else if (s.kind === 'camera') document.dispatchEvent(new CustomEvent('show-camera', { detail: { name: s.name } }));
+  else { offer(list); spotlight(s.ref); if (listed()[s.ref].at) mountain?.visit(listed()[s.ref].at, 1500); }
+}
+addEventListener('hashchange', () => { if (wish()) { if (document.body.dataset.ready === S.resort && !covered) reach(); else load(); } });
+wish();
 load();
 // ?test in the address runs the same moves on every device and says how fast the pictures came, to be copied and sent. See web/test.js.
 if (new URLSearchParams(location.search).has('test')) import('./test.js').then((m) => m.run(() => mountain, () => T.test, () => document.body.dataset.ready === S.resort && !covered), console.warn);
@@ -1068,6 +1113,7 @@ function remember() {
 addEventListener('popstate', () => {
   held = history.state?.open === 1;
   if (undoing) { undoing = false; return; }
+  if (location.hash.length > 1) return; // a link to a place, not a step back
   if (unlist) unlist(); else if (deck?.layers) deck.shut(); else if ($('about').open) $('about').close(); else if (live !== null) unwatch(); else if (topic !== null) choose(topic); else if (deck?.at === 'full') deck.rest('half'); else if (picked !== null) leave(); else if (bare) only(false);
   remember();
 });

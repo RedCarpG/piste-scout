@@ -13,6 +13,7 @@ import { passes } from './passes.ts';
 import { photos } from './photos.ts';
 import { services } from './services.ts';
 import { transit } from './transit.ts';
+import { spotsOf } from './spots.ts';
 import type { Lang } from './text.ts';
 import type { Difficulty, Grooming, OpenState, PisteStatus, Resort, Snapshot, Sourced, TerrainFile, TerrainPiste } from './types.ts';
 
@@ -73,7 +74,7 @@ export function partsOf(r: Resort, terrain: TerrainFile): Record<string, number>
 /** Everything one screen needs about a resort. */
 export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: Calendar, rider: Rider, lang: Lang) {
   const crowds = crowdDays(r, s, calendar), spots = places(r, s.detail.ok ? coloured(s.detail.data.pistes, terrain, r) : terrain), next = s.weather.ok ? nextDay(s.weather.data) : [];
-  return {
+  const shown = {
     resort: { id: r.id, name: r.name, group: r.shared?.name ?? '', website: r.website, bulletins: s.detail.ok ? [] : r.bulletins ?? [], view: r.view, baseM: r.baseM, summitM: r.summitM },
     rider,
     cameras: r.cameras,
@@ -111,5 +112,7 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     notices: notices(s, crowds).map((n) => noticeText(n, lang)),
     crowd: crowds.map((c): CrowdRow => ({ date: c.date, level: c.level, reasons: c.reasons.map((x) => crowdText(x, lang)) })),
   };
+  /** What a link can lead to, see src/spots.ts. */
+  return { ...shown, spots: spotsOf(shown, terrain) };
 }
 export type Report = ReturnType<typeof report>;
