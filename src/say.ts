@@ -3,6 +3,7 @@ import type { About, HandCopied } from './answer.ts';
 import type { Checked, Finding } from './check.ts';
 import type { Origin, Report } from './report.ts';
 import { crowdLevelText } from './text.ts';
+import type { Spot } from './spots.ts';
 import type { Lang } from './text.ts';
 import type { Hour } from './types.ts';
 
@@ -12,13 +13,18 @@ interface Train { time: string; kind: string }
 /** Planned trains at a station: an empty day has none, null means that nothing is known. */
 export interface Trains { at: string; expired: boolean; days: { date: string; arrive: (Train & { from: string; left: string; leftDay: number })[]; depart: (Train & { to: string; there: string; thereDay: number })[] }[] }
 
+const GRADE: Record<Lang, Record<string, string>> = { zh: { green: '绿道', blue: '蓝道', red: '红道', black: '黑道' }, en: { green: 'green', blue: 'blue', red: 'red', black: 'black' } };
 /** Names and notes come from outside: one line, not too long, without the joiners that the page uses. */
 const line = (s: string, max = 300) => s.replace(/\u2060/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
 const numbers = (hours: Hour[], k: 'tempC' | 'snowfallCm' | 'rainMm' | 'gustKmh') => hours.map((h) => h[k]).filter((n) => n !== null);
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
 const paris = (now: number) => new Date(now).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 
-export function answerText(data: Report | HandCopied, about: About, { lang, suited, now, date }: SayOptions): string {
+export const answerText = (data: Report | HandCopied, about: About, o: SayOptions): string => say(data, about, o);
+/** What is known about one place of a report: the rest of the report is left out. */
+export const spotText = (data: Report, spot: Spot, lang: Lang, now: number): string => say(data, spot, { lang, suited: false, now, date: null });
+
+function say(data: Report | HandCopied, about: About | Spot, { lang, suited, now, date }: SayOptions): string {
   const zh = lang === 'zh', t = (z: string, e: string) => (zh ? z : e), and = t('、', ', '), locale = t('zh-CN', 'en-GB');
   const link = (url: string | null) => (url && /^https:\/\/[^\s<>"]+$/.test(url) ? url : t('（没有网址）', '(no link)'));
   const clock = (iso: string) => new Date(iso).toLocaleString(locale, { timeZone: 'Europe/Paris', month: zh ? 'long' : 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -76,7 +82,7 @@ export function answerText(data: Report | HandCopied, about: About, { lang, suit
 
   function pistes(r: Report): string[] {
     if (!r.detail.ok) return [t(`哪几条雪道开着：不知道（${when(r.detail)}）。`, `Which pistes are open is unknown (${when(r.detail)}). `) + site + [link(r.resort.website), ...r.resort.bulletins.map((b) => link(b.url))].join(' ')];
-    const colour: Record<string, string> = zh ? { green: '绿道', blue: '蓝道', red: '红道', black: '黑道' } : { green: 'green', blue: 'blue', red: 'red', black: 'black' }, noColour = t('难度未知', 'grade unknown');
+    const colour: Record<string, string> = GRADE[lang], noColour = t('难度未知', 'grade unknown');
     const verdict: Record<string, string> = zh ? { good: '适合', ok: '可以滑', avoid: '建议避开', unknown: '看不出适不适合' } : { good: 'good for you', ok: 'possible', avoid: 'better avoided', unknown: 'no advice' };
     const open = r.pistes.filter((p) => p.state === 'open' || p.state === 'scheduled');
     const groups = Map.groupBy(open, (p) => (suited ? verdict[p.verdict]! : colour[p.difficulty ?? ''] ?? noColour)), order = [...Object.values(suited ? verdict : colour), noColour];
@@ -153,7 +159,36 @@ export function answerText(data: Report | HandCopied, about: About, { lang, suit
     return [t(`${name}（${checked(s)}）。没有价格，价格看官网：`, `${name} (${checked(s)}). Prices are on the linked pages:`), ...list.map((x) => `${line(x.name)}${t('：', ': ')}${line(x.text)} ${link(x.url)}`), ...note];
   }
 
+  function one(r: Report, s: Spot): string[] {
+    const is = (state: string) => {
+      const said: Record<string, string> = zh ? { open: '开着', scheduled: '今天计划开，还没说已经开了', on_hold: '暂停', closed: '没开' } : { open: 'open', scheduled: 'planned to open today, not reported open yet', on_hold: 'on hold', closed: 'not open' };
+      const known = said[state];
+      if (!r.detail.ok || !known) return t(`开没开不知道（${r.detail.ok ? '当天的清单里没有它，' : ''}${when(r.detail)}）。`, `whether it is open is unknown (${r.detail.ok ? 'it is not in the list of the day, ' : ''}${when(r.detail)}). `) + site + link(r.resort.website);
+      if (old(r.detail)) return t(`旧清单里写的是${known}，不是今天的情况`, `an old list says ${known}, that is not about today`);
+      return r.dayOver ? t(`今天的缆车已经停了，收工时的情况是：${known}`, `the lifts have stopped for today; when the day ended: ${known}`) : known;
+    };
+    const from = (state?: string) => (r.detail.ok && state && state !== 'unknown' ? [t(`开放情况：${when(r.detail)}${old(r.detail)}`, `Open or not: ${when(r.detail)}${old(r.detail)}`)] : []), colon = t('：', ': '), name = line(s.name, 80);
+    const place = (x: { text: string; url: string } | undefined) => (x && r.services ? [`${name}${colon}${line(x.text)} ${link(x.url)}`, t(`资料 ${checked(r.services)}`, `This was ${checked(r.services)}`)] : [name]);
+    switch (s.kind) {
+      case 'piste': {
+        const p = typeof s.ref === 'number' ? r.pistes[s.ref] : undefined, grade = s.difficulty ? GRADE[lang][s.difficulty] : t('难度未知', 'grade unknown');
+        const groomed = p?.grooming === 'groomed' ? t('，已压雪', ', groomed') : p?.grooming === 'partial' ? t('，压了一部分', ', partly groomed') : p?.grooming === 'none' ? t('，未压雪', ', not groomed') : '';
+        return [`${name}${t('，', ', ')}${grade}${colon}${is(p?.state ?? 'unknown')}${groomed}`, ...from(p?.state)];
+      }
+      case 'lift': { const state = r.lifts.find((l) => l.line === s.ref)?.state; return [`${name}${t('，缆车', ', lift')}${colon}${is(state ?? 'unknown')}`, ...from(state)]; }
+      case 'entrance': { const e = r.entrances[Number(s.ref)]; return [name + (e ? t(`，海拔 ${e.bottomM} 米`, `, at ${e.bottomM} m`) : '')]; }
+      case 'stop': {
+        const x = r.transit, h = x?.halts[Number(s.ref)];
+        return x && h ? [name, ...h.lines.map((l) => `${line(l.name)}${colon}${line(l.text)} ${link(l.url)}`), t(`资料 ${checked(x)}。班次和火车时刻另外查`, `This was ${checked(x)}. Ask about buses for the times`)] : [name];
+      }
+      case 'rental': return place(r.services?.rental[Number(s.ref)]);
+      case 'activity': return place(r.services?.activities[Number(s.ref)]);
+      case 'camera': return [`${name}${t('，摄像头，画面在官网，这里读不到：', ', camera; the picture is on its own page and cannot be read here: ')}${link(r.cameras[Number(s.ref)]?.url ?? null)}`];
+    }
+  }
+
   const live = () => data as Report, copy = () => data as HandCopied;
+  if (typeof about === 'object') return one(live(), about).join('\n');
   const body = { today: () => today(live()), pistes: () => pistes(live()), weather: () => weather(live()), bus: () => bus(copy()), pass: () => pass(copy()), rental: () => places(copy(), 'rental'), activities: () => places(copy(), 'activities') }[about]();
   return [zh ? `【${line(data.resort.name)}】` : line(data.resort.name), ...body].join('\n');
 }
