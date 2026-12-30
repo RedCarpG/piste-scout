@@ -1,0 +1,126 @@
+// Questions about resorts, answered as data and as text, for any program: the command line, a chat assistant, a script. See docs/API.md.
+// Needs neither the dashboard nor files: only a place to keep what was read (Store) and fetch.
+import { copied, viewOf } from './copied.ts';
+import type { CopiedView } from './copied.ts';
+import type { Discipline, Level, Rider } from './fit.ts';
+import type { Report } from './report.ts';
+import { RESORTS } from './resorts.ts';
+import { answerText } from './say.ts';
+import { site } from './site.ts';
+import type { Store } from './site.ts';
+import type { Lang } from './text.ts';
+import type { Resort } from './types.ts';
+
+/** `today`, `pistes` and `weather` read the sources; the others are copied by hand and carry the date they were checked. */
+export const ABOUT = ['today', 'pistes', 'weather', 'bus', 'pass', 'rental', 'activities'] as const;
+export type About = (typeof ABOUT)[number];
+const LIVE: readonly About[] = ['today', 'pistes', 'weather'];
+
+/** The public website. It carries the terrain, the saved piste lists and the hand-copied data. */
+export const SITE = 'https://redcarpg.github.io/piste-scout/';
+const HOUR = 3_600_000;
+
+export interface Question {
+  about?: About;
+  /** Ids or names; the name of a valley (Chamonix) stands for all its places. */
+  resorts: string[];
+  /** With one of these the pistes are sorted by how they suit the rider, else by colour. */
+  discipline?: Discipline; level?: Level;
+  /** YYYY-MM-DD, for the train times of that day. */
+  date?: string;
+  lang?: Lang;
+}
+type Place = { id: string; name: string; group: string };
+export type HandCopied = { resort: { id: string; name: string; website: string } } & Omit<CopiedView, 'from'>;
+/** `data` is a whole `Report` for today, pistes and weather, and `HandCopied` for the others. */
+export type ResortAnswer = Place & ({ ok: true; data: Report | HandCopied; text: string } | { ok: false; error: string; text: string });
+export interface Answer {
+  about: About; lang: Lang; resorts: ResortAnswer[];
+  /** What was asked for and is not here. */
+  unknown: string[];
+  /** Found, but more than `max`. */
+  left: Place[];
+  /** Everything above in words, ready to show. */
+  text: string;
+}
+export interface ScoutOptions {
+  store: Store; fetch?: typeof fetch; now?: () => number;
+  /** The most resorts read for one question, to go easy on the sources. */
+  max?: number;
+  /** Another way to get a report, for a program that has the terrain and its own cache. */
+  report?: (id: string, rider: Rider, lang: Lang) => Promise<Report>;
+}
+
+const place = (r: Resort): Place => ({ id: r.id, name: r.name, group: r.shared?.name ?? '' });
+const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** By id or name, then by valley, then by whole words that only one name has. Never a guess: "Val" finds nothing. */
+export function findResorts(said: string, all: readonly Place[] = RESORTS.map(place)): Place[] {
+  const q = plain(said);
+  if (!q) return [];
+  const same = all.filter((r) => plain(r.id) === q || plain(r.name) === q);
+  if (same.length) return same;
+  const group = all.filter((r) => r.group && plain(r.group) === q);
+  if (group.length) return group;
+  const part = all.filter((r) => ` ${plain(r.name)} `.includes(` ${q} `));
+  return part.length === 1 ? part : [];
+}
+
+export function createScout(o: ScoutOptions) {
+  const now = o.now ?? Date.now, max = o.max ?? 4;
+  const get = ((url: string, init?: RequestInit) => (o.fetch ?? fetch)(url, { headers: { 'user-agent': 'piste-scout/0.1', accept: 'application/json' }, signal: AbortSignal.timeout(20_000), ...init })) as typeof fetch;
+  const pages = site(o.store, SITE, get), report = o.report ?? pages.report;
+
+  const kept = (key: string): { at: number; body: unknown } | null => { try { return JSON.parse(o.store.getItem(key) ?? 'null') as { at: number; body: unknown } | null; } catch { return null; } };
+  /** From the website, at most once an hour, so that new timetables arrive without a new version; else the copy in this code. */
+  async function handCopied(id: string, lang: Lang): Promise<CopiedView> {
+    const url = `${SITE}copied/${id}${lang === 'zh' ? '' : `.${lang}`}.json`, key = `piste-scout ${url}`;
+    let had = kept(key);
+    if (!had || !(now() - had.at < HOUR)) {
+      const last: unknown = had?.body ?? null;
+      try {
+        const res = await get(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        had = { at: now(), body: await res.json() };
+      } catch { had = { at: now(), body: last }; }
+      try { o.store.setItem(key, JSON.stringify(had)); } catch { /* only costs another request */ }
+    }
+    const at = new Date(now());
+    return viewOf(had.body, at) ?? viewOf(copied(id, lang, at), at)!;
+  }
+
+  async function read(id: string, about: About, rider: Rider, lang: Lang): Promise<Report | HandCopied> {
+    if (LIVE.includes(about)) return report(id, rider, lang);
+    const r = RESORTS.find((x) => x.id === id)!, { from: _, ...view } = await handCopied(id, lang);
+    return { resort: { id: r.id, name: r.name, website: r.website }, ...view };
+  }
+
+  return {
+    resorts: (): Place[] => RESORTS.map(place),
+    find: (said: string) => findResorts(said),
+    async ask(q: Question): Promise<Answer> {
+      const about = q.about ?? 'today', lang = q.lang ?? 'en', suited = q.discipline !== undefined || q.level !== undefined;
+      const rider: Rider = { discipline: q.discipline ?? 'snowboard', level: q.level ?? 'intermediate' };
+      const unknown = q.resorts.filter((s) => !findResorts(s).length);
+      const found = [...new Map(q.resorts.flatMap((s) => findResorts(s)).map((r) => [r.id, r])).values()], left = found.slice(max);
+      const resorts = await Promise.all(found.slice(0, max).map(async (r): Promise<ResortAnswer> => {
+        try {
+          const data = await read(r.id, about, rider, lang);
+          return { ...r, ok: true, data, text: answerText(data, about, { lang, suited, now: now(), date: q.date ?? null }) };
+        } catch (e) {
+          const error = e instanceof Error ? e.message : String(e);
+          return { ...r, ok: false, error, text: lang === 'zh' ? `【${r.name}】没读到：${error}` : `${r.name}: could not be read (${error})` };
+        }
+      }));
+      const zh = lang === 'zh', names = (x: string[]) => x.join(zh ? '、' : ', '), text = resorts.map((r) => r.text);
+      if (unknown.length || !q.resorts.length) text.push(`${unknown.length ? (zh ? `没有这几家：${names(unknown)}。` : `Not here: ${names(unknown)}. `) : ''}${zh ? '这里有：' : 'Known: '}${names(RESORTS.map((r) => r.name))}`);
+      if (left.length) text.push(zh ? `一次最多看 ${max} 家，还没看：${names(left.map((r) => r.name))}` : `At most ${max} at once, not read: ${names(left.map((r) => r.name))}`);
+      if (about === 'pistes' && suited && resorts.length) {
+        const who = zh ? `${rider.discipline === 'ski' ? '双板' : '单板'}、${{ beginner: '初级', intermediate: '中级', advanced: '高级', any: '不限水平' }[rider.level]}` : `${rider.level} ${rider.discipline}`;
+        text.push(zh ? `适不适合是按${who}和雪道坡度估的，界限是暂定的。` : `Advice is for ${who}, from the slope of each piste. The limits are provisional.`);
+      }
+      return { about, lang, resorts, unknown, left, text: text.join('\n\n') };
+    },
+  };
+}
+export type Scout = ReturnType<typeof createScout>;

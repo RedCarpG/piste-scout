@@ -15,6 +15,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 - **Limits are provisional** (`src/fit.ts`, `src/geo.ts`, points in `src/crowd.ts`). Change them against real days on the snow, and say so in the README.
 - **Ask the sources gently:** once an hour each. No advertising or subscriptions: Open-Meteo is free for non-commercial use only. Webcams are linked, never copied. Photos only from Wikimedia Commons, with author and licence, and only when it is certain which place they show.
 - **This repository is public.** No trips, places of residence or other personal settings; those live in `~/.piste-scout/`.
+- **Complete without any other program.** Whatever answers a question about a resort is built here, as code, on the command line and with `--json`. A plug-in for another program (the author's assistant Cirra is one) only connects it. Exported names and fields are only added to, see [docs/API.md](docs/API.md).
 
 ## Where things are
 
@@ -36,7 +37,8 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | Speed test on a real device, `?test` | `web/test.js` |
 | Phone arrangement (the earlier one: `?old`) | `web/next.js`, the last block of `web/style.css` |
 | Page | `web/`; `web/api.js` talks to the local server, `src/site.ts` replaces it on the public website |
-| For other programs | `src/index.ts`; `src/site.ts` without files or a server; `src/copied.ts`, the hand-copied data on the website as `copied/<resort>.json` |
+| Questions answered as data and words, in both languages | `src/answer.ts`, `src/say.ts`; the command line uses them through `src/cli-answer.ts` |
+| For other programs | [docs/API.md](docs/API.md): `src/index.ts`; `src/answer.ts`; `src/store.ts`; `src/site.ts` without files or a server; `src/copied.ts`, the hand-copied data on the website as `copied/<resort>.json` |
 
 `src/` runs both in Node and, with the types stripped, in the browser. Whatever `src/site.ts` imports must not use Node modules, and only syntax that can be stripped is allowed (no enums). There are no runtime dependencies; keep it that way.
 

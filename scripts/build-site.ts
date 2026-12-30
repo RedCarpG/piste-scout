@@ -63,7 +63,7 @@ try {
 
 // Timetables, prices and shops for programs that read them, see src/copied.ts. The page itself has them in its code.
 await mkdir(new URL('copied/', out), { recursive: true });
-for (const r of RESORTS) await writeFile(new URL(`copied/${r.id}.json`, out), JSON.stringify(copied(r.id, 'zh', undefined, railway)));
+for (const r of RESORTS) for (const lang of ['zh', 'en'] as const) await writeFile(new URL(`copied/${r.id}${lang === 'zh' ? '' : `.${lang}`}.json`, out), JSON.stringify(copied(r.id, lang, undefined, railway)));
 
 // Places in one valley share a report, which is asked for once.
 await Promise.all([...new Map(RESORTS.map((r) => [r.openpiste, r])).values()].map(async (r) => {
