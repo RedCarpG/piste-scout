@@ -1051,7 +1051,9 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     const line = () => { gl.useProgram(P.line.p); gl.uniformMatrix4fv(P.line.u.m, false, eye.m); gl.uniform2f(P.line.u.px, w / 2, h / 2); gl.uniform1f(P.line.u.reach, camera.far); gl.uniform1f(P.line.u.space, spacing(h)); gl.uniform3f(P.line.u.mist, ...MIST); };
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lines); line();
     // What is not asked about steps back: everything but the route, or the other parts of the resort.
-    const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : !inside(id) ? 0.3 : style.loud && !style.loud.has(id) ? style.hush : 1);
+    const inside = (id) => !style.focus || style.focus.has(id), soft = (id) => (style.route ? 0.4 : !inside(id) ? 0.3 : style.loud ? (style.loud.has(id) ? 1 : faint(id) ? Math.min(style.hush, 0.3) : style.hush) : faint(id) ? 0.4 : 1);
+    // Coloured by grade for one reader, colour no longer says what suits: strength does.
+    const faint = (id) => style.grades && style.suits && runs.has(id) && look_(id) !== 'good' && !isWild(id);
     const look_ = (id) => style.runs.get(id)?.look ?? 'closed', gradeOf = (id) => style.runs.get(id)?.grade, isWild = (id) => look_(id) === 'wild', isOpen = (id) => look_(id) !== 'closed' && !isWild(id);
     // Around a chosen place the other lines give up their colours, or the gold ones would seem to lead away from it.
     const colourOf = (id) => (style.place ? PALE : isWild(id) ? WILD : style.grades ? GRADES[gradeOf(id)] ?? PALE : look_(id) === 'good' ? GOLD : PALE), dark = (id) => style.grades && !style.place && gradeOf(id) === 'black';
@@ -1065,7 +1067,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     if (gauge) heads = arrowheads(open, h);
     // By night the pistes that suit are lit, and their light falls on the snow beside them.
     if (dress === 0 && !style.grades && !style.route && !style.place) { gl.useProgram(P.glow.p); gl.uniformMatrix4fv(P.glow.u.m, false, eye.m); gl.blendEquation(gl.MAX); for (const [id, r] of open) if (look_(id) === 'good') glow(r, GOLD, 0.42 * soft(id), phone() ? 30 : 52); gl.blendEquation(gl.FUNC_ADD); line(); }
-    const best = (id) => style.grades || look_(id) === 'good';
+    const best = (id) => (style.grades && !style.suits) || look_(id) === 'good';
     // Dyed into the snow: a soft band that keeps the shading of the ground under it (by night, light that falls on it), and a fine line to read.
     // A black piste cannot be light, so by night its band is pale.
     // An open piste is a faint track with arrowheads of light running down it; the ones that suit are wider and brighter. A soft shadow sets it on the ground, and by night its light falls on the snow.
@@ -1074,7 +1076,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     for (const [id, r] of open) stroke(r, dark(id) && !dress ? EDGE : NIGHT, (dress ? 0.22 : 0.5) * soft(id), thin(id), { ...shape(id), extra: 2, feather: 0.75 });
     for (const [id, r] of open) stroke(r, colourOf(id), soft(id), thin(id), { ...shape(id), flow: best(id) ? 1 : 0.4, live: 0.25, feather: 0.2, behind: 0.15 * soft(id) });
     moving ||= open.length > 0 || style.lifts.size > 0;
-    for (const [id, r] of runs) { const { mark } = (!style.grades && !style.route && !style.place && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, Math.min(1, 1.7 * soft(id)), 1.7, { metres: HALF * 0.6, feather: 0.35, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id), shade: 1 + 0.75 * Math.min(0, r.marked), extra: 2.5 * Math.max(0, r.marked) }); }
+    for (const [id, r] of runs) { const { mark } = ((!style.grades || style.suits) && !style.route && !style.place && inside(id) && style.runs.get(id)) || {}; if (mark) stroke(r, WARN, faint(id) ? 1 : Math.min(1, 1.7 * soft(id)), 1.7, { metres: HALF * 0.6, feather: 0.35, cut: mark === 'flat' ? r.flatAt : r.steepAt, behind: 0.3 * soft(id), shade: 1 + 0.75 * Math.min(0, r.marked), extra: 2.5 * Math.max(0, r.marked) }); }
     // A lift is a cable: straight and firm, with an edge that sets it off from snow, trees and pistes alike: light by day, dark by night. From near, where its pylons and cabins show, it is a little thinner.
     // On the printed map it is the map-maker's sign, a line with strokes across it.
     for (const [id, l] of lifts) if (style.lifts.get(id)) { const dim = soft(id); if (dress === 2) { stroke(l, PAPER, 0.8 * dim, near ? 1 : 0.6, { extra: near ? 1.6 : 3.6 }); stroke(l, LIFT, dim, near ? 1 : 0.6, { extra: near ? 0 : 2.4, ticks: near ? 0 : 9, behind: 0.3 * dim }); } else { const w = near ? 1 : 1.3; stroke(l, dress ? [1, 1, 1] : NIGHT, (dress ? 0.85 : 0.8) * dim, w, { extra: 1.6, feather: 0.4 }); stroke(l, LIFT, dim, w, { behind: 0.3 * dim }); } }
@@ -1686,7 +1688,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     land() { if (relief && risen) { risen = false; fly(home()); if (present < 1) dissolve(1, 500); mist(0, 600); } },
     /** When the finer ground of the resort that read() was last asked for has arrived. */
     fine: (resort) => (ahead?.resort === resort ? ahead.fine.then(() => {}, () => {}) : Promise.resolve()),
-    /** runs: id -> { look: 'good' | 'plain' | 'closed' | 'wild', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; place: { arrive, leave }, each [{ id, from, to, open }], what leads to a chosen place and away from it, or null; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
+    /** runs: id -> { look: 'good' | 'plain' | 'closed' | 'wild', mark: 'flat' | 'steep' | null, grade }; lifts: id -> running; names: [{ id, text, ids | at | part, kind, grade, number, letter, icon, minor }], most important first, minor ones only close up, `always` ones on a phone too; grades: colour by grade; suits: whether they are judged for a reader, those that are not 'good' then step back; route: [{ id, from, to }] or null, the rest then steps back; focus: ids to look at, or null for all; loud: ids drawn in full, the others as strong as `hush`, or null for all; place: { arrive, leave }, each [{ id, from, to, open }], what leads to a chosen place and away from it, or null; snow: { depth: [cm at the base, cm at the top, height of the base, height of the top] or null when not reported, fresh: snow on the trees }. */
     show(next) { style = next; kick(); },
     /** Brings out what the key is asked about, and lets the rest step back: { run: (style of a piste) => bool, lift: (id) => bool, name: (sign) => bool, mark: true for the warned stretches, open: true to open the names }; null to stop. */
     light(what) { if (what !== asking) { asking = what; askedAt = performance.now(); kick(); } },

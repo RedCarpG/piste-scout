@@ -221,6 +221,7 @@ body > .picklist.two { display: grid; }
 #legend .blue, .grade.blue { background: #5499ff; }
 #legend .red, .grade.red { background: #ff5454; }
 #legend .black { height: 5px; background: #05070d; border: 1px solid #e6f0ff; }
+#legend .faint { background: linear-gradient(90deg, #54d478 0 33%, #5499ff 33% 67%, #ff5454 67%); opacity: .4; }
 #legend .wild { background: repeating-linear-gradient(90deg, var(--wild) 0 7px, transparent 7px 11px); }
 .way-off { flex: none; display: inline-block; vertical-align: middle; margin-right: 10px; width: 16px; height: 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--wild) 0 7px, transparent 7px 9px); }
 #legend .closed { background: repeating-linear-gradient(90deg, var(--shut) 0 2px, transparent 2px 5px); }

@@ -243,7 +243,7 @@ function legend() {
   const up = (id) => !data.detail.ok || running(data.lifts.find((l) => l.line === id)?.state), kinds = new Map(terrain.lifts.map((l) => [l.id, rideOf(l.type)]));
   const wild = terrain.routes ? [line('wild', T.wild)] : [];
   if (!terrain.pistes.length) $('legend').replaceChildren(...wild, line('closed', T.liftShut, { lift: (id) => !up(id) }));
-  else $('legend').replaceChildren(...(byGrade() ? GRADES.map((d) => line(d, T[d])) : [line('good', T.good), line('plain', known ? T.otherOpen : T.otherAll), ...(boards() ? [line('warn', T.longFlat, { mark: true })] : S.level === 'beginner' ? [line('warn', T.tooSteep, { mark: true })] : [])]), ...wild, line('closed', known ? T.closedLine : T.noGrade));
+  else $('legend').replaceChildren(...(byGrade() ? GRADES.map((d) => line(d, T[d])) : [line('good', T.good)]), ...(S.suit ? [byGrade() ? line('faint', T.faint, { run: (r) => r.look === 'plain' }) : line('plain', known ? T.otherOpen : T.otherAll), ...(boards() ? [line('warn', T.longFlat, { mark: true })] : S.level === 'beginner' ? [line('warn', T.tooSteep, { mark: true })] : [])] : []), ...wild, line('closed', known ? T.closedLine : T.noGrade));
   document.querySelector('#rides ul').replaceChildren(...['cabin', 'chair', 'drag', 'train'].filter((k) => terrain.lifts.some((l) => rideOf(l.type) === k)).map((k) => line(`ride ${k}`, T.rides[k], { lift: (id) => kinds.get(id) === k })));
   $('gates').replaceChildren(...data.entrances.map((e, i) => part() >= 0 && part() !== i ? null : asks(el('li', '', button('', () => arrive(i), el('i', 'pin', LETTERS[i]), data.entrances.length > 4 ? e.name : placeOf(i))), { lift: (id) => e.lifts.includes(id), name: (n) => n.id === `entrance:${i}`, open: true })).filter(Boolean));
   // Of a whole resort in parts there are too many: they are listed with their part.
@@ -820,7 +820,7 @@ function drawing() {
   return { ...d, names: [...spots.filter((n) => n.chosen), ...d.names.slice(0, last), ...haltSigns(), ...offerSigns(), ...cameraSigns(), ...spots.filter((n) => !n.chosen && !n.minor), ...d.names.slice(last), ...spots.filter((n) => !n.chosen && n.minor)] };
 }
 function drawn() {
-  const d = { ...lines(), snow: snowNow() };
+  const d = { ...lines(), suits: S.suit, snow: snowNow() };
   if (!small.matches || d.route || d.place) return d;
   const ids = picked?.runs ?? [], ties = ids.length ? linked(ids) : [], good = of('good').flatMap((p) => p.runs), numbers = numbered(), count = new Map(numbers.map((p, i) => [p.runs[0], String(i + 1)]));
   const mine = d.names.filter((n) => n.ids?.some((id) => ids.includes(id))), gates = d.names.filter((n) => n.letter), rest = d.names.filter((n) => !n.letter && !mine.includes(n));
