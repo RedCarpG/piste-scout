@@ -6,8 +6,10 @@ export type SpotKind = (typeof SPOTS)[number];
 /** `id` is the same in every language and is what the link has. `ref`: a lift's line on the map, for the others the number in their list of the report. */
 export interface Spot { kind: SpotKind; id: string; name: string; ref: number | string; difficulty?: Difficulty }
 
+/** Letters that Unicode does not take apart. */
+const WHOLE: Record<string, string> = { œ: 'oe', æ: 'ae', ø: 'o', ß: 'ss' };
 /** Letters and digits only, without accents, words apart by one space. */
-export const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('œ', 'oe').replaceAll('æ', 'ae').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[œæøß]/g, (c) => WHOLE[c]!).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export const slug = (s: string) => plain(s).replaceAll(' ', '-');
 
 interface Lists {
