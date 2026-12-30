@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { createDetails } from './details.js';
-import { createMountain } from './mountain.js';
+import { createMountain, PHONE } from './mountain.js';
 import { dial, ring } from './compass.js';
 import { sheet } from './next.js';
 import { TEXT } from './text.js';
@@ -671,7 +671,7 @@ function routeList() {
   const byName = (a, b) => a[1].localeCompare(b[1]);
   const lifts = terrain.lifts.filter((l) => l.name && l.type !== 'magic_carpet').map((l) => [`lift:${l.id}`, `${mark(plate(l.name), liftRow(l.id).state)} · ${kindOf(l)}, ${T.up(l.topM)}`.replace(', ', S.lang === 'zh' ? '，' : ', ')]).sort(byName);
   const runs = [...new Map(data.pistes.filter((p) => runsOf(p).length).map((p) => [stopOf(p), mark(nice(p), p.state)]))].sort(byName);
-  const groups = [[T.entrances, data.entrances.map((e, i) => [`entrance:${i}`, `${LETTERS[i]} ${placeOf(i)} ${e.bottomM} m`])], [T.liftTops, lifts], [T.pistes, runs]], all = stops();
+  const groups = [[T.entrances, data.entrances.map((e, i) => [`entrance:${i}`, `${LETTERS[i]} ${placeOf(i)} ${e.bottomM} m`])], [T.liftTops, lifts], [T.pistes, runs]], all = stops() ?? []; // none yet for a resort that is just being read
   // A piste picked on the map may be one that no report lists.
   for (const s of all) if (s.startsWith('run:') && !runs.some(([v]) => v === s)) runs.push([s, nice(found(s.slice(4)))]);
   const pickers = all.map((value, i) => {
@@ -791,7 +791,7 @@ function snowNow() {
   const age = d?.lastSnowfall ? (Date.now() - new Date(d.lastSnowfall).getTime()) / 864e5 : Infinity;
   return { depth: base === null ? null : [base, top, data.resort.baseM, data.resort.summitM], fresh: age < 2 || !!data.sky?.snowCm };
 }
-const small = matchMedia('(max-width: 760px)');
+const small = matchMedia(PHONE);
 small.addEventListener('change', () => { if (bare) only(false); if (data) { chrome(); legend(); list(); mountain?.show(drawing()); } });
 /** On a phone the map has room for numbers, not for names: these pistes carry the same number there and in the list. The longest ones, in the order of the list. */
 const numbered = () => (small.matches && S.mode === 'pistes' ? (S.suit ? of('good') : choice().filter((p) => p.runs.length)).toSorted((a, b) => reachOf(b) - reachOf(a)).slice(0, 9).sort((a, b) => (S.suit ? 0 : rankOf(a) - rankOf(b)) || a.name.localeCompare(b.name)) : []);

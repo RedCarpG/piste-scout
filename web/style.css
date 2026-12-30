@@ -37,7 +37,7 @@ a { color: var(--dim); }
 #shift[data-pass]:not([data-failed]) strong { font-size: 20px; }
 :is(#heights, #tags) { transition: opacity .4s; }
 [data-shifting] :is(#heights, #tags) { opacity: 0; }
-@media (max-width: 760px) { #shift[data-pass]:not([data-failed]) { padding-bottom: 14px; } #shift[data-pass]:not([data-failed]) > div { padding: 8px 16px 6px; gap: 6px; width: min(200px, 60vw); } #shift[data-pass]:not([data-failed]) strong { font-size: 16px; } #shift[data-pass]:not([data-failed]) p { display: none; } }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { #shift[data-pass]:not([data-failed]) { padding-bottom: 14px; } #shift[data-pass]:not([data-failed]) > div { padding: 8px 16px 6px; gap: 6px; width: min(200px, 60vw); } #shift[data-pass]:not([data-failed]) strong { font-size: 16px; } #shift[data-pass]:not([data-failed]) p { display: none; } }
 #shift > div { display: grid; justify-items: center; gap: 14px; width: min(260px, 70vw); text-align: center; }
 #shift strong { font-weight: 300; font-size: 28px; letter-spacing: .02em; }
 #shift .bar { width: 100%; height: 2px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 16%, transparent); }
@@ -55,7 +55,7 @@ a { color: var(--dim); }
 /* The figures below are still those of the resort that is leaving. */
 #stats, main { transition: opacity .28s; }
 [data-shifting] :is(#stats, main) { opacity: .3; pointer-events: none; }
-@media (max-width: 760px) { #look { transition: opacity .4s, visibility .4s; } [data-shifting] #look { opacity: 0; visibility: hidden; } }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { #look { transition: opacity .4s, visibility .4s; } [data-shifting] #look { opacity: 0; visibility: hidden; } }
 #lens { --close: 0; position: absolute; inset: 0; pointer-events: none; opacity: var(--close); background: radial-gradient(ellipse 78% 82% at 50% 52%, transparent 52%, var(--corner) 118%); }
 #lens i { display: block; position: absolute; left: 0; right: 0; height: 20%; backdrop-filter: blur(3px); mask: linear-gradient(#000 20%, transparent); }
 #lens i:first-child { top: 0; }
@@ -80,7 +80,7 @@ a { color: var(--dim); }
 .pick > button:active { transform: scale(.985); }
 .pick > .picklist { display: none; }
 .picklist { position: fixed; z-index: 60; margin: 0; padding: 6px; list-style: none; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); background: var(--plate); backdrop-filter: blur(16px); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--hair), 0 14px 44px var(--drop); font: 400 16px/1.3 Jost, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; outline: none; animation: pick .14s ease-out; }
-.picklist li { position: relative; display: flex; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-items: center; min-height: 40px; padding: 6px 38px 6px 12px; border-radius: 9px; cursor: pointer; }
+.picklist li { position: relative; display: flex; overflow-wrap: anywhere; align-items: center; min-height: 40px; padding: 6px 38px 6px 12px; border-radius: 9px; cursor: pointer; }
 .picklist li.group { min-height: 30px; padding: 12px 12px 2px; color: var(--dim); font-size: 13px; letter-spacing: .04em; cursor: default; }
 .picklist.two { grid-template-columns: 1fr 1fr; grid-auto-flow: dense; column-gap: 4px; }
 body > .picklist.two { display: grid; }
@@ -92,7 +92,7 @@ body > .picklist.two { display: grid; }
 .picklist li:active { transform: scale(.985); }
 @keyframes pick { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .picklist { animation: none; } }
-@media (max-width: 760px) { .picklist li { min-height: 46px; font-size: 17px; } .picklist.two li { padding-right: 26px; font-size: 16px; } .picklist.two li.on::after { right: 11px; } }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { .picklist li { min-height: 46px; font-size: 17px; } .picklist.two li { padding-right: 26px; font-size: 16px; } .picklist.two li.on::after { right: 11px; } }
 #when, #message { color: var(--dim); }
 #when span::before { content: ' · '; }
 #when .demo { color: var(--warn); }
@@ -286,6 +286,8 @@ body > .picklist.two { display: grid; }
 .stops li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; border-bottom: 1px solid var(--hair); }
 .stops span { color: var(--dim); font-size: 14px; }
 .stops .pick { display: block; }
+/* The name of an entrance or a lift is what one chooses by: it takes a second line rather than losing its end. */
+.stops .pick > button > span { white-space: normal; overflow-wrap: anywhere; text-wrap: pretty; line-height: 1.3; padding-block: 5px; text-align: left; }
 #list .stops .pick > button { display: flex; align-items: center; width: 100%; padding: 0; border: 0; justify-content: space-between; text-align: left; }
 .stops button { min-width: 32px; min-height: 36px; text-align: center; color: var(--dim); font-size: 18px; }
 .go { display: flex; gap: 20px; margin: 6px 0; }
@@ -397,7 +399,7 @@ body > .picklist.two { display: grid; }
 #live .late { color: var(--warn); }
 #live .ways-of { width: 100%; margin: 0 0 4px; box-shadow: none; background: var(--soft); }
 #live .ways-of button { flex: 1; text-align: center; }
-@media (min-width: 761px) { #live.timed:not([hidden]) { display: flex; flex-direction: column; max-height: calc(100% - 64px); } #live.timed > * { flex: none; } #live.timed .trains { flex: 0 1 auto; min-height: 96px; } }
+@media (min-width: 761px) and (not ((max-height: 500px) and (pointer: coarse))) { #live.timed:not([hidden]) { display: flex; flex-direction: column; max-height: calc(100% - 64px); } #live.timed > * { flex: none; } #live.timed .trains { flex: 0 1 auto; min-height: 96px; } }
 #live .trains { max-height: 264px; margin: 0 -8px; padding: 0 8px; overflow-y: auto; overscroll-behavior: contain; }
 #live .trains table { margin-top: 0; }
 #live .trains :is(td, th) { vertical-align: baseline; }
@@ -416,7 +418,7 @@ body > .picklist.two { display: grid; }
 /* Shops and things to do: a long list, which scrolls while its heading stays. */
 #live.offers { width: 340px; }
 #live.offers .lines { margin-top: 6px; }
-@media (min-width: 761px) { #live.offers:not([hidden]) { display: flex; flex-direction: column; max-height: min(600px, calc(100% - 172px)); } #live.offers > * { flex: none; } #live.offers .lines { flex: 0 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; margin-inline: -14px -10px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--hair); } }
+@media (min-width: 761px) and (not ((max-height: 500px) and (pointer: coarse))) { #live.offers:not([hidden]) { display: flex; flex-direction: column; max-height: min(600px, calc(100% - 172px)); } #live.offers > * { flex: none; } #live.offers .lines { flex: 0 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; margin-inline: -14px -10px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--hair); } }
 #live.here { width: 320px; } #live.here .go button { font-size: 14px; color: var(--dim); text-decoration: underline; text-underline-offset: 4px; }
 #live.offers .lines li { margin: 0 -8px; padding: 6px 8px; }
 #live.offers .lines li.on { background: var(--soft); border-radius: 7px; }
@@ -432,7 +434,7 @@ body > .picklist.two { display: grid; }
 /* A photo of the place. It keeps its room while it loads, then fades in; wide and tall ones are cut to the same shape, and a click opens the whole picture. */
 .photo { margin: 10px 0 4px; max-width: 360px; }
 .photo .shot-link { display: block; aspect-ratio: 16 / 9; border-radius: 7px; overflow: hidden; background: var(--soft); pointer-events: auto; }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (not ((max-height: 500px) and (pointer: coarse))) {
   /* In a low window the photo is as large as the room below the key allows. */
   #run .photo .shot-link { max-width: calc(var(--room, 203px) * 16 / 9); }
   [data-tight] #run .photo { display: none; }
@@ -591,14 +593,14 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 @media (prefers-reduced-motion: reduce) { #live, #detail { animation: none; } }
 
 /* The drawing stands beside the number instead of below it, where the window is not very high. */
-@media (max-height: 1100px) and (min-width: 761px) {
+@media (max-height: 1100px) and (min-width: 761px) and (not ((max-height: 500px) and (pointer: coarse))) {
   .figure { display: flex; align-items: flex-end; gap: 24px; margin-top: 6px; }
   .figure .big { flex: none; flex-direction: column; gap: 0; margin: 0; }
   .big b { font-size: 68px; }
   .hill { --tall: 110px; flex: 0 1 calc(var(--tall) * var(--long)); margin: 0; }
 }
 /* A low window has no room for the whole key above what is chosen: the signs of the lifts say what they are by themselves. */
-@media (max-height: 960px) and (min-width: 761px) {
+@media (max-height: 960px) and (min-width: 761px) and (not ((max-height: 500px) and (pointer: coarse))) {
   #key { display: flex; flex-wrap: wrap; }
   #who, .row { width: 100%; }
   .row:is(:has(#gates), :has(#halts)) { width: auto; }
@@ -607,10 +609,10 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   /* What is off the pistes has more to say than a piste: the words stay, the picture of the slope goes. */
   #run:has(> h2 .way-off) .figure { display: none; }
 }
-@media (max-height: 880px) and (min-width: 761px) {
+@media (max-height: 880px) and (min-width: 761px) and (not ((max-height: 500px) and (pointer: coarse))) {
   #rides { display: none; }
 }
-@media (max-height: 820px) and (min-width: 761px) {
+@media (max-height: 820px) and (min-width: 761px) and (not ((max-height: 500px) and (pointer: coarse))) {
   #key, #fold-key { --top: 116px; }
   #run { bottom: 18px; }
   #when .demo a { padding-block: 2px; }
@@ -624,7 +626,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #run:has(> h2 .way-off) .facts > div { display: flex; align-items: baseline; gap: 7px; }
   [data-suit=true] .big b { font-size: 44px; }
 }
-@media (max-width: 1400px) and (min-width: 761px) and (orientation: landscape) {
+@media (max-width: 1400px) and (min-width: 761px) and (orientation: landscape) and (not ((max-height: 500px) and (pointer: coarse))) {
   #when .demo { display: block; }
   #when .demo::before { content: none; }
   #camera { flex-direction: column; align-items: flex-end; gap: 6px; }
@@ -639,7 +641,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
   #stats { grid-template-columns: repeat(3, auto); padding-block: 18px; }
   #detail .two { grid-template-columns: 1fr; gap: 22px; }
 }
-@media (min-width: 761px) and (max-width: 1099px) and (orientation: portrait) {
+@media (min-width: 761px) and (max-width: 1099px) and (orientation: portrait) and (not ((max-height: 500px) and (pointer: coarse))) {
   #camera { bottom: calc(50% + 8px); }
   [data-bare=true] #camera { bottom: 18px; }
   #scene::after { background: linear-gradient(0deg, rgb(from var(--v) r g b / .95) 44%, rgb(from var(--v) r g b / 0) 60%), linear-gradient(90deg, rgb(from var(--v) r g b / .7), rgb(from var(--v) r g b / 0) 50%); }
@@ -649,7 +651,7 @@ tbody button { min-height: 30px; text-decoration: underline; text-underline-offs
 }
 /* The page may reach under the cut-outs of a phone held sideways; its sides stay clear of them. */
 body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   :root { --edge: 18px; --picture: min(118vw, 60svh); }
   #scene { height: auto; min-height: 0; overflow: visible; padding-top: var(--picture); }
   #mountain, #heights, #tags, #lens, #shift { height: var(--picture); inset: 0 0 auto; }
@@ -785,8 +787,8 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
 /* The part of the Alps above its resorts. */
 #resorts .region th { padding-top: 18px; color: var(--dim); font: 400 13px/1.3 Jost, system-ui, sans-serif; letter-spacing: .04em; }
 
-/* On trial (?next, web/next.js): on a phone the mountain fills the screen and stays; the rest is on a sheet pulled up from the bottom. */
-@media (max-width: 760px) {
+/* The phone's arrangement (web/next.js; ?old brings back the long page): the mountain fills the screen and stays; the rest is on a sheet pulled up from the bottom. */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   [data-next], [data-next] body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   [data-next] #scene { position: fixed; inset: 0; display: block; padding: 0; height: auto; }
   [data-next] :is(#mountain, #heights, #tags, #lens, #shift) { height: 100%; inset: 0; }
@@ -843,6 +845,25 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
   [data-shifting] :is(#sheet, #layers-open) { opacity: 0; visibility: hidden; }
   #sheet, #layers-open { transition: opacity .4s, visibility .4s; }
 }
+/* Held sideways the screen is wide and very low: the sheet stands at the right, from top to bottom, and is pushed out to that side. */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse), (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+  [data-next] { --beside: calc(var(--sheet, 0px) + 10px); }
+  [data-next] #scene > header { left: calc(16px + env(safe-area-inset-left, 0px)); right: calc(var(--beside) + 60px); }
+  [data-next] #resort { font-size: 26px; }
+  [data-next] #scene::after { height: 96px; }
+  [data-next] #links { right: var(--beside); }
+  /* Three lines of words are as much as so low a picture can spare at the top. */
+  [data-next] #doors { position: fixed; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: 12px; }
+  [data-next] #camera { right: var(--beside); bottom: 12px; transition: right .3s cubic-bezier(.3, 0, .2, 1), opacity .28s, visibility .28s; }
+  #sheet { top: 0; left: auto; height: auto; width: var(--broad, 360px); flex-direction: row; translate: calc(100% - var(--sheet, 0px)) 0; border-radius: 18px 0 0 18px; box-shadow: -1px 0 0 var(--hair), -12px 0 40px rgb(from var(--drop) r g b / .45); }
+  #sheet-grip { width: 28px; height: 100%; }
+  #sheet-grip i { width: 4px; height: 40px; }
+  #sheet-body, #sheet[data-at=full] #sheet-body { min-width: 0; overflow: hidden auto; padding: 14px calc(16px + env(safe-area-inset-right, 0px)) 20px 0; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
+  #sheet-body > #stats { margin-inline: 0; padding-inline: 0; }
+  #layers-open { top: 48px; right: var(--beside); }
+  [data-next] #compass { top: 102px; right: var(--beside); }
+  #layers-panel { top: 10px; right: calc(var(--beside) + 56px); max-height: calc(100dvh - 20px); width: min(330px, calc(100vw - var(--beside) - 66px)); }
+}
 
 /* The compass (web/compass.js). The dial is a sign button that turns; the ring lies under the veil and the names and is made like the lines: light by night, ink with a white edge by day, brown ink on paper. */
 #compass { position: absolute; z-index: 3; right: calc(var(--edge) + 270px + 22px); bottom: 72px; width: 60px; height: 60px; padding: 0; border-radius: 50%; color: var(--ink); background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair), 0 6px 24px rgb(from var(--drop) r g b / .4); transition: opacity .4s, visibility .4s, scale .08s; }
@@ -862,8 +883,8 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
 [data-look=map] #ring { --mark: #7b4216; --around: #f4f1e8; }
 :is([data-look=day], [data-look=map]) #ring .edge { stroke-width: 4.5; opacity: .75; }
 :is([data-bare=true], [data-shifting]) #compass, [data-shifting] #ring { opacity: 0; visibility: hidden; }
-@media (min-width: 761px) and (max-width: 1099px) and (orientation: portrait) { #compass { right: var(--edge); bottom: calc(50% + 66px); } }
-@media (max-width: 760px) {
+@media (min-width: 761px) and (max-width: 1099px) and (orientation: portrait) and (not ((max-height: 500px) and (pointer: coarse))) { #compass { right: var(--edge); bottom: calc(50% + 66px); } }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   #compass { right: 10px; top: calc(122px + env(safe-area-inset-top, 0px)); bottom: auto; width: 46px; height: 46px; }
   #compass text { font-size: 13px; }
 }
