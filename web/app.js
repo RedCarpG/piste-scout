@@ -830,7 +830,7 @@ function drawn() {
 }
 function lines() {
   const state = new Map(data.lifts.filter((l) => l.line).map((l) => [l.line, running(l.state)])), pistes = choice(), runs = new Map();
-  for (const r of terrain.pistes) { const p = pistes.find((x) => x.runs.includes(r.id)); runs.set(r.id, { look: p ? (p.verdict === 'good' ? 'good' : 'plain') : 'closed', mark: p?.verdict !== 'avoid' ? null : p.issue === 'flat' ? (r.flatM >= 100 ? 'flat' : null) : p.issue === 'steep' && S.suit && S.level === 'beginner' ? 'steep' : null, grade: r.difficulty }); }
+  for (const r of terrain.pistes) { const p = pistes.find((x) => x.runs.includes(r.id)); runs.set(r.id, { look: p ? (p.verdict === 'good' ? 'good' : 'plain') : 'closed', mark: p?.verdict !== 'avoid' ? null : p.issue === 'flat' ? (r.flatM >= 100 ? 'flat' : null) : p.issue === 'steep' && S.suit && S.level === 'beginner' ? 'steep' : null, grade: (p ?? rowOf(r.id) ?? r).difficulty }); }
   for (const r of terrain.routes ?? []) runs.set(r.id, { look: 'wild', mark: null, grade: null });
   const focus = part() < 0 ? null : new Set(Object.keys(data.parts).filter((id) => data.parts[id] === part()));
   const gates = data.entrances.map((e, i) => ({ id: `entrance:${i}`, text: placeOf(i), letter: LETTERS[i], at: e.at, kind: 'gate' })).filter((_, i) => !focus || i === part()), liftsOn = new Map(terrain.lifts.map((l) => [l.id, data.detail.ok ? state.get(l.id) ?? false : true]));

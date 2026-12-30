@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ridden } from '../scripts/lifts.ts';
 import { fit } from '../src/fit.ts';
 import { measure, resample, toLambert93 } from '../src/geo.ts';
-import { matchLifts, matchPistes } from '../src/match.ts';
+import { coloured, matchLifts, matchPistes } from '../src/match.ts';
 import { RESORTS } from '../src/resorts.ts';
 import { places } from '../src/places.ts';
 import { planRoute } from '../src/route.ts';
@@ -42,6 +42,26 @@ test('matching: accents and lift words ignored, colour splits shared names, near
   assert.deepEqual(ids(status('VALLON', { difficulty: 'black' })), ['b']);
   assert.deepEqual(ids(status('PISTE DU GYPAETE')), ['Gypaète']);
   assert.deepEqual(ids(status('Vallons')), []);
+});
+
+test('an alias goes before the same name', () => {
+  const t = [run('Ecureuil', { difficulty: 'black' }), run('Ecureuils')], r = { aliases: { ecureuils: ['Ecureuil'], 'chemin ecureuils': ['Ecureuils'] } };
+  assert.deepEqual(matchPistes([status('LES ECUREUILS', { difficulty: 'black' }), status('CHEMIN DES ECUREUILS')], t, r).map((m) => m.terrain.map((x) => x.id)), [['Ecureuil'], ['Ecureuils']]);
+});
+
+test('where the report and the map differ, the colour of the report is shown; namesakes keep theirs', () => {
+  const t = { resort: 'x', builtAt: '', sources: [], lifts: [], pistes: [run('Le Lac'), run('Croix', { id: 'a', difficulty: 'red' }), run('Croix', { id: 'b', difficulty: 'black' }), run('Other')] };
+  const now = coloured([status('LE LAC', { difficulty: 'blue' }), status('LA CROIX', { difficulty: 'red' }), status('OTHER', { difficulty: null })], t, {});
+  assert.deepEqual(now.pistes.map((p) => p.difficulty), ['blue', 'red', 'black', 'green']);
+  assert.equal(coloured([status('LE LAC', { difficulty: 'blue' })], t, {}), coloured([status('LE LAC', { difficulty: 'blue' })], t, {}));
+  assert.equal(coloured([status('LE LAC')], t, {}), t);
+});
+
+test('the corrected colours are in the map', async () => {
+  for (const r of RESORTS) for (const [name, colour] of Object.entries(r.colours ?? {})) {
+    const lines = (await loadTerrain(r.id)).pistes.filter((p) => p.name === name);
+    assert.ok(lines.length && lines.every((p) => p.difficulty === colour), `${r.id}: ${name}`);
+  }
 });
 
 test('runs without a grade on the map are not used', () => {

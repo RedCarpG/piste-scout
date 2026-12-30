@@ -98,7 +98,7 @@ await Promise.all(todo.map(async (r) => {
     const profile = Array.from({ length: 49 }, (_, i) => Math.round(z[Math.round((i / 48) * (z.length - 1))]!));
     if (wild(r, JSON.stringify(run.properties.sources ?? ''))) { routes.push({ id: run.properties.id, name: run.properties.name ?? '', lengthM: figures.lengthM, profile, line: round(reversed ? line.toReversed() : line) }); return; }
     pistes.push({
-      id: run.properties.id, name: run.properties.name ?? '', difficulty: COLOUR[run.properties.difficulty ?? ''] ?? null, ...figures, profile,
+      id: run.properties.id, name: run.properties.name ?? '', difficulty: r.colours?.[run.properties.name ?? ''] ?? COLOUR[run.properties.difficulty ?? ''] ?? null, ...figures, profile,
       line: round(reversed ? line.toReversed() : line),
     });
   }));

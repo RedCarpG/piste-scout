@@ -60,6 +60,7 @@ node src/cli.ts serve        # 看板：http://127.0.0.1:8765
 - **坡度按夏天的地面算**，不含积雪。
 - **「适合」只看这条雪道本身。** 到那里可能要先经过更难的雪道，用「路线」查看怎么走。
 - **对不上地图的雪道**标为 `unknown`，不猜。
+- **雪道颜色以雪场为准。**OpenStreetMap 标的颜色和雪场的报告不同时，地图用报告的颜色。已知的几条写在 `src/resorts.ts` 的 `colours` 里，没有报告时也算数。没有报告提到的雪道沿用 OpenStreetMap 的颜色。
 - **相连的雪场分开算。** Vars 和 Risoul、Tignes 和 Val d'Isère 在地图上各是一整片，但各报各的，所以沿两边之间的山脊切开（`src/resorts.ts` 的 `divide`），路线不会跨过去。和没收进来的雪场相连的地方也一样。Val d'Allos 只有 La Foux：Le Seignus 单独卖票，两个来源都没有它的报告。
 - **大雪场会把一条雪道分段报**（「Arpette 1」「Orange haut」），地图上没有分段。这些只列在清单里，不画在山上，因为可能一段开一段关。Les Arcs 最多。
 - **山脚雪深量的是雪场里的地方**，页面写明海拔。Les Arcs 还报山下 800 米的小镇 Bourg-Saint-Maurice，这个数不用，改取 Arc 1600。Valberg 只报村里的雪深，所以写成山脚，不写成山顶。

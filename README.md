@@ -67,6 +67,7 @@ Add `--json` for machine-readable output. Other programs can use the same answer
 - **Summer terrain.** Slopes are measured on bare ground, without snow.
 - **"Good" is about the piste itself.** The way there may lead over a harder one; see "Route".
 - **Some pistes are not matched** to the map. They are listed as `unknown` instead of guessed.
+- **The resort decides the colour of a piste.** Where OpenStreetMap has another one, the map shows that of the resort's report. Known cases are written down in `colours` in `src/resorts.ts` and hold without a report too. Pistes that no report names keep the colour of OpenStreetMap.
 - **Linked resorts are kept apart.** Vars and Risoul, and Tignes and Val d'Isère, are one ski area each on the map but report for themselves, so the map is cut along the ridge between them (`divide` in `src/resorts.ts`), and a route does not cross it. The same goes for links to resorts that are not here. Val d'Allos is La Foux only: Le Seignus sells its own pass and is in no report.
 - **Large resorts report parts of pistes** ("Arpette 1", "Orange haut") that the map does not divide. Those are listed without a line on the mountain, as one part can be open and the other closed. Most often at Les Arcs.
 - **Snow at the base is measured in the resort.** The page says how high. Les Arcs also reports the town of Bourg-Saint-Maurice at 800 m; that figure is left out, and Arc 1600 counts instead. Valberg reports only the village, so that is shown as the base and not as the top.

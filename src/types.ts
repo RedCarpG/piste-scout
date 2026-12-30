@@ -50,6 +50,8 @@ export interface Resort {
   /** Status name (normalised) -> map names, for pairs checked by hand. */
   aliases?: Record<string, string[]>;
   liftAliases?: Record<string, string[]>;
+  /** Name on the map -> colour, where OpenStreetMap has another one than the resort's own report. `npm run terrain` writes it into the map. Copied from the reports on 30 December 2026. */
+  colours?: Record<string, Difficulty>;
 }
 
 /** What a photo of a place shows. `here`: the place itself. `view`: what is seen from there. `near`: something right beside it. `far`: the place from a distance. */
