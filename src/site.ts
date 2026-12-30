@@ -8,6 +8,7 @@ import type { GetJson } from './http.ts';
 import { report as build } from './report.ts';
 import { planRoute } from './route.ts';
 import { RESORTS } from './resorts.ts';
+import { TRAINS } from './sources/sncf.ts';
 import type { Lang } from './text.ts';
 import type { Resort, Snapshot, TerrainFile } from './types.ts';
 
@@ -36,6 +37,7 @@ export function browserGetter(store: Store, base: string, fetcher: typeof fetch,
       if (!(now() - saved.at < SAVED_MAX)) throw new Error('saved copy is too old');
       return saved;
     }
+    if (url === TRAINS) return { at: now(), body: await json(`${base}status/trains.json`) };
     const key = `piste-scout ${url}`, old = load<Kept>(store, key);
     if (old && now() - old.at < HOUR) return old;
     const next = { at: now(), body: await json(url) };
@@ -64,7 +66,7 @@ export function site(store: Store, base: string, fetcher: typeof fetch) {
     async report(id: string, rider: Rider, lang: Lang) {
       const r = find(id), key = `piste-scout last ${id}`, last = load<Snapshot>(store, key) ?? undefined;
       const [s, terrain, calendar] = await Promise.all([collect(r, get, last), file<TerrainFile>(`terrain/${id}.json`), file<Calendar>('school-holidays.json')]);
-      save(store, key, s); seen.set(id, s);
+      save(store, key, { ...s, trains: undefined }); // The trains are long, and the store is small. seen.set(id, s);
       return { ...build(r, s, terrain, calendar, rider, lang), noted: load<CrowdLevel>(store, noteKey(id)) };
     },
     async route(id: string, rider: Rider, stops: string[]) {

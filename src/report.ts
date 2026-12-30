@@ -76,8 +76,8 @@ export function report(r: Resort, s: Snapshot, terrain: TerrainFile, calendar: C
     resort: { id: r.id, name: r.name, group: r.shared?.name ?? '', website: r.website, bulletins: s.detail.ok ? [] : r.bulletins ?? [], view: r.view, baseM: r.baseM, summitM: r.summitM },
     rider,
     cameras: r.cameras,
-    /** The ski bus of the next days, and the stops on the map. */
-    transit: transit(r.id, lang),
+    /** The ski bus and the trains of the next days, and the stops on the map. */
+    transit: transit(r.id, lang, undefined, s.trains),
     /** What the lift pass costs, and how to buy it. */
     pass: passes(r.id, lang),
     /** Where to rent boards and skis, and what else there is to do. */

@@ -5,7 +5,12 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import { copied } from '../src/copied.ts';
 import { RESORTS } from '../src/resorts.ts';
+import { parisDay } from '../src/crowd.ts';
 import { parse, url } from '../src/sources/openpiste.ts';
+import { parse as parseTrains, TRAINS } from '../src/sources/sncf.ts';
+import type { Sourced, Trains } from '../src/types.ts';
+import { STATIONS } from '../src/transit.ts';
+import { trains } from './trains.ts';
 
 const root = new URL('../', import.meta.url), out = new URL('_site/', root);
 await rm(out, { recursive: true, force: true });
@@ -39,11 +44,27 @@ for (const f of code) {
   if (text !== old) await writeFile(file, text);
 }
 
+await mkdir(new URL('status/', out), { recursive: true });
+let railway: Sourced<Trains> | undefined;
+const saveTrains = async (body: unknown) => {
+  railway = { ok: true, source: 'SNCF', url: TRAINS, readAt: new Date().toISOString(), stale: false, ...parseTrains(body) };
+  await writeFile(new URL('status/trains.json', out), JSON.stringify(body));
+};
+try {
+  const stations = await trains(STATIONS, parisDay());
+  await saveTrains({ at: Date.now(), stations });
+  console.log(`trains: ${Object.entries(stations).map(([k, d]) => `${k} ${d[0]!.arrive.length}+${d[0]!.depart.length}`).join(', ')} today`);
+} catch (e) {
+  // The copy that is online now covers the next days as well.
+  const old = await fetch(TRAINS, { signal: AbortSignal.timeout(20_000) }).then(async (r) => (r.ok ? await r.json() as unknown : null)).catch(() => null);
+  try { await saveTrains(old); } catch { /* the page says nothing about trains then */ }
+  console.log(`trains: not read (${e instanceof Error ? e.message : String(e)})${old ? ', kept the last copy' : ''}`);
+}
+
 // Timetables, prices and shops for programs that read them, see src/copied.ts. The page itself has them in its code.
 await mkdir(new URL('copied/', out), { recursive: true });
-for (const r of RESORTS) for (const lang of ['zh', 'en'] as const) await writeFile(new URL(`copied/${r.id}${lang === 'zh' ? '' : `.${lang}`}.json`, out), JSON.stringify(copied(r.id, lang)));
+for (const r of RESORTS) for (const lang of ['zh', 'en'] as const) await writeFile(new URL(`copied/${r.id}${lang === 'zh' ? '' : `.${lang}`}.json`, out), JSON.stringify(copied(r.id, lang, undefined, railway)));
 
-await mkdir(new URL('status/', out), { recursive: true });
 // Places in one valley share a report, which is asked for once.
 await Promise.all([...new Map(RESORTS.map((r) => [r.openpiste, r])).values()].map(async (r) => {
   try {

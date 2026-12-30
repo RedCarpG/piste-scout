@@ -1,7 +1,7 @@
 import { addDays, isPublicHoliday, parisDay } from './crowd.ts';
 import { expired } from './fresh.ts';
 import type { Lang } from './text.ts';
-import type { LonLat } from './types.ts';
+import type { LonLat, Sourced, Trains } from './types.ts';
 
 /** Copied by hand from the operators' timetables for the winter of 2026-27, see DATA.md. Nothing here is live. */
 export const CHECKED = '2026-12-24';
@@ -19,7 +19,7 @@ interface SkiBus {
   town: string; airport: string; ways: Words[];
 }
 interface Line { name: Words; text: Words | ((date: string) => Words); url: string }
-interface Halt { kind: 'bus' | 'train'; name: string; at: LonLat; /** Entrance in whose part of the resort it is. */ part?: number; lines: Line[] }
+interface Halt { kind: 'bus' | 'train'; name: string; at: LonLat; /** Entrance in whose part of the resort it is. */ part?: number; /** Code of the station in the timetable of the railways. */ uic?: string; lines: Line[] }
 interface Travel { bus: SkiBus | null; halts: Halt[] }
 interface Day { date: string; weekday: number; holiday: boolean }
 
@@ -100,7 +100,7 @@ const TRAVEL: Record<string, Travel> = {
   auron: { bus: auron, halts: [{ kind: 'bus', name: 'Auron Station', at: [6.93143, 44.22627], lines: [nice(line('91'), 'Les Arboras', '1.70\u00a0€', `${PDF}ligne_91.pdf`)] }] },
   valberg: { bus: valberg, halts: [{ kind: 'bus', name: 'Valberg Station', at: [6.93114, 44.09501], lines: [nice(line('670'), 'Grand Arénas', '2.50\u00a0€', `${ZOU}2026-11/zou06_ligne670_nice_valberg_novembre_2026.pdf`)] }] },
   'serre-chevalier': { bus: null, halts: [
-    { kind: 'train', name: 'Briançon', at: [6.63292, 44.88931], part: 3, lines: [trains, valley, oulx, grenoble] },
+    { kind: 'train', name: 'Briançon', uic: '87763607', at: [6.63292, 44.88931], part: 3, lines: [trains, valley, oulx, grenoble] },
     { kind: 'bus', name: 'Prorel', at: [6.63125, 44.89632], part: 3, lines: [valley, blanches] },
     { kind: 'bus', name: 'Chantemerle', at: [6.58844, 44.93371], part: 0, lines: [valley, oulx, grenoble, blanches] },
     { kind: 'bus', name: 'Villeneuve, Prélong', at: [6.55999, 44.94611], part: 1, lines: [valley, oulx, grenoble, blanches] },
@@ -109,20 +109,20 @@ const TRAVEL: Record<string, Travel> = {
   'brevent-flegere': { bus: null, halts: [
     { kind: 'bus', name: 'Le Brévent', at: [6.8634, 45.92483], lines: [ski14] },
     { kind: 'bus', name: 'Les Praz Flégère', at: [6.88686, 45.94089], lines: [ski1, ski15, line1] },
-    { kind: 'train', name: 'Chamonix-Mont-Blanc', at: [6.87398, 45.92266], lines: [express] },
+    { kind: 'train', name: 'Chamonix-Mont-Blanc', uic: '87746784', at: [6.87398, 45.92266], lines: [express] },
   ] },
   'aiguille-du-midi': { bus: null, halts: [
     { kind: 'bus', name: 'Chamonix Sud', at: [6.86718, 45.91722], lines: [line1, line2, ski3, ski14, ski15] },
-    { kind: 'train', name: 'Aiguille du Midi', at: [6.86672, 45.91993], lines: [express] },
-    { kind: 'train', name: 'Chamonix-Mont-Blanc', at: [6.87398, 45.92266], lines: [express] },
+    { kind: 'train', name: 'Aiguille du Midi', uic: '87462085', at: [6.86672, 45.91993], lines: [express] },
+    { kind: 'train', name: 'Chamonix-Mont-Blanc', uic: '87746784', at: [6.87398, 45.92266], lines: [express] },
   ] },
   'grands-montets': { bus: null, halts: [
     { kind: 'bus', name: 'Les Grands Montets', at: [6.92567, 45.97925], lines: [ski(2, 'Chamonix 到 Grands Montets 的直达车', 'direct from Chamonix to Grands Montets'), ski15] },
-    { kind: 'train', name: 'Argentière', at: [6.92744, 45.9821], lines: [express] },
+    { kind: 'train', name: 'Argentière', uic: '87746859', at: [6.92744, 45.9821], lines: [express] },
   ] },
   balme: { bus: null, halts: [
     { kind: 'bus', name: 'Le Tour', at: [6.94662, 46.00384], lines: [ski3, ski15, line2] },
-    { kind: 'train', name: 'Vallorcine', at: [6.93267, 46.03248], lines: [express] },
+    { kind: 'train', name: 'Vallorcine', uic: '87746875', at: [6.93267, 46.03248], lines: [express] },
   ] },
   'les-houches': { bus: null, halts: [
     { kind: 'bus', name: 'Le Prarion', at: [6.78245, 45.89459], lines: [ski1, line1] },
@@ -150,6 +150,17 @@ const TRAVEL: Record<string, Travel> = {
   courchevel: { bus: null, halts: [{ kind: 'bus', name: 'Courchevel 1850', at: [6.63418, 45.4151], lines: [s65] }] },
 };
 
+/** The stations whose trains are read, see scripts/trains.ts. */
+export const STATIONS = [...new Set(Object.values(TRAVEL).flatMap((t) => t.halts.flatMap((h) => h.uic ?? [])))];
+export const stationsOf = (resort: string) => TRAVEL[resort]?.halts.flatMap((h) => h.uic ?? []) ?? [];
+/** Planned trains change from day to day, for works and strikes, so a list that is no longer renewed soon misleads. */
+const TRAINS_GOOD = 2 * 86_400_000;
+function trainsAt(uic: string | undefined, trains: Sourced<Trains> | undefined, now: Date) {
+  if (!uic || !trains?.ok) return null;
+  const at = trains.reportedAt ?? trains.readAt, days = trains.data.stations[uic]?.filter((d) => d.date >= parisDay(now)) ?? [];
+  return days.length ? { at, expired: +now - Date.parse(at) > TRAINS_GOOD, days } : null;
+}
+
 const dayOf = (date: string): Day => ({ date, weekday: new Date(`${date}T12:00:00Z`).getUTCDay(), holiday: isPublicHoliday(date) });
 /** Buses are booked until noon of the day before. */
 const bookable = (date: string, now: Date) => {
@@ -158,7 +169,7 @@ const bookable = (date: string, now: Date) => {
 };
 
 /** Ways to a resort by bus and train: the ski bus of the next seven days, and the stops to show on the map. */
-export function transit(resort: string, lang: Lang, now = new Date()) {
+export function transit(resort: string, lang: Lang, now = new Date(), trains?: Sourced<Trains>) {
   const t = TRAVEL[resort];
   if (!t) return null;
   const today = parisDay(now), b = t.bus;
@@ -169,6 +180,6 @@ export function transit(resort: string, lang: Lang, now = new Date()) {
   return {
     checked: CHECKED, expired: expired(CHECKED, 'transit', now),
     bus: b && { name: b.name, city: lang === 'zh' ? '尼斯' : 'Nice', minutes: b.minutes, single: b.single, both: b.both, book: b.book, timetable: b.timetable, town: b.town, airport: b.airport, ways: b.ways.map((w) => w[lang]), from: b.from, to: b.to, days },
-    halts: t.halts.map(({ lines, part = null, ...h }) => ({ ...h, part, lines: lines.map((l) => ({ name: l.name[lang], url: l.url, text: (typeof l.text === 'function' ? l.text(today) : l.text)[lang] })) })),
+    halts: t.halts.map(({ lines, part = null, uic, ...h }) => ({ ...h, part, trains: trainsAt(uic, trains, now), lines: lines.map((l) => ({ name: l.name[lang], url: l.url, text: (typeof l.text === 'function' ? l.text(today) : l.text)[lang] })) })),
   };
 }
