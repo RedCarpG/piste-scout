@@ -25,7 +25,7 @@ export type { Checked, CheckOptions, Finding, Page } from './check.ts';
 export { transit } from './transit.ts';
 export { ABOUT, createScout, findResorts } from './answer.ts';
 export type { Shown, Wanted } from './answer.ts';
-export { CHANGE, compareDays, dayText } from './day.ts';
+export { CHANGE, compareDays, dayBrief, dayText } from './day.ts';
 export type { Change, ChangeCode, DayBus, DayFacts, DayOpening, DayPages, DayWeather } from './day.ts';
 export { findSpots, SPOTS } from './spots.ts';
 export type { Spot, SpotKind } from './spots.ts';

@@ -42,7 +42,8 @@ export interface DayFacts {
   pages: DayPages | null;
 }
 export type ChangeCode = 'snow' | 'wind' | 'rain' | 'closed' | 'open' | 'lifts' | 'avalanche' | 'bus' | 'timetable';
-export interface Change { code: ChangeCode; text: string; url?: string }
+/** `short` fits into one spoken sentence, `text` has the figures. */
+export interface Change { code: ChangeCode; short: string; text: string; url?: string }
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const numbers = (hours: Hour[], k: 'tempC' | 'snowfallCm' | 'rainMm' | 'gustKmh') => hours.map((h) => h[k]).filter((n) => n !== null);
@@ -96,7 +97,7 @@ const trips = (list: string[][], zh: boolean) => list.map((s) => s.join(' → ')
  * Small steps add up, because a part of `told` only moves on when it is told, or when it was not known before.
  */
 export function compareDays(told: DayFacts, now: DayFacts, lang: Lang): { changes: Change[]; told: DayFacts } {
-  const zh = lang === 'zh', changes: Change[] = [], { text: _, ...had } = told as DayFacts & { text?: string }, next: DayFacts = { ...had, at: now.at }, add = (code: ChangeCode, z: string, e: string, url?: string) => { changes.push({ code, text: zh ? z : e, ...(url && { url }) }); };
+  const zh = lang === 'zh', changes: Change[] = [], { text: _, ...had } = told as DayFacts & { text?: string }, next: DayFacts = { ...had, at: now.at }, add = (code: ChangeCode, z: string, e: string, more: { short?: [zh: string, en: string]; url?: string } = {}) => { const text = zh ? z : e; changes.push({ code, short: more.short?.[zh ? 0 : 1] ?? text, text, ...(more.url && { url: more.url }) }); };
   if (told.resort.id !== now.resort.id || told.date !== now.date) throw new Error('not the same day at the same resort');
 
   const a = told.opening, b = now.opening;
@@ -133,18 +134,18 @@ export function compareDays(told: DayFacts, now: DayFacts, lang: Lang): { change
   next.depth = now.depth ?? told.depth;
   const x = told.avalanche, y = now.avalanche;
   if (!x) next.avalanche = y;
-  else if (y && y.level > x.level && y.level >= NOTICE.avalanche) { add('avalanche', `雪崩等级从 ${x.level} 升到 ${y.level}（共 5 级，以 Météo-France 公告为准）`, `avalanche danger rose from ${x.level} to ${y.level} of 5, the Météo-France bulletin counts`); next.avalanche = y; }
+  else if (y && y.level > x.level && y.level >= NOTICE.avalanche) { add('avalanche', `雪崩等级从 ${x.level} 升到 ${y.level}（共 5 级，以 Météo-France 公告为准）`, `avalanche danger rose from ${x.level} to ${y.level} of 5, the Météo-France bulletin counts`, { short: [`雪崩等级升到 ${y.level}`, `avalanche danger rose to ${y.level}`] }); next.avalanche = y; }
 
   const p = told.bus, q = now.bus;
   if (!p) next.bus = q;
   else if (q) {
-    if (JSON.stringify([p.out, p.back]) !== JSON.stringify([q.out, q.back])) add('bus', `大巴 ${q.name} 班次改了：去 ${trips(q.out, zh)}；回 ${trips(q.back, zh)}`, `ski bus ${q.name} has other times: out ${trips(q.out, zh)}; back ${trips(q.back, zh)}`, q.timetable);
+    if (JSON.stringify([p.out, p.back]) !== JSON.stringify([q.out, q.back])) add('bus', `大巴 ${q.name} 班次改了：去 ${trips(q.out, zh)}；回 ${trips(q.back, zh)}`, `ski bus ${q.name} has other times: out ${trips(q.out, zh)}; back ${trips(q.back, zh)}`, { short: ['大巴班次改了', 'the ski bus has other times'], url: q.timetable });
     next.bus = q;
   }
 
   if (now.pages) {
     const known = new Set(told.pages?.differ.map((f) => f.url));
-    for (const f of now.pages.differ) if (!known.has(f.url)) add('timetable', `官网的「${f.what.join('、')}」和抄来的对不上，班次以官网为准（${f.why}）`, `the official page "${f.what.join(', ')}" differs from our copy, go by the page (${f.why})`, f.url);
+    for (const f of now.pages.differ) if (!known.has(f.url)) add('timetable', `官网的「${f.what.join('、')}」和抄来的对不上，班次以官网为准（${f.why}）`, `the official page "${f.what.join(', ')}" differs from our copy, go by the page (${f.why})`, { short: ['交通官网和抄来的班次对不上', 'an official transport page differs from our copy'], url: f.url });
     next.pages = { ...now.pages, differ: [...(told.pages?.differ.filter((f) => !now.pages!.differ.some((g) => g.url === f.url)) ?? []), ...now.pages.differ] };
   }
   return { changes, told: next };
@@ -174,4 +175,21 @@ export function dayText(f: DayFacts, lang: Lang): string {
     for (const d of p.differ) out.push(`- ${d.what.join(t('、', ', '))}${t('：', ': ')}${d.why} ${d.url}`);
   }
   return out.join('\n');
+}
+
+/** The same in one sentence, for a reminder on the day before, and a line of details below it. */
+export function dayBrief(f: DayFacts, lang: Lang): { short: string; detail: string } {
+  const zh = lang === 'zh', t = (z: string, e: string) => (zh ? z : e), w = f.weather, o = f.opening, b = f.bus, runs = !!b && (b.out.length > 0 || b.back.length > 0), short: string[] = [], detail: string[] = [];
+  if (w) {
+    if (w.freshCm !== null) short.push(w.freshCm ? t(`新雪约 ${w.freshCm} 厘米`, `about ${w.freshCm} cm of new snow`) : t('没有新雪', 'no new snow'));
+    if (w.gustKmh !== null) short.push(t(`阵风 ${w.gustKmh} km/h${w.gustKmh >= NOTICE.gustKmh ? '，高处缆车可能停' : ''}`, `gusts to ${w.gustKmh} km/h${w.gustKmh >= NOTICE.gustKmh ? ', high lifts may stop' : ''}`));
+    if (w.rainMm !== null && w.rainMm >= CHANGE.rainMm) short.push(t('会下雨', 'rain'));
+  }
+  if (!short.length) short.push(t('天气没读到', 'the forecast could not be read'));
+  if (o?.state === 'closed') short.push(t('最近的报告说没开', 'the last report says closed'));
+  if (runs && b.bookable) short.push(parisDay(new Date(f.at)) === addDays(f.date, -1) ? t('大巴今天中午前要订', 'book the bus by noon today') : t('大巴前一天中午前要订', 'book the bus by noon the day before'));
+  detail.push(o ? (o.state === 'closed' ? '' : t(`缆车 ${o.liftsOpen}/${o.liftsTotal}（${clock(o.at)} 的报告）`, `lifts ${o.liftsOpen}/${o.liftsTotal} (reported ${clock(o.at)})`)) : t('开放情况没有报告', 'no report on what is open'));
+  if (b) detail.push(runs ? t(`大巴去 ${b.out.map((x) => x[0]).join('、') || '没有'}，回 ${b.back.map((x) => x[0]).join('、') || '没有'}${b.bookable ? '' : '，订票时间已过'}${b.expired ? '（时刻表可能已过期）' : ''}`, `bus out ${b.out.map((x) => x[0]).join(', ') || 'none'}, back ${b.back.map((x) => x[0]).join(', ') || 'none'}${b.bookable ? '' : ', too late to book'}${b.expired ? ' (times may be out of date)' : ''}`) : t('那天没有滑雪大巴', 'no ski bus that day'));
+  if (f.pages?.differ.length) detail.push(t('交通官网有对不上的，班次以官网为准', 'an official transport page differs from our copy, go by the page'));
+  return { short: short.join(t('，', ', ')), detail: detail.filter(Boolean).join(t('；', '; ')) };
 }

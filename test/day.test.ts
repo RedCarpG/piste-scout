@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { mock, test } from 'node:test';
 import { createScout, isDay } from '../src/answer.ts';
-import { compareDays, dayText } from '../src/day.ts';
+import { compareDays, dayBrief, dayText } from '../src/day.ts';
 import type { DayFacts } from '../src/day.ts';
 import { dayFacts } from '../src/day.ts';
 import type { Report } from '../src/report.ts';
@@ -121,4 +121,10 @@ test('day: a page that differs is told once', () => {
   assert.deepEqual(compareDays(one.told, later({ pages }), 'en').changes, []);
   assert.throws(() => compareDays(base, { ...base, date: '2027-01-17' }, 'en'));
   assert.match(dayText(later({ pages }), 'en'), /another file now https/);
+});
+test('day: one sentence for the day before', () => {
+  const eve = later({}), b = dayBrief(eve, 'zh');
+  assert.equal(b.short, '新雪约 5 厘米，阵风 45 km/h，大巴今天中午前要订'); assert.equal(b.detail, '缆车 14/16（09:00 的报告）；大巴去 06:50，回 16:51');
+  assert.match(dayBrief(later({ weather: null, opening: null }), 'en').short, /could not be read, book the bus by noon today/);
+  assert.match(dayBrief(later({ bus: { ...base.bus!, out: [], back: [] } }), 'en').detail, /no ski bus that day/);
 });

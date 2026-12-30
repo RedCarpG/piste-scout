@@ -44,7 +44,7 @@ console.log(a.text);
 |---|---|
 | `piste-scout/answer` | `createScout`, `findResorts`, `ABOUT` |
 | `piste-scout/store` | `fileStore(folder)`; any object with `getItem` and `setItem`, such as `localStorage`, works too |
-| `piste-scout/day` | `compareDays`, `dayText`, see below |
+| `piste-scout/day` | `compareDays`, `dayText`, `dayBrief`, see below |
 | `piste-scout/check` | `check`, `pagesOf`, see below |
 | `piste-scout/copied` | the hand-copied data: `copied(resort, lang)`, `viewOf(file)` |
 | `piste-scout/spots` | `findSpots`, `SPOTS` |
@@ -109,9 +109,9 @@ one) and `text`, all of it in words. It never fails because a source does: what 
 resort or a day that does not exist. The forecast reaches three days ahead, the ski bus six.
 
 `compareDays(told, now, lang)` returns `{ changes, told }`. A change has a `code` (`snow`, `wind`, `rain`, `closed`, `open`,
-`lifts`, `avalanche`, `bus`, `timetable`), `text` and sometimes a `url`. Only what matters counts (`CHANGE` in `src/day.ts`, provisional),
+`lifts`, `avalanche`, `bus`, `timetable`), `text`, a `short` one to say aloud and sometimes a `url`. Only what matters counts (`CHANGE` in `src/day.ts`, provisional),
 and what is `null` on either side is never a change. Keep `told` for the next time: small steps then add up until they matter.
-Everything is JSON, so it can be kept in a file.
+Everything is JSON, so it can be kept in a file. `dayBrief(facts, lang)` gives `{ short, detail }`: one sentence for the day before, and a line of details.
 
 With `pages: true` it also compares the few official pages about the buses with our copy, at most once a day, and `pages`
 says what differs. That is meant for the last days before a trip, for the resort somebody is going to. A cancelled bus or a
