@@ -1176,6 +1176,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
   }
   /** Where the sign of a camera may stand, in pixels from its place. */
   const ASIDE = [[0, 0], [0, -22], [22, 0], [-22, 0], [0, 22], [20, -20], [-20, -20], [34, 0], [-34, 0], [0, -38]];
+  /** The sign for a whole village of shops may stand further away, where the village itself is full of names. */
+  const AROUND = [...ASIDE, [0, 40], [30, -34], [-30, -34], [30, 32], [-30, 32], [50, 0], [-50, 0], [0, -56], [0, 58], [48, -30], [-48, -30], [48, 30], [-48, 30]];
   /** On a phone, from this distance on there is room for every name. */
   const CLOSE = 2400;
   /**
@@ -1185,6 +1187,7 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
    */
   /** Signs that stand beside their place and may move a little to stay visible. */
   const boarded = (kind) => kind === 'halt' || kind === 'service', stands = (kind) => kind === 'camera' || boarded(kind);
+  let crews = new Map();
   function names(rest = false) {
     const w = canvas.clientWidth, h = canvas.clientHeight, small = phone(), taken = [], count = new Map(), seen = camera_();
     rest ||= !held.size || seen === stood; stood = seen; signs = [];
@@ -1194,12 +1197,25 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       const nth = count.get(n.id) ?? 0, key = `${n.id}|${nth}`; count.set(n.id, nth + 1);
       return { n, i, key, was: held.get(key), on: isOn(n), at: isAt(n) };
     });
-    // A stop has one place, a number has its whole piste: the number moves.
-    const first = ({ n, on }) => (on ? 0 : n.letter || boarded(n.kind) ? 1 : small && n.number ? 2 : 3);
+    // A stop has one place, a number has its whole piste: the number moves. Shops that are only switched on come after the names, so they never push one away.
+    const first = ({ n, on }) => (on ? 0 : n.after ? 4 : n.letter || boarded(n.kind) ? 1 : small && n.number ? 2 : 3);
     all.sort((a, b) => first(a) - first(b) || !!b.was?.shown - !!a.was?.shown || a.i - b.i);
+    // Shops of one village stand in the same spot when seen from far: those within the width of a sign become one, which says how many it stands for.
+    crews = new Map();
+    // Of several kinds the sign shows none, only that there is something to do.
+    const heads = [], mixed = new Set();
+    for (const a of all) {
+      if (a.n.kind !== 'service') continue;
+      const p = project(spot(a.n.at));
+      if (p[2] < 0) continue;
+      const near = (small ? 32 : 28) + (a.was?.joined ? 6 : 0), head = heads.find((o) => o.icon === a.n.icon && Math.hypot(o.p[0] - p[0], o.p[1] - p[1]) < near);
+      if (head && !a.on) { a.joined = true; crews.get(head.id).push(a.n.id); if (head.sign !== a.n.sign) mixed.add(head.id); } else { heads.push({ id: a.n.id, icon: a.n.icon, sign: a.n.sign, p }); crews.set(a.n.id, [a.n.id]); }
+    }
     const keep = new Map([...tags.children].map((e) => [e.dataset.key, e])), now = new Map(), out = [];
-    for (const { n: item, key, was, on, at: over } of all) {
-      const { text, ids = [], kind, at, part, number, letter, icon, minor } = item, forced = on || over;
+    for (const { n: item, key, was, on, at: over, joined } of all) {
+      if (joined) { now.set(key, { f: 0, shown: false, joined }); continue; }
+      const crew = crews.get(item.id)?.length ?? 1, text = crew > 1 && item.many ? item.many(crew) : item.text;
+      const { ids = [], kind, at, part, number, letter, icon, minor } = item, forced = on || over;
       // A phone shows the whole mountain in a few centimetres: names there wait until it is closer.
       const wanted = !(minor && !on && camera.far > (small ? CLOSE : 3000)) && !(small && !on && !letter && !number && !item.always && !stands(kind) && kind !== 'spot' && camera.far > 5600);
       if (!wanted && !forced && !was) continue;
@@ -1210,22 +1226,22 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       const wide = (open) => mark + (open ? widthOf(text, on) + (letter ? 7 : 6) : 0) + (open || !letter ? (sign && !open ? 6 : 16) : 0);
       const place = (f) => {
         const p3 = stands(kind) ? path[0] : path[Math.round(f * (path.length - 1))], p = project(p3);
-        if (stands(kind)) { p[0] += ASIDE[f][0]; p[1] += ASIDE[f][1]; }
+        if (stands(kind)) { p[0] += AROUND[f][0]; p[1] += AROUND[f][1]; }
         // The mark of a sign stays where it is when its name opens, so the pointer does not lose it.
         const left = (open) => (letter ? p[0] - (open ? 18 : 10) : raised ? p[0] - wide(open) / 2 : p[0] - mark / 2 - (open ? 8 : 3));
         return { f, p3, behind: p[2] < 0, left, x: left(full), y: letter ? p[1] - 18 : raised ? p[1] - high / 2 - 7 : p[1] };
       };
       /** What hides it at a place: 'panel', 'name', 'away', or nothing. */
       const hidden = ({ p3, behind, x, y }, shown) => {
-        const long = wide(full), more = shown ? -4 : 0, edge = shown ? -long : stands(kind) ? 2 : 6;
-        const [side, up] = small && number && !full ? [0, -1] : [small ? 10 : 6, 3], box = [x - side - more, y - high / 2 - up - more, x + long + side + more, y + high / 2 + up + more], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
+        const long = wide(full), badge = crew > 1 && !full ? 9 : 0, more = shown ? -4 : 0, edge = shown ? -long : stands(kind) ? 2 : 6;
+        const [side, up] = small && number && !full ? [0, -1] : [small ? 10 : 6, 3], box = [x - side - more, y - high / 2 - up - more - badge, x + long + side + more + badge, y + high / 2 + up + more], hits = ([a, b, c, d]) => box[0] < c && box[2] > a && box[1] < d && box[3] > b;
         if (behind || x < edge || x + long > w - edge || y < (shown ? -high : 14) || y > h - (shown ? -high : 16) || (!on && !letter && !inSight(p3, shown ? 45 : 12))) return 'away';
         if (blocked.some(([a, b, c, d]) => hits(shown ? [a + 6, b + 6, c - 6, d - 6] : [a, b, c, d]))) return 'panel';
         return taken.some(hits) ? 'name' : (taken.push(box), '');
       };
       let spot_ = was && place(was.f), why = !spot_ ? 'new' : wanted ? hidden(spot_, was.shown) : 'unwanted';
       if (forced || (wanted && rest && !was?.shown) ? why === 'new' || (why && why !== 'panel' && why !== 'unwanted' && !was?.shown) : false) {
-        const spots = stands(kind) ? [...ASIDE.keys()] : path.length === 1 ? [0] : [0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
+        const spots = stands(kind) ? [...(kind === 'service' ? AROUND : ASIDE).keys()] : path.length === 1 ? [0] : [0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9, ...(small && number ? [0.02, 0.98] : [])];
         for (const f of spots) { const s = place(f); if (!hidden(s, false)) { spot_ = s; why = wanted ? '' : 'unwanted'; break; } }
         // Whatever is pointed at shows its name, if need be over others.
         if (!spot_ && over) spot_ = spots.map(place).find((s) => !s.behind && s.x > 6 && s.x + wide(true) < w - 6 && s.y > 14 && s.y < h - 16) ?? null;
@@ -1233,20 +1249,23 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
       if (!spot_) continue;
       const shown = !why || (over && !spot_.behind), open = full || over;
       now.set(key, { f: spot_.f, shown: !why });
-      const x = forced && !raised && !letter ? Math.min(spot_.left(open), w - 7 - wide(open)) : spot_.left(open);
+      // The name of an open sign keeps out of the panel beside it, and its own room from the others.
+      const from = spot_.left(open), end = on ? blocked.reduce((m, [l, t, , b]) => (l > from + mark && t < spot_.y && b > spot_.y ? Math.min(m, l) : m), w - 7) : w - 7;
+      const x = forced && !raised && !letter ? Math.min(from, end - wide(open)) : from;
+      if (on && why && shown) taken.push([x - 6, spot_.y - high / 2 - 3, x + wide(open) + 6, spot_.y + high / 2 + 3]);
       if (shown) signs.push({ id: item.id, x, y: spot_.y, to: x + wide(open), half: high / 2, more: small && kind === 'spot' ? 8 : 0 });
-      out.push([item, key, x, spot_.y - high / 2, on, open, over && !on, shown, litName(item)]);
+      out.push([{ ...item, text, crew, sign: mixed.has(item.id) ? '' : item.sign ?? '' }, key, x, spot_.y - high / 2, on, open, over && !on, shown, litName(item)]);
     }
     held = now;
     heightSigns(taken, rest);
     // One element for each name, which only changes its look, so that it can fade.
-    const elements = out.map(([{ text, kind, grade, number, letter, icon }, key, x, y, on, open, over, shown, lit_]) => {
-      const s = keep.get(key) ?? document.createElement('span'), look = [text, kind, grade, number, letter, icon, open].join('|');
+    const elements = out.map(([{ text, kind, grade, number, letter, icon, crew, sign }, key, x, y, on, open, over, shown, lit_]) => {
+      const s = keep.get(key) ?? document.createElement('span'), look = [text, kind, grade, number, letter, icon, open, crew, sign].join('|');
       if (s.dataset.look !== look) {
         s.replaceChildren(); s.dataset.key = key; s.dataset.look = look;
         const mark = (c, words = '') => { const e = document.createElement('i'); e.className = c; e.textContent = words; s.append(e); };
         if (letter) mark('pin', letter); else if (number) mark(`number ${kind}`, number);
-        if (icon) mark(`${boarded(kind) ? 'board' : 'ride'} ${icon}`); else if (!letter && !number) mark(`grade ${grade ?? ''}`);
+        if (icon) { mark(`${stands(kind) ? 'board' : 'ride'} ${icon} ${sign}`); if (crew > 1 && !open) { s.lastChild.dataset.crew = crew; } } else if (!letter && !number) mark(`grade ${grade ?? ''}`);
         if (open) s.append(text);
       }
       s.className = [kind, on && 'on', over && 'over', lit_ && 'lit', open ? 'open' : 'bare', !shown && 'off'].filter(Boolean).join(' ');
@@ -1700,6 +1719,8 @@ export function createMountain(canvas, tags, onPick, panels = [], lens = null, s
     cleared() { measure(); kick(); },
     /** Calls `told` with the camera, the way from places to the screen, and the room there is, whenever the picture changes: for the compass. */
     follow(told) { follow = told; before = null; kick(); },
+    /** The ids of all the shops that the sign with this id stands for just now. */
+    crew: (id) => crews.get(id) ?? [id],
     get camera() { return { ...camera }; },
     /** For ?test: how the picture is painted right now. */
 /** Starts or ends the record the speed test reads. */
