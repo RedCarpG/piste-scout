@@ -28,7 +28,7 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | Lift passes: prices, shops, how to buy, copied by hand each winter | `src/passes.ts` |
 | Rental shops and activities, copied by hand each winter | `src/services/`, one file per region; read through `src/services.ts` |
 | How long copies by hand count as up to date | `src/fresh.ts` |
-| Compare the copies with the official pages: `src/said.ts` is what those said last time | `src/check.ts`, `scripts/save-said.ts` |
+| Compare the copies with the official pages: `src/said.ts` is what those said last time | `src/check.ts`, for a conversation `src/recheck.ts`, `scripts/save-said.ts` |
 | Photos of places: file, author, licence, picked by hand | `src/photos.ts` |
 | One screen of data | `src/report.ts` |
 | Buildings, roads, piste widths, rock | `scripts/build-scene.ts` makes them, `web/scene.js` draws them |
