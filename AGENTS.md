@@ -39,13 +39,14 @@ Which resort, when, and which pistes suit my board or skis? Snow, weather, crowd
 | Phone arrangement (the earlier one: `?old`) | `web/next.js`, the last block of `web/style.css` |
 | Page | `web/`; `web/api.js` talks to the local server, `src/site.ts` replaces it on the public website |
 | Questions answered as data and words, in both languages | `src/answer.ts`, `src/say.ts`; the command line uses them through `src/cli-answer.ts` |
+| One planned day and what changed about it since | `src/day.ts`; asked through `scout.day` in `src/answer.ts` |
 | For other programs | [docs/API.md](docs/API.md): `src/index.ts`; `src/answer.ts`; `src/store.ts`; `src/site.ts` without files or a server; `src/copied.ts`, the hand-copied data on the website as `copied/<resort>.json` |
 
 `src/` runs both in Node and, with the types stripped, in the browser. Whatever `src/site.ts` imports must not use Node modules, and only syntax that can be stripped is allowed (no enums). There are no runtime dependencies; keep it that way.
 
 The art is decided and written down in [docs/DESIGN.md](docs/DESIGN.md): three looks (night, day, contour map) that share one set of rules for colour, lines, signs, buttons and feedback. In each, suitable pistes are gold or orange, what to avoid is red, the rest steps back. Follow it; where it is silent, decide as a designer would and add the rule there. Text on the page exists in English and Chinese (`web/text.js`, `src/text.ts`); both READMEs change together.
 
-Trips and alerts are not built here. They belong to a separate plug-in that uses `src/index.ts`.
+Remembering trips and sending alerts are not built here. They belong to a separate plug-in; what is known about a day, and which changes matter, is `src/day.ts`.
 
 ## Checking the copies again
 

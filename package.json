@@ -17,6 +17,7 @@
     "./store": "./src/store.ts",
     "./site": "./src/site.ts",
     "./copied": "./src/copied.ts",
+    "./day": "./src/day.ts",
     "./check": "./src/check.ts",
     "./spots": "./src/spots.ts",
     "./resorts": "./src/resorts.ts"
