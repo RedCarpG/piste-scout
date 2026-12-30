@@ -407,12 +407,36 @@ function unwatch() {
   mountain?.show(drawing());
 }
 let busDay = null;
+/** The days of a timetable as a row of buttons. `pick` sets the day. */
+const dayTabs = (all, now, pick) => {
+  const days = el('div', 'tabs days-of');
+  days.setAttribute('role', 'group'); days.setAttribute('aria-label', T.busDay);
+  days.append(...all.map(({ date }) => { const c = button('', () => { pick(date); timetable(); $('live').querySelector('.days-of [aria-pressed=true]').focus({ preventScroll: true }); beside(); }, el('small', '', on(date, { weekday: S.lang === 'zh' ? 'narrow' : 'short' })), String(+date.slice(8))); c.setAttribute('aria-pressed', date === now); c.setAttribute('aria-label', on(date, { month: 'long', day: 'numeric', weekday: 'long' })); return c; }));
+  return days;
+};
+let trainDay = null, trainWay = 'arrive';
+/** The planned trains of a station on one day; of today only those still to come. */
+function trainsOf({ at, expired, days }) {
+  const [today, time] = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }).split(' '), week = days.slice(0, 7);
+  const ahead = (d) => { const next = (xs) => (d.date === today ? xs.filter((x) => x.time >= time.slice(0, 5)) : xs); return { arrive: next(d.arrive), depart: next(d.depart) }; };
+  trainDay ??= (week.find((d) => { const a = ahead(d); return a.arrive.length || a.depart.length; }) ?? week[0]).date;
+  const d = ahead(week.find((x) => x.date === trainDay) ?? week[0]), short = (x) => x.replace(/^0/, '');
+  const kind = (x) => T.trainKind[x.kind], small = (w) => el('small', '', w);
+  const table = (heads, xs, row) => el('table', '', el('thead', '', el('tr', '', ...heads.map((x) => el('th', '', x)))), el('tbody', '', ...xs.map((x) => el('tr', '', ...row(x).map((c) => el('td', '', ...c.filter(Boolean)))))));
+  const xs = d[trainWay], list = el('div', 'trains'), ways = el('div', 'tabs ways-of');
+  ways.setAttribute('role', 'group'); ways.setAttribute('aria-label', T.trains);
+  ways.append(...['arrive', 'depart'].map((w) => { const b = button('', () => { trainWay = w; timetable(); $('live').querySelector('.ways-of [aria-pressed=true]').focus({ preventScroll: true }); beside(); }, w === 'arrive' ? T.trainsIn : T.trainsOut); b.setAttribute('aria-pressed', trainWay === w); return b; }));
+  list.append(trainWay === 'arrive' ? table([T.arrivesHere, T.comesFromStation, T.setsOut], xs, (x) => [[short(x.time)], [x.from, kind(x) && small(kind(x))], [short(x.left), x.leftDay < 0 && small(T.dayBefore)]])
+    : table([T.setsOut, T.goesTo, T.arrivesThere], xs, (x) => [[short(x.time)], [x.to, kind(x) && small(kind(x))], [short(x.there), x.thereDay > 0 && small(T.dayAfter)]]));
+  list.tabIndex = 0; list.setAttribute('role', 'group'); list.setAttribute('aria-label', trainWay === 'arrive' ? T.trainsIn : T.trainsOut);
+  return [dayTabs(week, trainDay, (x) => { trainDay = x; }), ways, xs.length ? list : el('p', 'sub', T.noTrains), el('p', `sub${expired ? ' late' : ''}`, (expired ? T.trainsOld : T.trainsNote)(clock(at)))];
+}
 /** The window of a stop: the ski bus on one of the next days, where to get on, and the other lines. */
 function travel(id) {
   if (live === id) { unwatch(); return; }
   if (live?.startsWith('camera:')) unwatch();
   const again = live !== null;
-  live = id; side = null; busDay = null; ajar();
+  live = id; side = null; busDay = null; trainDay = null; ajar();
   timetable(); $('live').hidden = false; follow(again);
 }
 function timetable() {
@@ -420,9 +444,7 @@ function timetable() {
   if (b) {
     // The first day that can still be booked is what most people look for.
     busDay ??= b.days.find((d) => d.bookable && d.out.length)?.date ?? b.days[0].date;
-    const d = b.days.find((x) => x.date === busDay), days = el('div', 'tabs days-of');
-    days.setAttribute('role', 'group'); days.setAttribute('aria-label', T.busDay);
-    days.append(...b.days.map((x) => { const c = button('', () => { busDay = x.date; timetable(); $('live').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); beside(); }, el('small', '', on(x.date, { weekday: S.lang === 'zh' ? 'narrow' : 'short' })), String(+x.date.slice(8))); c.setAttribute('aria-pressed', x.date === busDay); c.setAttribute('aria-label', on(x.date, { month: 'long', day: 'numeric', weekday: 'long' })); return c; }));
+    const d = b.days.find((x) => x.date === busDay), days = dayTabs(b.days, busDay, (x) => { busDay = x; });
     const table = (title, heads, trips) => el('table', '', el('thead', '', el('tr', '', ...heads.map((x) => el('th', '', x)))), el('tbody', '', ...trips.map((x) => el('tr', '', ...x.map((time) => el('td', '', time.replace(/^0/, '')))))), Object.assign(el('caption', '', title)));
     parts.push(el('p', 'sub', T.skiBus(b.name, b.city, T.hours(b.minutes))), el('p', 'sub', T.fares(b.both, b.single)), days);
     if (d.out.length) parts.push(table(T.busOut, [b.town, b.airport, T.arrives], d.out));
@@ -430,8 +452,9 @@ function timetable() {
     parts.push(el('p', `sub${d.out.length && !d.bookable ? ' late' : ''}`, d.out.length || d.back.length ? (d.bookable ? T.bookUntil(on(new Date(Date.parse(`${d.date}T12:00:00Z`) - 864e5).toISOString().slice(0, 10), { month: 'numeric', day: 'numeric' })) : T.bookLate) : T.noBus));
     parts.push(el('p', 'go', link(`${T.book} ›`, b.book), link(`${T.timetable} ›`, b.timetable)), el('details', 'ways', el('summary', '', T.getOn(b.city)), el('ul', '', ...b.ways.map((w) => el('li', '', w)))));
   }
+  if (h.trains) parts.push(...trainsOf(h.trains));
   parts.push(el('ul', 'lines', ...h.lines.map((l) => el('li', '', link(l.name, l.url), el('small', '', l.text)))));
-  box.className = 'travel';
+  box.className = `travel${h.trains ? ' timed' : ''}`;
   box.setAttribute('aria-label', name);
   box.replaceChildren(el('h2', '', el('i', `board ${h.kind}`), name, closer()), ...[photo(`#${h.name}`, name), stale(t)].filter(Boolean), ...parts, ...(t.expired ? [] : [el('p', 'note', T.busNote(on(t.checked, { month: 'numeric', day: 'numeric' })))]));
   if (open_) box.querySelector('details')?.setAttribute('open', '');

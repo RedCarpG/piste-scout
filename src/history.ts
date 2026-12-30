@@ -14,8 +14,8 @@ export async function latest(dir: string, resort: string): Promise<Snapshot | un
 
 const content = (s: Snapshot) => JSON.stringify(s, (k, v: unknown) => (k === 'readAt' ? undefined : v));
 
-/** Returns false when nothing but the time of reading changed since the last line. */
-export async function append(dir: string, s: Snapshot, now = new Date()): Promise<boolean> {
+/** Returns false when nothing but the time of reading changed since the last line. Timetables are left out: they are long, and say nothing about how a day was. */
+export async function append(dir: string, { trains: _, ...s }: Snapshot, now = new Date()): Promise<boolean> {
   const last = await latest(dir, s.resort);
   if (last && content(last) === content(s)) return false;
   await mkdir(join(dir, s.resort), { recursive: true });

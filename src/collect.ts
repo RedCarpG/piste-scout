@@ -3,6 +3,8 @@ import type { Detail, OpenState, Resort, Snapshot, Sourced, Summary } from './ty
 import * as liftradar from './sources/liftradar.ts';
 import * as openmeteo from './sources/openmeteo.ts';
 import * as openpiste from './sources/openpiste.ts';
+import * as sncf from './sources/sncf.ts';
+import { stationsOf } from './transit.ts';
 
 type Parse<T> = (body: unknown) => { data: T; reportedAt: string | null };
 
@@ -67,7 +69,7 @@ function ownCounts(whole: Snapshot['summary'], detail: Snapshot['detail']): Snap
 }
 
 export async function collect(r: Resort, get: GetJson, last?: Snapshot, now = Date.now()): Promise<Snapshot> {
-  const lr = liftradar.resortUrl(r.liftradar), sectors = r.shared?.sectors;
+  const lr = liftradar.resortUrl(r.liftradar), sectors = r.shared?.sectors, stations = stationsOf(r.id);
   const lists = async (): Promise<Snapshot['detail']> => {
     const [first, second] = await Promise.all([
       read(get, 'open-piste', openpiste.url(r.openpiste), (body) => openpiste.parse(body, sectors)),
@@ -89,10 +91,11 @@ export async function collect(r: Resort, get: GetJson, last?: Snapshot, now = Da
   const detail = async () => { const d = await lists(); return d.ok && !d.data.over ? settle(d, lastLift(d.data), now) : d; };
   // One after the other: both come from the same file, so the second read is served from the cache.
   const summary = await read(get, 'LiftRadar', lr, (body) => liftradar.parseSummary(body, r), last?.summary);
-  const [avalanche, det, weather] = await Promise.all([
+  const [avalanche, det, weather, trains] = await Promise.all([
     read(get, 'Météo-France via LiftRadar', lr, liftradar.parseAvalanche, last?.avalanche),
     detail(),
     read(get, 'Open-Meteo', openmeteo.url(r), openmeteo.parse, last?.weather),
+    stations.length ? read(get, 'SNCF', sncf.TRAINS, (body) => sncf.parse(body, stations), last?.trains) : undefined,
   ]);
-  return { resort: r.id, summary: sectors ? ownCounts(summary, det) : summary, avalanche, detail: det, weather };
+  return { resort: r.id, summary: sectors ? ownCounts(summary, det) : summary, avalanche, detail: det, weather, ...(trains && { trains }) };
 }

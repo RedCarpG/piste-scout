@@ -369,6 +369,15 @@ body > .picklist.two { display: grid; }
 #live :is(td, th):last-child { text-align: right; }
 #live tr + tr td { border-top: 1px solid var(--hair); }
 #live .late { color: var(--warn); }
+#live .ways-of { width: 100%; margin: 0 0 4px; box-shadow: none; background: var(--soft); }
+#live .ways-of button { flex: 1; text-align: center; }
+@media (min-width: 761px) { #live.timed:not([hidden]) { display: flex; flex-direction: column; max-height: calc(100% - 64px); } #live.timed > * { flex: none; } #live.timed .trains { flex: 0 1 auto; min-height: 96px; } }
+#live .trains { max-height: 264px; margin: 0 -8px; padding: 0 8px; overflow-y: auto; overscroll-behavior: contain; }
+#live .trains table { margin-top: 0; }
+#live .trains :is(td, th) { vertical-align: baseline; }
+#live .trains :is(td, th):is(:first-child, :last-child) { width: 25%; }
+#live .trains td:nth-child(2) { font-size: 14px; line-height: 1.4; }
+#live .trains td small { display: block; color: var(--dim); font-size: 12px; }
 #live .ways { margin: 0 0 6px; color: var(--dim); font-size: 14px; line-height: 1.45; }
 #live .ways li { margin-top: 4px; }
 #live summary { display: flex; align-items: center; gap: 8px; min-height: 34px; color: var(--ink); cursor: pointer; list-style: none; }
@@ -654,6 +663,7 @@ body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right,
   #list li button { min-height: 48px; }
   #live, #live.travel { width: 300px; }
   #live.fares { width: 340px; }
+  #sheet-body > #live .trains { max-height: none; } #sheet-body > #live.travel { width: auto; }
   #sheet-body > #live.offers { width: auto; } #live.offers .lines li { padding: 2px 8px 10px; } #live.offers .lines :is(button, a) { min-height: 44px; }
   #live .days-of button { min-height: 46px; }
   #live .lines a { display: inline-flex; align-items: center; min-height: 32px; }
