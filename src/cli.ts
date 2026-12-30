@@ -4,6 +4,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadCalendar } from './calendar.ts';
+import { askAll, compare, pagesOf } from './check.ts';
+import type { Checked } from './check.ts';
 import { addDays, crowd, parisDay } from './crowd.ts';
 import type { CrowdLevel } from './crowd.ts';
 import { LEVELS as CROWD_LEVELS, logCrowd } from './crowdlog.ts';
@@ -18,6 +20,8 @@ piste-scout pistes <resort>            pistes open today, with advice for you
 piste-scout crowd <resort>             how busy the next 7 days may be
 piste-scout crowd <resort> --log quiet|medium|busy|peak [--date YYYY-MM-DD]
                                        note how it really was, to correct the estimate later
+piste-scout check [resort ...]         do the official pages still say the timetables, prices
+                                       and shops that were copied from them?
 piste-scout serve [--port 8765]        dashboard in your browser
 
   --discipline snowboard|ski   --level beginner|intermediate|advanced
@@ -84,6 +88,15 @@ function printStatus(r: Resort, s: Snapshot): void {
   } else console.log(`  Weather    unavailable (${origin(s.weather)})`);
 }
 
+const CHECKED: Record<Lang, [Exclude<keyof Checked, 'at'>, string][]> = {
+  en: [['changed', 'Differs from our copy'], ['gone', 'Page is gone'], ['unread', 'Could not be read, so not checked'], ['unsure', 'Read, but nothing to compare'], ['same', 'Unchanged']],
+  zh: [['changed', '和抄录的对不上'], ['gone', '页面没有了'], ['unread', '没读到，不算核对过'], ['unsure', '读到了，但没有能比的数字'], ['same', '没变']],
+};
+function printChecked(r: Resort, c: Checked, lang: Lang): void {
+  console.log(`\n${r.name}`);
+  for (const [kind, label] of CHECKED[lang]) if (c[kind].length) console.log(`  ${label} (${c[kind].length})\n${c[kind].map((f) => `    ${f.what.join(', ')}: ${f.why}\n      ${f.url}`).join('\n')}`);
+}
+
 async function main(): Promise<void> {
   const { values: v, positionals } = parseArgs({
     allowPositionals: true,
@@ -127,6 +140,13 @@ async function main(): Promise<void> {
       const day = new Date(`${d.date}T12:00:00Z`).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
       console.log(`  ${day.padEnd(14)}${crowdLevelText(d.level, lang).padEnd(8)}${d.reasons.map((x) => crowdText(x, lang)).join(lang === 'zh' ? '；' : '; ')}`);
     }
+  } else if (command === 'check') {
+    const ids = args.length ? args : Array.isArray(c.resorts) ? c.resorts.map(String) : RESORTS.map((r) => r.id);
+    const now = new Date(), rs = ids.map(resort), pages = rs.map((r) => pagesOf(r.id, lang, now));
+    // A page that several resorts share is asked once.
+    const answers = await askAll([...new Map(pages.flat().map((p) => [p.url, p])).values()]), done = rs.map((r, i) => ({ resort: r.id, ...compare(pages[i]!, answers, lang, now) }));
+    if (v.json) console.log(JSON.stringify(done, null, 2));
+    else rs.forEach((r, i) => printChecked(r, done[i]!, lang));
   } else if (command === 'serve') {
     const port = Number(v.port ?? 8765);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new UsageError('--port must be a number from 1 to 65535');

@@ -1,19 +1,23 @@
-// Asks the official pages behind the hand-copied timetables, prices and shops whether they still say the same. For the Cirra plug-in, which runs it when somebody asks, and for scripts/check-copied.ts.
+// Asks the official pages behind the hand-copied timetables, prices and shops whether they still say the same. `piste-scout check` runs it, and so can any other program.
 // It reads and compares; it corrects nothing, writes nothing, and what it could not read is never counted as unchanged.
 import { addDays, parisDay } from './crowd.ts';
 import { SEASON_END } from './fresh.ts';
 import { passes } from './passes.ts';
 import { SAID } from './said.ts';
 import { services } from './services.ts';
+import type { Lang } from './text.ts';
 import { transit } from './transit.ts';
 
 /** What a page said when somebody last compared it with our copy: those of our values that were on it and its price lists and leaflets, or the fingerprint of a file. */
 export interface Said { said?: string[]; hash?: string }
 /** One official page: what we use it for, and which prices, times and days we say it says. */
 export interface Page extends Said { url: string; what: string[]; values: string[] }
+/** Why something is as it is, for programs: these words stay the same in every language. */
+export type Reason = keyof typeof WORDS;
 /** `none`: the page is not there any more. `unread`: nobody knows. */
-export type Answer = { kind: 'page'; values: Set<string> } | { kind: 'file'; hash: string } | { kind: 'none'; why: string } | { kind: 'unread'; why: string };
-export interface Finding { what: string; url: string; why: string }
+export type Answer = { kind: 'page'; values: Set<string> } | { kind: 'file'; hash: string } | { kind: 'none'; reason: Reason } | { kind: 'unread'; reason: Reason };
+/** `values`: the prices, times, days or files it is about. `why` says all of it in words. */
+export interface Finding { what: string[]; url: string; reason: Reason; values: string[]; why: string }
 export interface Checked {
   at: string;
   /** Something of ours is no longer on the page, or the file is another one. */
@@ -22,6 +26,15 @@ export interface Checked {
   /** Read, but there was nothing on it to compare. */
   unsure: Finding[];
 }
+
+const WORDS = {
+  lost: { zh: '页面上不再有：', en: 'No longer on the page: ' }, 'other-file': { zh: '文件换了', en: 'It is another file now' },
+  there: { zh: '还在页面上：', en: 'Still on the page: ' }, 'same-file': { zh: '文件没换', en: 'It is the same file' },
+  'no-numbers': { zh: '页面还在，但上面没有能比的数字', en: 'The page is there, but nothing on it to compare' }, 'first-time': { zh: '是文件，没有上次的可比', en: 'A file that was never compared before' },
+  'not-found': { zh: '页面没有了', en: 'The page is gone' }, 'to-home': { zh: '页面没有了，转到了首页', en: 'The page is gone and leads to the home page' },
+  refused: { zh: '网站不让程序读', en: 'The website does not let programs read it' }, 'server-error': { zh: '网站出错', en: 'The website has a fault' }, timeout: { zh: '网站太久没有回应', en: 'The website took too long' },
+  offline: { zh: '连不上', en: 'No connection' }, 'too-large': { zh: '内容太大', en: 'Too large' }, 'not-a-pdf': { zh: '网站没有给出 PDF', en: 'The website did not send the PDF' }, 'odd-address': { zh: '转到了不能读的地址', en: 'It leads to an address that is not read' },
+} satisfies Record<string, Record<Lang, string>>;
 
 const MONTHS = ['january janvier jan janv', 'february février fevrier feb févr fév fev', 'march mars mar', 'april avril apr avr', 'may mai', 'june juin jun', 'july juillet jul juil', 'august août aout aug', 'september septembre sept sep', 'october octobre oct', 'november novembre nov', 'december décembre decembre dec déc'];
 const monthOf = new Map(MONTHS.flatMap((names, i) => names.split(' ').map((n) => [n, i + 1] as const))), NAMES = [...monthOf.keys()].sort((a, b) => b.length - a.length).join('|');
@@ -75,8 +88,8 @@ const breathe = () => new Promise<void>((done) => setTimeout(done, 0));
 
 async function readPage(html: string): Promise<Answer> {
   const title = wordsOf(/<title[^>]*>([^<]*)/i.exec(html.slice(0, 50_000))?.[1] ?? '');
-  if (/just a moment|attention required|access denied|captcha|are you a robot/i.test(title)) return { kind: 'unread', why: '网站不让程序读' };
-  if (/\b404\b|not found|introuvable|n.existe (?:pas|plus)/i.test(title)) return { kind: 'none', why: `页面没有了，标题是「${title.slice(0, 60)}」` };
+  if (/just a moment|attention required|access denied|captcha|are you a robot/i.test(title)) return { kind: 'unread', reason: 'refused' };
+  if (/\b404\b|not found|introuvable|n.existe (?:pas|plus)/i.test(title)) return { kind: 'none', reason: 'not-found' };
   const words = wordsOf(html);
   await breathe();
   const values = valuesIn(words);
@@ -99,23 +112,23 @@ export async function ask(url: string, fetcher: typeof fetch, signal?: AbortSign
     const first = new URL(url);
     let at = first, res: Response;
     for (let step = 0; ; step++) {
-      if (!isPublic(at)) return { kind: 'unread', why: '转到了不能读的地址' };
+      if (!isPublic(at)) return { kind: 'unread', reason: 'odd-address' };
       res = await fetcher(at, { redirect: 'manual', signal: both, headers: { 'user-agent': 'piste-scout/0.1', accept: 'text/html,application/pdf;q=0.9,*/*;q=0.5', 'accept-language': 'en,fr;q=0.8' } });
       const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
       if (!to) break;
       await res.body?.cancel();
-      if (step === STEPS) return { kind: 'unread', why: '一直在跳转' };
+      if (step === STEPS) return { kind: 'unread', reason: 'odd-address' };
       at = new URL(to, at);
     }
     if (!res.ok) await res.body?.cancel();
-    if (res.status === 404 || res.status === 410) return { kind: 'none', why: `页面没有了（${res.status}）` };
-    if (!res.ok) return { kind: 'unread', why: res.status === 403 || res.status === 429 ? `网站不让程序读（${res.status}）` : `网站出错（${res.status}）` };
-    if (at.pathname.length < 2 && first.pathname.length > 1) { await res.body?.cancel(); return { kind: 'none', why: '页面没有了，转到了首页' }; }
+    if (res.status === 404 || res.status === 410) return { kind: 'none', reason: 'not-found' };
+    if (!res.ok) return { kind: 'unread', reason: [401, 403, 429].includes(res.status) ? 'refused' : 'server-error' };
+    if (at.pathname.length < 2 && first.pathname.length > 1) { await res.body?.cancel(); return { kind: 'none', reason: 'to-home' }; }
     const parts: Uint8Array[] = [];
     let size = 0;
     for await (const part of res.body ?? []) {
       size += part.length;
-      if (size > LIMIT) return { kind: 'unread', why: '内容太大' };
+      if (size > LIMIT) return { kind: 'unread', reason: 'too-large' };
       parts.push(part);
     }
     const body = new Uint8Array(size);
@@ -125,12 +138,12 @@ export async function ask(url: string, fetcher: typeof fetch, signal?: AbortSign
       const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', body));
       return { kind: 'file', hash: [...hash.subarray(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('') };
     }
-    if (isFile(url)) return { kind: 'unread', why: '网站没有给出 PDF' };
-    if (size > PAGE_LIMIT) return { kind: 'unread', why: '内容太大' };
+    if (isFile(url)) return { kind: 'unread', reason: 'not-a-pdf' };
+    if (size > PAGE_LIMIT) return { kind: 'unread', reason: 'too-large' };
     return await readPage(new TextDecoder().decode(body));
   } catch (e) {
     signal?.throwIfAborted();
-    return { kind: 'unread', why: own.aborted ? '网站太久没有回应' : '连不上' };
+    return { kind: 'unread', reason: own.aborted ? 'timeout' : 'offline' };
   }
 }
 
@@ -141,29 +154,29 @@ const SHELVES: [start: string, page: string][] = [
 ];
 
 /** Every official page behind what was copied for a resort, taken from what is shown between now and the end of the season, with what it said when it was last compared. */
-export function pagesOf(resort: string, now = new Date(), said: Record<string, Said> = SAID): Page[] {
-  const all = new Map<string, Page>();
+export function pagesOf(resort: string, lang: Lang = 'en', now = new Date(), said: Record<string, Said> = SAID): Page[] {
+  const all = new Map<string, Page>(), zh = lang === 'zh';
   const add = (url: string, what: string, values: Iterable<string> = []) => {
     const p = all.get(url) ?? { url, what: [], values: [], ...said[url] };
     if (!p.what.includes(what)) p.what.push(what);
     p.values = [...new Set([...p.values, ...values])].sort();
     all.set(url, p);
-    if (isFile(url)) for (const [start, page] of SHELVES) if (url.startsWith(start)) add(page, '时刻表目录', [link(url)]);
+    if (isFile(url)) for (const [start, page] of SHELVES) if (url.startsWith(start)) add(page, zh ? '时刻表目录' : 'List of timetables', [link(url)]);
   };
   // No price period is shorter than a week, so every fifth day meets them all.
   for (let day = parisDay(now); ; day = addDays(day, 5)) {
-    const noon = new Date(`${day}T12:00:00Z`), t = transit(resort, 'zh', noon), p = passes(resort, 'zh', noon), s = services(resort, 'zh', noon);
+    const noon = new Date(`${day}T12:00:00Z`), t = transit(resort, lang, noon), p = passes(resort, lang, noon), s = services(resort, lang, noon);
     if (t?.bus) {
-      add(t.bus.timetable, `${t.bus.name} 时刻表`);
-      add(t.bus.book, `${t.bus.name} 订票`, [...valuesIn(`${t.bus.single} ; ${t.bus.both}`), link(t.bus.timetable)]);
+      add(t.bus.timetable, `${t.bus.name} ${zh ? '时刻表' : 'timetable'}`);
+      add(t.bus.book, `${t.bus.name} ${zh ? '订票' : 'booking'}`, [...valuesIn(`${t.bus.single} ; ${t.bus.both}`), link(t.bus.timetable)]);
     }
     for (const l of t?.halts.flatMap((h) => h.lines) ?? []) add(l.url, l.name, valuesIn(l.text));
     if (p) {
       const rates = valuesIn((p.rates?.rows.flatMap((r) => r.prices) ?? []).filter((x) => !x.includes('–')).map((x) => `${x} €`).join(' ; '));
       if (p.rates?.to) rates.add(p.rates.to.slice(5));
-      add(p.list, '雪票票价', rates);
-      add(p.shop, '雪票购票', isFile(p.list) ? [...rates, link(p.list)] : rates);
-      for (const x of p.tips) add(x.url, `雪票 ${x.name}`, valuesIn(x.text));
+      add(p.list, zh ? '雪票票价' : 'Lift pass prices', rates);
+      add(p.shop, zh ? '雪票购票' : 'Lift pass shop', isFile(p.list) ? [...rates, link(p.list)] : rates);
+      for (const x of p.tips) add(x.url, `${zh ? '雪票' : 'Lift pass'} ${x.name}`, valuesIn(x.text));
     }
     for (const x of s ? [...s.rental, ...s.activities] : []) add(x.url, x.name, valuesIn(x.text));
     if (day > SEASON_END) break;
@@ -171,25 +184,33 @@ export function pagesOf(resort: string, now = new Date(), said: Record<string, S
   return [...all.values()];
 }
 
-const plain = (v: string) => (v.startsWith('€') ? `${v.slice(1).replace('.00', '')} €` : v.startsWith('link ') ? `文件 ${v.slice(5)}` : /^\d\d-\d\d$/.test(v) ? `${+v.slice(0, 2)} 月 ${+v.slice(3)} 日` : v);
+const NAMES_EN = 'January February March April May June July August September October November December'.split(' ');
+const plain = (v: string, lang: Lang) => {
+  if (v.startsWith('€')) return `${v.slice(1).replace('.00', '')}\u00a0€`;
+  if (v.startsWith('link ')) return v.slice(5);
+  if (!/^\d\d-\d\d$/.test(v)) return v;
+  const [m, d] = v.split('-').map(Number) as [number, number];
+  return lang === 'zh' ? `${m} 月 ${d} 日` : `${d} ${NAMES_EN[m - 1]}`;
+};
 /** A day of this winter that is over: a page may well drop it. */
 const over = (v: string, today: string) => /^\d\d-\d\d$/.test(v) && `${+v.slice(0, 2) > 7 ? +SEASON_END.slice(0, 4) - 1 : SEASON_END.slice(0, 4)}-${v}` < today;
 
+type Kind = Exclude<keyof Checked, 'at'>;
 /** What an answer means for our copy. */
-export function judge(p: Page, a: Answer, now: Date): { kind: Exclude<keyof Checked, 'at'>; why: string } {
-  if (a.kind === 'none') return { kind: 'gone', why: a.why };
-  if (a.kind === 'unread') return { kind: 'unread', why: a.why };
-  if (a.kind === 'file') return !p.hash ? { kind: 'unsure', why: '是文件，没有上次的可比' } : p.hash === a.hash ? { kind: 'same', why: '文件没换' } : { kind: 'changed', why: '文件换了' };
+export function judge(p: Page, a: Answer, now: Date): { kind: Kind; reason: Reason; values: string[] } {
+  const say = (kind: Kind, reason: Reason, values: string[] = []) => ({ kind, reason, values });
+  if (a.kind === 'none') return say('gone', a.reason);
+  if (a.kind === 'unread') return say('unread', a.reason);
+  if (a.kind === 'file') return !p.hash ? say('unsure', 'first-time') : p.hash === a.hash ? say('same', 'same-file') : say('changed', 'other-file');
   const today = parisDay(now), ours = (p.said ?? []).filter((v) => (v.startsWith('link ') || p.values.includes(v)) && !over(v, today)), lost = ours.filter((v) => !a.values.has(v));
-  if (lost.length) return { kind: 'changed', why: `页面上不再有：${lost.map(plain).join('、')}` };
-  return ours.length ? { kind: 'same', why: `还在页面上：${ours.map(plain).join('、')}` } : { kind: 'unsure', why: '页面还在，但上面没有能比的数字' };
+  return lost.length ? say('changed', 'lost', lost) : ours.length ? say('same', 'there', ours) : say('unsure', 'no-numbers');
 }
 
 /** Pages of one website are read one after the other, this far apart. */
 const PAUSE = 1000;
 
 /** Asks every page once, a website at a time each, and hands on what it answered. Rejects only when `signal` stops it. */
-export async function askAll(pages: { url: string }[], fetcher: typeof fetch, signal?: AbortSignal, pause = PAUSE): Promise<Map<string, Answer>> {
+export async function askAll(pages: { url: string }[], fetcher: typeof fetch = fetch, signal?: AbortSignal, pause = PAUSE): Promise<Map<string, Answer>> {
   const answers = new Map<string, Answer>(), sites = new Map<string, string[]>();
   for (const { url } of pages) { const host = URL.canParse(url) ? new URL(url).host : ''; sites.set(host, [...(sites.get(host) ?? []), url]); }
   await Promise.all([...sites.values()].map(async (urls) => {
@@ -202,9 +223,18 @@ export async function askAll(pages: { url: string }[], fetcher: typeof fetch, si
   return answers;
 }
 
-/** Compares the pages with our copy. Takes about a second a page of the same website. */
-export async function check(pages: Page[], fetcher: typeof fetch = fetch, now = new Date(), signal?: AbortSignal, pause = PAUSE): Promise<Checked> {
-  const answers = await askAll(pages, fetcher, signal, pause), out: Checked = { at: now.toISOString(), changed: [], gone: [], unread: [], same: [], unsure: [] };
-  for (const p of pages) { const { kind, why } = judge(p, answers.get(p.url)!, now); out[kind].push({ what: p.what.join('、'), url: p.url, why }); }
+/** What the answers mean, page by page, in words. */
+export function compare(pages: Page[], answers: Map<string, Answer>, lang: Lang, now: Date): Checked {
+  const out: Checked = { at: now.toISOString(), changed: [], gone: [], unread: [], same: [], unsure: [] };
+  for (const p of pages) {
+    const { kind, reason, values } = judge(p, answers.get(p.url) ?? { kind: 'unread', reason: 'offline' }, now);
+    out[kind].push({ what: p.what, url: p.url, reason, values, why: WORDS[reason][lang] + values.map((v) => plain(v, lang)).join(lang === 'zh' ? '、' : ', ') });
+  }
   return out;
+}
+
+export interface CheckOptions { lang?: Lang; now?: Date; fetcher?: typeof fetch; signal?: AbortSignal; pause?: number }
+/** Asks the pages and compares them with our copy. Takes about a second a page of the same website; rejects only when `signal` stops it. */
+export async function check(pages: Page[], { lang = 'en', now = new Date(), fetcher = fetch, signal, pause = PAUSE }: CheckOptions = {}): Promise<Checked> {
+  return compare(pages, await askAll(pages, fetcher, signal, pause), lang, now);
 }

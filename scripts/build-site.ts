@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
+import { pagesOf } from '../src/check.ts';
 import { copied } from '../src/copied.ts';
 import { RESORTS } from '../src/resorts.ts';
 import { parse, url } from '../src/sources/openpiste.ts';
@@ -39,9 +40,9 @@ for (const f of code) {
   if (text !== old) await writeFile(file, text);
 }
 
-// Timetables, prices and shops for programs that read them, see src/copied.ts. The page itself has them in its code.
+// Timetables, prices and shops for programs that read them, see src/copied.ts. The page itself has them in its code. `pages`: the official pages to compare them with, see src/check.ts.
 await mkdir(new URL('copied/', out), { recursive: true });
-for (const r of RESORTS) await writeFile(new URL(`copied/${r.id}.json`, out), JSON.stringify(copied(r.id, 'zh')));
+for (const r of RESORTS) await writeFile(new URL(`copied/${r.id}.json`, out), JSON.stringify({ ...copied(r.id, 'zh'), pages: pagesOf(r.id, 'zh') }));
 
 await mkdir(new URL('status/', out), { recursive: true });
 // Places in one valley share a report, which is asked for once.

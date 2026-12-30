@@ -27,7 +27,7 @@
     "start": "node src/cli.ts",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc",
-    "check-copied": "node scripts/check-copied.ts",
+    "said": "node scripts/save-said.ts",
     "check": "npm run typecheck && npm test",
     "terrain": "node scripts/build-terrain.ts",
     "relief": "node scripts/build-relief.ts",

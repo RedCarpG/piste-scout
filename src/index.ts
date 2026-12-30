@@ -20,6 +20,8 @@ export { passes } from './passes.ts';
 export { services } from './services.ts';
 export type { ServiceKind } from './services.ts';
 export { expired } from './fresh.ts';
+export { check, pagesOf } from './check.ts';
+export type { Checked, CheckOptions, Finding, Page } from './check.ts';
 export { transit } from './transit.ts';
 export { crowdLevelText, crowdText, fitText } from './text.ts';
 export type { Lang } from './text.ts';
