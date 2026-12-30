@@ -1,6 +1,7 @@
 import { expired } from './fresh.ts';
 import { CHAMONIX } from './services/chamonix.ts';
 import type { Entry, Services } from './services/entry.ts';
+import { photos } from './photos.ts';
 import { NICE } from './services/nice.ts';
 import { SAVOIE } from './services/savoie.ts';
 import { SOUTH } from './services/south.ts';
@@ -17,6 +18,8 @@ const SERVICES: Record<string, Services> = { ...NICE, ...SOUTH, ...CHAMONIX, ...
 export function services(resort: string, lang: Lang, now = new Date()) {
   const s = SERVICES[resort];
   if (!s) return null;
-  const list = (all: Entry[]) => all.map(({ name, text, ...rest }) => ({ name: typeof name === 'string' ? name : name[lang], ...rest, text: text[lang] }));
+  const shots = photos(resort);
+  /** `photo` is only there for the few that have one on Wikimedia Commons. */
+  const list = (all: Entry[]) => all.map(({ name, text, ...rest }) => { const photo = shots[`!${typeof name === 'string' ? name : name.en}`]; return { name: typeof name === 'string' ? name : name[lang], ...rest, text: text[lang], ...(photo ? { photo } : {}) }; });
   return { checked: SERVICES_CHECKED, expired: expired(SERVICES_CHECKED, 'services', now), rental: list(s.rental), activities: list(s.activities), note: s.note?.[lang] ?? null, rentalNote: s.rentalNote?.[lang] ?? null };
 }

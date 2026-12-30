@@ -69,6 +69,7 @@ const S = {
   colour: one(['fit', 'grade'], saved.colour),
   /** Whether pistes are judged for the reader's board and level. Off at first: then all of them are shown alike, by grade. */
   suit: saved.suit === true,
+  rental: saved.rental === true, fun: saved.fun === true, // off at first: they are many
   cams: typeof saved.cams === 'boolean' ? saved.cams : null, // null: shown where there is room
   bus: saved.bus !== false, train: saved.train !== false,
   mode: one(['pistes', 'route'], saved.mode),
@@ -126,7 +127,7 @@ let T = TEXT[S.lang], terrain = null, data = null, picked = null, turn = 0, topi
 let mountain = null;
 /** Whether only the mountain is shown, and whether something chosen since then says what it is. See only(). */
 let bare = false, told = false;
-try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (/^(rental|fun):/.test(id ?? '')) { spotlight(+id.split(':')[1]); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#links', '#mode', '#camera', '#compass', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens'), $('heights')); } catch (e) { console.warn(e); }
+try { mountain = createMountain($('mountain'), $('tags'), (id) => { answer(id); if (id?.startsWith('camera:')) { watch(+id.slice(7)); return; } if (id?.startsWith('halt:')) { travel(id); return; } if (/^(rental|fun):/.test(id ?? '')) { const [k, i] = id.split(':'); if (live === k) spotlight(+i); else serve(id); return; } if (live !== null) { unwatch(); if (!id) return; } if (!id) { leave(); return; } if (id.startsWith('entrance:')) { arrive(+id.slice(9)); return; } if (id.startsWith('place:')) { stand(id.slice(6), small.matches && mountain.camera.far > 5600); return; } const p = found(id); if (p) pick(p, innerWidth <= 760 && mountain.camera.far > 5600); }, ['#scene > header', '#bar', '#links', '#mode', '#camera', '#compass', '#key', '#run', '#list', '#more'].map((q) => document.querySelector(q)), $('lens'), $('heights')); } catch (e) { console.warn(e); }
 
 const running = (s) => s === 'open' || s === 'scheduled';
 /** Pistes to choose from. Without a report nobody knows which are open, so all of them. */
@@ -222,13 +223,13 @@ function chrome() {
 const grade = (d) => el('i', `grade ${d ?? ''}`);
 /** The signs that can be taken off the map, each with its name: the key and the switch in one. Only those that this part of the resort has. */
 function layers() {
-  const has = { cams: data.cameras.some((c) => c.at), bus: allHalts().some(({ h }) => h.kind === 'bus'), train: allHalts().some(({ h }) => h.kind === 'train') };
+  const has = { cams: data.cameras.some((c) => c.at), bus: allHalts().some(({ h }) => h.kind === 'bus'), train: allHalts().some(({ h }) => h.kind === 'train'), rental: data.services?.rental.some((x) => x.at), fun: data.services?.activities.some((x) => x.at) };
   const some = Object.keys(has).filter((k) => has[k]);
   $('shown').hidden = !some.length;
   $('layers').replaceChildren(...some.map((k) => {
-    const b = button('', () => { S[k] = !layerOn(k); if (!S[k] && (k === 'cams' ? live?.startsWith('camera:') : live?.startsWith('halt:') && data.transit.halts[+live.slice(5)]?.kind === k)) unwatch(); keep(); smoothly(() => { legend(); mountain?.show(drawing()); }); }, el('i', k === 'cams' ? 'ride camera' : `board ${k}`), T.layer[k]);
+    const b = button('', () => { S[k] = !layerOn(k); if (!S[k] && (k === 'cams' ? live?.startsWith('camera:') : SERVED.includes(k) ? live?.startsWith(`${k}:`) : live?.startsWith('halt:') && data.transit.halts[+live.slice(5)]?.kind === k)) unwatch(); keep(); smoothly(() => { legend(); mountain?.show(drawing()); }); }, el('i', k === 'cams' ? 'board camera' : `board ${k}`), T.layer[k]);
     b.dataset.layer = k; b.setAttribute('aria-pressed', layerOn(k));
-    if (layerOn(k)) b.light = { name: (n) => (k === 'cams' ? n.kind === 'camera' : n.kind === 'halt' && n.icon === k) };
+    if (layerOn(k)) b.light = { name: (n) => (k === 'cams' ? n.kind === 'camera' : n.kind !== 'camera' && n.icon === k) };
     return b;
   }));
 }
@@ -339,9 +340,9 @@ function placeList({ place }) {
 }
 /** Pictures already asked for, so that drawing a panel again does not load or fade them again. */
 const shots = new Map();
-/** The photo of a place, with what it shows, its year, author and licence. Its room is kept from the start; if it cannot be read, all of it goes. */
+/** The photo of a place, or of an activity that brings its own, with what it shows, its year, author and licence. Its room is kept from the start; if it cannot be read, all of it goes. */
 function photo(spot, name) {
-  const p = data.photos[spot];
+  const p = typeof spot === 'string' ? data.photos[spot] : spot;
   if (!p) return null;
   let img = shots.get(p.src);
   if (!img) {
@@ -380,7 +381,7 @@ function watch(i) {
   // With a mouse the resort's own page opens as a small window too, so the map stays in sight.
   away.onclick = (e) => { if (!matchMedia('(hover: hover) and (min-width: 761px)').matches || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(c.url, '_blank', `popup,noopener,noreferrer,width=960,height=600,left=${Math.round(screenX + (outerWidth - 960) / 2)},top=${Math.round(screenY + (outerHeight - 600) / 2)}`); };
   box.setAttribute('aria-label', `${T.cameras}: ${c.name}`);
-  box.replaceChildren(el('h2', '', el('i', 'ride camera'), c.name, close), shot, el('p', 'sub', [T.shows[c.shows], c.turns && T.turns[c.turns], c.at && c.roughly && T.roughly].filter(Boolean).join(' · ')), el('p', 'go', away), small_);
+  box.replaceChildren(el('h2', '', el('i', 'board camera'), c.name, close), shot, el('p', 'sub', [T.shows[c.shows], c.turns && T.turns[c.turns], c.at && c.roughly && T.roughly].filter(Boolean).join(' · ')), el('p', 'go', away), small_);
   box.hidden = false;
   if (document.dispatchEvent(new CustomEvent('camera', { cancelable: true, detail: { resort: data.resort.id, name: c.name, shot } }))) shot.remove(); else small_.remove();
   follow(again);
@@ -480,7 +481,7 @@ $('pass').onclick = buy;
 const stale = (x) => x.expired && el('p', 'sub late', T.aged(on(x.checked, { month: 'long', day: 'numeric' })));
 /** The entry of the open list that is brought out, on the mountain and in the list. */
 let spotlit = null;
-const listed = () => (live === 'fun' ? data.services.activities : data.services.rental);
+const SERVED = ['rental', 'fun'], entries = (k) => (k === 'fun' ? data.services?.activities : data.services?.rental) ?? [], listed = () => entries(live);
 /** The window of the shops that rent (`rental`) or of what else there is to do (`fun`). While it is open, its places stand on the mountain. */
 function offer(what) {
   if (live === what) { unwatch(); return; }
@@ -491,7 +492,7 @@ function offer(what) {
     const title = x.at ? button('', () => { spotlight(i); if (spotlit === i) mountain?.visit(x.at, 1500); }, x.name) : el('span', '', x.name);
     if (x.at) { title.title = T.onMap; title.setAttribute('aria-pressed', 'false'); }
     const away = link(`${T.away} ›`, x.url); away.setAttribute('aria-label', `${x.name}: ${T.away}`);
-    return el('li', '', el('div', '', title, away), el('small', '', x.text));
+    return el('li', '', el('div', '', signOf(what, x), title, away), el('small', '', x.text), photo(x.photo, x.name) ?? '');
   };
   box.className = 'travel offers'; box.setAttribute('aria-label', name);
   box.replaceChildren(el('h2', '', el('i', `board ${what}`), name, closer()), ...[stale(s)].filter(Boolean), ...(listed().length ? [el('p', 'sub', listed().some((x) => x.at) ? T.servicesHint[what] : T.servicesHintNoMap)] : []), ...(what === 'rental' && s.rentalNote ? [el('p', 'sub', s.rentalNote)] : []), el('ul', 'lines', ...listed().map(row)), ...(what === 'fun' && s.note ? [el('p', 'sub', s.note)] : []), ...(s.expired ? [] : [el('p', 'note', T.servicesNote(on(s.checked, { month: 'numeric', day: 'numeric' })))]));
@@ -508,6 +509,23 @@ function spotlight(i) {
   }
   mountain?.show(drawing());
 }
+/** The sign of what an activity is, before its name; shops are all of one kind and have none. */
+const signOf = (k, x) => (k === 'fun' ? el('i', `board fun do-${x.kind}`) : '');
+/** What the open window beside a sign is about. Its sign says the same, even when moving the mountain has put other shops together since. */
+let served = '';
+/** The window beside a sign that is switched on: the shop or the thing to do that stands there, or all of them where one sign stands for several. */
+function serve(id) {
+  if (live === id) { unwatch(); return; }
+  if (live?.startsWith('camera:')) unwatch();
+  const again = live !== null, box = $('live'), s = data.services, k = id.split(':')[0], here = (mountain?.crew(id) ?? [id]).map((x) => entries(k)[+x.split(':')[1]]), one = here.length === 1, name = one ? here[0].name : T.several[k](here.length);
+  live = id; served = name; side = null; spotlit = null; ajar();
+  const away = (x) => { const a = link(`${T.away} ›`, x.url); a.setAttribute('aria-label', `${x.name}: ${T.away}`); return a; };
+  box.className = 'travel offers here'; box.setAttribute('aria-label', name);
+  box.replaceChildren(el('h2', '', el('i', `board ${k} ${one && k === 'fun' ? `do-${here[0].kind}` : ''}`), name, closer()), ...[stale(s)].filter(Boolean),
+    ...(one ? [el('p', 'sub', here[0].text), photo(here[0].photo, name) ?? '', el('p', 'go', away(here[0]))] : [el('ul', 'lines', ...here.map((x) => el('li', '', el('div', '', signOf(k, x), el('span', '', x.name), away(x)), el('small', '', x.text), photo(x.photo, x.name) ?? '')))]),
+    el('p', 'go', button('', () => offer(k), `${T.wholeList[k](entries(k).length)} ›`)), ...(s.expired ? [] : [el('p', 'note', T.servicesNote(on(s.checked, { month: 'numeric', day: 'numeric' })))]));
+  box.hidden = false; box.scrollTop = 0; follow(again);
+}
 $('rental').onclick = () => offer('rental'); $('fun').onclick = () => offer('fun');
 /** Keeps the window beside its sign while the mountain moves: on the side where it covers least, and the same side for as long as it fits there. On a phone it may reach below the picture. */
 const besideName = () => { const b = $(live).getBoundingClientRect(); return { left: b.left, right: Math.max(b.right, $('resort').getBoundingClientRect().right), top: b.top, bottom: b.bottom }; };
@@ -522,10 +540,10 @@ function beside() {
   // Covering its own sign is worst.
   const cost = (k) => { const p = inside(at[k]); return over(p, [s.l, s.t, s.r, s.b]) * 50 + panels.reduce((a, r) => a + over(p, r), 0); };
   // The shops are signs on the mountain, so their list lies over the key instead, below the name.
-  if (box.classList.contains('offers') && !small.matches) { side = 'below'; at.below[0] = $('resort').getBoundingClientRect().left - all.left; }
+  if (DOORS.includes(live) && box.classList.contains('offers') && !small.matches) { side = 'below'; at.below[0] = $('resort').getBoundingClientRect().left - all.left; }
   // The timetable is tall: on a phone it leaves the mountain above its sign free.
   if (small.matches && box.classList.contains('travel')) side = 'below';
-  else if (!box.classList.contains('offers') && (!side || over(inside(at[side]), [s.l, s.t, s.r, s.b]))) side = Object.keys(at).reduce((a, k) => (cost(k) < cost(a) ? k : a));
+  else if (!(DOORS.includes(live) && box.classList.contains('offers')) && (!side || over(inside(at[side]), [s.l, s.t, s.r, s.b]))) side = Object.keys(at).reduce((a, k) => (cost(k) < cost(a) ? k : a));
   box.style.translate = inside(at[side]).map((v) => `${Math.round(v)}px`).join(' ');
 }
 const signs = new MutationObserver(beside), size = new ResizeObserver(beside);
@@ -793,8 +811,9 @@ const cameraSigns = () => data.cameras.map((c, i) => ({ id: `camera:${i}`, text:
 const allHalts = () => (data.transit?.halts ?? []).map((h, i) => ({ h, i })).filter(({ h }) => part() < 0 || h.part === null || h.part === part());
 const haltsHere = () => allHalts().filter(({ h, i }) => S[h.kind] || live === `halt:${i}`);
 const haltSigns = () => haltsHere().map(({ h, i }) => ({ id: `halt:${i}`, text: h.name, icon: h.kind, at: h.at, kind: 'halt', chosen: live === `halt:${i}` }));
-/** The shops or the things to do whose list is open. */
-const offerSigns = () => (live === 'rental' || live === 'fun' ? listed().map((x, i) => ({ id: `${live}:${i}`, text: x.name, icon: live, at: x.at, kind: 'service', chosen: i === spotlit })).filter((n) => n.at) : []);
+/** The shops and the things to do: those whose list is open, and those that are switched on. */
+const chosen_ = (k, i) => (live === k ? i === spotlit : live === `${k}:${i}`);
+const offerSigns = () => SERVED.filter((k) => S[k] || live === k).flatMap((k) => entries(k).map((x, i) => ({ id: `${k}:${i}`, text: live === `${k}:${i}` ? served : x.name, icon: k, sign: k === 'fun' ? `do-${x.kind}` : '', at: x.at, kind: 'service', chosen: chosen_(k, i), after: live !== k, many: chosen_(k, i) ? null : T.several[k] }))).filter((n) => n.at);
 function drawing() {
   // After what is chosen, the entrances and the numbers on a phone; names of pistes and lifts find another place on their line.
   const d = drawn(), spots = placeSigns(), last = d.names.reduce((at, n, i) => (n.letter || n.way || (n.number && small.matches) || n.ids?.some((id) => picked?.runs.includes(id)) ? i + 1 : at), 0);

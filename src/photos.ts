@@ -1,4 +1,4 @@
-// Photos of stations, villages and stops, from Wikimedia Commons. Picked by hand on 28 December 2026: each was looked at, and its place
+// Photos of stations, villages, stops and activities, from Wikimedia Commons. Picked by hand on 28 and 30 December 2026: each was looked at, and its place
 // checked by its title, its description or where it was taken. Only links and credits are kept here; the picture itself comes from Commons when a place is chosen.
 import type { PhotoKind } from './types.ts';
 
@@ -7,7 +7,7 @@ const LICENCES = {
 } as const;
 type Licence = keyof typeof LICENCES;
 /**
- * Where: `@` and the name of an entrance, `#` and the name of a stop, or the longest lift of a place and which end of it.
+ * Where: `@` and the name of an entrance, `#` and the name of a stop, `!` and the English name of an activity in src/services/, or the longest lift of a place and which end of it.
  * What it shows: the place itself, the view from there, something right beside it, or the place from afar.
  */
 type Row = [spot: string, shows: PhotoKind, year: number, author: string, licence: Licence, file: string];
@@ -32,8 +32,12 @@ export const PHOTOS: Record<string, Row[]> = {
     ['Prorel 2/low', 'far', 2025, 'Rémih', 'by-sa 4.0', 'Gare intermédiaire télécabine du Prorel @ Briançon.jpg'],
     ['#Briançon', 'here', 2024, 'Florian Pépellin', 'by-sa 4.0', 'Bâtiment voyageurs Gare de Briançon (septembre 2024).JPG'],
     ['#Le Monêtier, Église', 'near', 2021, 'Paul.genix', 'by-sa 4.0', 'Le Monetier les Bains - Église.jpg'],
+    ['!Hot baths, Les Grands Bains', 'here', 2026, 'Asamboi', 'by-sa 4.0', 'Les Grands Bains du Monêtier.jpg'],
+    ['!Indoor ice rink at Briançon', 'here', 2008, 'Benj05', 'by-sa 3.0', 'PatinoireRenéFroger.JPG'],
   ],
   'brevent-flegere': [
+    ['!QC Spa', 'here', 2024, 'LIUCSouad03', 'cc0', 'Outside pool QC Terme Chamonix.jpg'],
+    ['!Cinema Vox', 'here', 2007, 'DimiTalen', 'cc0', "Film crew in trompe l'oeil mural, Cinéma Vox, Chamonix-Mont-Blanc, 2007.jpg"],
     ['@Chamonix, Le Brévent', 'here', 2013, 'Tangopaso', 'pd', 'Télécabine de Planpraz (gare de départ).jpg'],
     ['@Les Praz', 'here', 2013, 'T. Thielemans', 'by 3.0', 'Téléphérique de la Flégère - panoramio.jpg'],
     ['Flégère/high', 'here', 2010, 'Ximonic (Simo Räsänen)', 'by-sa 3.0', 'La Flégère station, 2010 07.JPG'],
@@ -45,6 +49,8 @@ export const PHOTOS: Record<string, Row[]> = {
     ['#Chamonix-Mont-Blanc', 'here', 2018, 'Jesper Bøtker Mortensen', 'by-sa 4.0', 'Gare de Chamonix 2.jpg'],
   ],
   'aiguille-du-midi': [
+    ['!QC Spa', 'here', 2024, 'LIUCSouad03', 'cc0', 'Outside pool QC Terme Chamonix.jpg'],
+    ['!Cinema Vox', 'here', 2007, 'DimiTalen', 'cc0', "Film crew in trompe l'oeil mural, Cinéma Vox, Chamonix-Mont-Blanc, 2007.jpg"],
     ['@Chamonix, Aiguille du Midi', 'here', 2026, 'Christian David', 'by-sa 4.0', 'Téléphérique de l\'Aiguille-du-Midi, Lower station, Chamonix, Haute-Savoie.jpg'],
     ['@Chamonix, Montenvers', 'here', 2022, 'Florian Pépellin', 'by-sa 4.0', 'Gare de départ du Montenvers à Chamonix en soirée (juin 2022).JPG'],
     ['Train du Montenvers/high', 'here', 2024, 'Mateus2019', 'by-sa 3.0', 'FRA — Région Auvergne-Rhône-Alpes — Département Haute-Savoie — commune de Chamonix-Mont-Blanc — Montenvers (Besucher) — 2024-07-22 Mattes.jpg'],
@@ -136,6 +142,7 @@ export const PHOTOS: Record<string, Row[]> = {
     ['Glaciers 2/high', 'here', 2025, 'Rémih', 'by-sa 4.0', 'Télécabine des Glaciers @ Glacier de Bellecôte 01.jpg'],
     ['Funiplagne Grande Rochette/high', 'view', 2017, 'Andreas Eichler', 'by-sa 4.0', '2017.01.24.-01-Paradiski-La Plagne-Piste rochette--Blick Richtung Plagne Centre.jpg'],
     ['Chalet de Bellecôte/low', 'here', 2025, 'Rémih', 'by-sa 4.0', 'Télésiège du Chalet-de-Bellecôte.jpg'],
+    ['!Olympic bobsleigh track', 'here', 2015, 'Christophe95', 'by-sa 4.0', 'Piste de bobsleigh de La Plagne.JPG'],
     ['Bécoin/high', 'near', 2017, 'DimiTalen', 'cc0', 'Skiers queue for the Crêtes T-bar lift, La Plagne.jpg'],
     ['Blanchets/low', 'here', 2017, 'DimiTalen', 'cc0', 'Plagne Bellecôte front de neige.jpg'],
   ],

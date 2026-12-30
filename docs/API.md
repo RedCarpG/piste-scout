@@ -60,7 +60,7 @@ please keep it that way, the sources are free. `max` (4) is the most resorts rea
 | `text` | all of it in words, in `lang` |
 
 `data` is a `Report` (`src/report.ts`) for `today`, `pistes` and `weather`. For the others it is
-`{ resort, transit, pass, services }`, copied by hand, each with `checked` (the day) and `expired`. `services` has `rental` and `activities`, and a word on each list where one is needed: `rentalNote` and `note`.
+`{ resort, transit, pass, services }`, copied by hand, each with `checked` (the day) and `expired`. `services` has `rental` and `activities`, and a word on each list where one is needed: `rentalNote` and `note`. An activity may have a `photo` (`src`, `page`, `author`, `year`, `licence`); show it only with its author and licence.
 
 Give `discipline` or `level` only when the person said so: the pistes are then sorted by how they suit them, else by colour.
 
