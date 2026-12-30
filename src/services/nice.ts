@@ -134,6 +134,7 @@ export const NICE: Record<string, Services> = {
       thing('spa', '水疗 L’Atelier Spa', 'L’Atelier Spa', [6.568959, 44.290665], `${FOUX}spa-harmony-la-foux-dallos.html`, { zh: 'Le Val Benoît 楼，按摩浴缸、蒸汽浴和按摩。每天 9:00–19:00，到 4 月 4 日，要预订', en: 'Building Le Val Benoît: hot tub, steam bath and massage. Daily 9:00–19:00, until 4 April. Book ahead' }),
       thing('night-skiing', '滑雪表演', 'Ski show', [6.568027, 44.290439], `${FOUX}ski-show-val-d-allos-la-foux.html`, { zh: '雪场正面，2 月 26 日和 3 月 5 日 19:00，免费', en: 'On the snow front, 26 February and 5 March at 19:00, free' }),
     ],
+    rentalNote: { zh: '只列 La Foux 的。Allos 村和 Le Seignus 是另外的地方，那里也有店。', en: 'Only La Foux is listed. The village of Allos and Le Seignus lie apart and have shops of their own.' },
     note: { zh: '只列 La Foux 的。Allos 村和 Le Seignus 是另外的地方，那里也有店。', en: 'Only La Foux is listed. The village of Allos and Le Seignus lie apart and have shops of their own.' },
   },
 };

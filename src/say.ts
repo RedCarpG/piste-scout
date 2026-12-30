@@ -111,7 +111,7 @@ export function answerText(data: Report | HandCopied, about: About, { lang, suit
   function bus(r: HandCopied): string[] {
     const x = r.transit;
     if (!x) return [t('大巴和火车：没有这家的资料。', 'Buses and trains: nothing is known here. ') + site + link(r.resort.website)];
-    const stations = x.halts.flatMap((h) => { const list = (h as { trains?: Trains | null }).trains; return list ? [{ name: h.name, list }] : []; }), b = x.bus;
+    const stations = x.halts.flatMap((h) => { const list = h.trains; return list ? [{ name: h.name, list }] : []; }), b = x.bus;
     const out = [t(`大巴和火车（${checked(x)}）。没有实时晚点${stations.length ? '' : '，也没有火车时刻'}。`, `Buses and trains (${checked(x)}). No live delays${stations.length ? '' : ' and no train times'}.`)];
     if (b) {
       const trip = (list: string[][]) => list.map((s) => s.join(' → ')).join(t('，', ', ')) || t('没有', 'none');
@@ -146,8 +146,8 @@ export function answerText(data: Report | HandCopied, about: About, { lang, suit
 
   function places(r: HandCopied, kind: 'rental' | 'activities'): string[] {
     const name = kind === 'rental' ? t('雪具租赁', 'Rental') : t('娱乐设施', 'Activities'), s = r.services, list = s?.[kind] ?? [];
-    // It says what is missing or closed in winter, so it belongs to both lists.
-    const note = s?.note ? [t('补充：', 'Note: ') + line(s.note)] : [];
+    const said = kind === 'rental' ? s?.rentalNote : s?.note, note = said ? [t('补充：', 'Note: ') + line(said)] : [];
+    if (s && !list.length && said) return [t(`${name}（${checked(s)}）：官网没有列出。`, `${name} (${checked(s)}): the official pages list none.`), ...note];
     if (!s || !list.length) return [t(`${name}：还没有这家的资料。`, `${name}: nothing is known here yet. `) + site + link(r.resort.website), ...note];
     return [t(`${name}（${checked(s)}）。没有价格，价格看官网：`, `${name} (${checked(s)}). Prices are on the linked pages:`), ...list.map((x) => `${line(x.name)}${t('：', ': ')}${line(x.text)} ${link(x.url)}`), ...note];
   }
