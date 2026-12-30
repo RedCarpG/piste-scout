@@ -15,6 +15,7 @@
     ".": "./src/index.ts",
     "./site": "./src/site.ts",
     "./copied": "./src/copied.ts",
+    "./check": "./src/check.ts",
     "./resorts": "./src/resorts.ts"
   },
   "files": [
@@ -26,6 +27,7 @@
     "start": "node src/cli.ts",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc",
+    "check-copied": "node scripts/check-copied.ts",
     "check": "npm run typecheck && npm test",
     "terrain": "node scripts/build-terrain.ts",
     "relief": "node scripts/build-relief.ts",
