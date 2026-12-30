@@ -62,8 +62,8 @@ const nameOf = (url: string) => { const name = new URL(url).pathname.split('/').
 const isFile = (url: string) => /\.pdf$/i.test(new URL(url).pathname);
 /** The value a page has when it links to that file. An operator often puts a new leaflet beside the old one, whose own address stays as it was. */
 const link = (url: string) => `link ${nameOf(url)}`;
-/** A linked file that looks like a price list or a timetable. */
-export const isList = (value: string) => /^link .*(tarif|grille|horaire|navette|ligne)/.test(value);
+/** A linked file that looks like a price list or a timetable, and not one for the summer. */
+export const isList = (value: string) => /^link .*(tarif|grille|horaire|navette|ligne)/.test(value) && !/(^|[^a-z])([ée]t[ée]|summer)([^a-z]|$)/.test(value);
 
 const NAMED: Record<string, string> = { nbsp: ' ', euro: '€', amp: '&', eacute: 'é', ucirc: 'û', ndash: '–', mdash: '—', quot: '"', lt: '<', gt: '>' };
 /** The words of a page that a reader sees. Goes over the page once, so that a broken one cannot hold up the program. */
@@ -196,14 +196,14 @@ const plain = (v: string, lang: Lang) => {
 const over = (v: string, today: string) => /^\d\d-\d\d$/.test(v) && `${+v.slice(0, 2) > 7 ? +SEASON_END.slice(0, 4) - 1 : SEASON_END.slice(0, 4)}-${v}` < today;
 
 type Kind = Exclude<keyof Checked, 'at'>;
-/** What an answer means for our copy. */
+/** What an answer means for our copy. A price list that is gone from the page is a change; one that is still there does not yet say that our numbers hold. */
 export function judge(p: Page, a: Answer, now: Date): { kind: Kind; reason: Reason; values: string[] } {
   const say = (kind: Kind, reason: Reason, values: string[] = []) => ({ kind, reason, values });
   if (a.kind === 'none') return say('gone', a.reason);
   if (a.kind === 'unread') return say('unread', a.reason);
   if (a.kind === 'file') return !p.hash ? say('unsure', 'first-time') : p.hash === a.hash ? say('same', 'same-file') : say('changed', 'other-file');
   const today = parisDay(now), ours = (p.said ?? []).filter((v) => (v.startsWith('link ') || p.values.includes(v)) && !over(v, today)), lost = ours.filter((v) => !a.values.has(v));
-  return lost.length ? say('changed', 'lost', lost) : ours.length ? say('same', 'there', ours) : say('unsure', 'no-numbers');
+  return lost.length ? say('changed', 'lost', lost) : ours.some((v) => p.values.includes(v)) ? say('same', 'there', ours) : say('unsure', 'no-numbers');
 }
 
 /** Pages of one website are read one after the other, this far apart. */
@@ -212,7 +212,7 @@ const PAUSE = 1000;
 /** Asks every page once, a website at a time each, and hands on what it answered. Rejects only when `signal` stops it. */
 export async function askAll(pages: { url: string }[], fetcher: typeof fetch = fetch, signal?: AbortSignal, pause = PAUSE): Promise<Map<string, Answer>> {
   const answers = new Map<string, Answer>(), sites = new Map<string, string[]>();
-  for (const { url } of pages) { const host = URL.canParse(url) ? new URL(url).host : ''; sites.set(host, [...(sites.get(host) ?? []), url]); }
+  for (const { url } of pages) { const host = URL.canParse(url) ? new URL(url).host : ''; if (sites.get(host)?.includes(url)) continue; sites.set(host, [...(sites.get(host) ?? []), url]); }
   await Promise.all([...sites.values()].map(async (urls) => {
     for (const [i, url] of urls.entries()) {
       if (i) await new Promise((done) => setTimeout(done, pause));
@@ -233,8 +233,22 @@ export function compare(pages: Page[], answers: Map<string, Answer>, lang: Lang,
   return out;
 }
 
+/**
+ * Some shops leave a card out now and then. So a page that seems to have lost something, or to be gone, is asked once more, and only what is missing both times counts.
+ */
+export async function askTwice(pages: Page[], now = new Date(), fetcher: typeof fetch = fetch, signal?: AbortSignal, pause = PAUSE): Promise<Map<string, Answer>> {
+  const answers = await askAll(pages, fetcher, signal, pause);
+  const doubtful = pages.filter((p) => ['changed', 'gone'].includes(judge(p, answers.get(p.url)!, now).kind));
+  for (const [url, b] of await askAll(doubtful, fetcher, signal, pause)) {
+    const a = answers.get(url)!;
+    if (a.kind === 'page' && b.kind === 'page') answers.set(url, { kind: 'page', values: new Set([...a.values, ...b.values]) });
+    else if (b.kind !== 'unread') answers.set(url, b);
+  }
+  return answers;
+}
+
 export interface CheckOptions { lang?: Lang; now?: Date; fetcher?: typeof fetch; signal?: AbortSignal; pause?: number }
 /** Asks the pages and compares them with our copy. Takes about a second a page of the same website; rejects only when `signal` stops it. */
 export async function check(pages: Page[], { lang = 'en', now = new Date(), fetcher = fetch, signal, pause = PAUSE }: CheckOptions = {}): Promise<Checked> {
-  return compare(pages, await askAll(pages, fetcher, signal, pause), lang, now);
+  return compare(pages, await askTwice(pages, now, fetcher, signal, pause), lang, now);
 }

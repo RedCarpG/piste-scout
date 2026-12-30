@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ask, check, compare, judge, type Page, pagesOf, valuesIn, wordsOf } from '../src/check.ts';
+import { ask, check, compare, isList, judge, type Page, pagesOf, valuesIn, wordsOf } from '../src/check.ts';
 import { RESORTS } from '../src/resorts.ts';
 
 const now = new Date('2026-12-30T12:00:00Z'), PDF = new TextEncoder().encode('%PDF-1.7 one');
@@ -46,6 +46,8 @@ test('check: a day that is over may go, and what we no longer say is not looked 
   const p = page('https://a.example.com/', { values: ['12-28', '€49.00'], said: ['12-28', '€49.00', '€52.00'] });
   assert.equal(judge(p, { kind: 'page', values: new Set(['€49.00']) }, now).kind, 'same');
   assert.equal(judge(page('https://a.example.com/', { said: ['link tarifs-26-27.pdf'] }), { kind: 'page', values: new Set(['link tarifs-27-28.pdf']) }, now).kind, 'changed');
+  assert.equal(judge(page('https://a.example.com/', { said: ['link tarifs-26-27.pdf'] }), { kind: 'page', values: new Set(['link tarifs-26-27.pdf']) }, now).kind, 'unsure');
+  assert.deepEqual(['link tarifs-hiver.pdf', 'link tarifs-cham-ete2026.pdf', 'link cgv.pdf'].map(isList), [true, false, false]);
 });
 test('check: stays on public websites, stops when told, and takes no huge answers', async () => {
   const start = 'https://a.example.com/x', to = (location: string) => web({ [start]: () => new Response(null, { status: 302, headers: { location } }) });
@@ -62,4 +64,9 @@ test('check: only what a reader sees, and a broken page takes no time', () => {
     valuesIn(wordsOf(text));
     assert.ok(performance.now() - start < 1000, x);
   }
+});
+test('check: a page that leaves something out only once has not changed', async () => {
+  const url = 'https://a.example.com/x', answers = ['49 €', '8h30, 18 avril'], fetcher = web({ [url]: () => html(answers.shift()!)() });
+  assert.equal((await check([page(url)], { fetcher, now, pause: 0 })).same.length, 1);
+  assert.equal(answers.length, 0);
 });

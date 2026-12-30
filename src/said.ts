@@ -1,4 +1,4 @@
-// Written by scripts/check-copied.ts --save, not by hand: what the official pages said when they were last compared with our copy.
+// Written by scripts/save-said.ts, not by hand: what the official pages said when they were last compared with our copy.
 import type { Said } from './check.ts';
 
 export const SAID: Record<string, Said> = {
@@ -6,7 +6,7 @@ export const SAID: Record<string, Said> = {
   "https://courchevel.com/en/a/courchevel-valley-79642/": {"said":["04-09","04-18","€37.80","€44.10","€46.20","€53.90","€54.00","€63.10","€66.00","€77.00"]},
   "https://domaineschamonix.montblancnaturalresort.com/en/ticketing/chamonix-lepass": {"said":["link tarifs_a_mbu-clp_haute_saison_fr.pdf","€56.50","€66.50"]},
   "https://en.chamonix.com/activities/practical-information-about-the-lifts/aiguille-du-midi-cable-car": {"said":["link horaires-hiver_gb.pdf","€51.90","€61.00","€70.60","€83.00"]},
-  "https://en.chamonix.com/usual-information-services/transports/public-transports": {"said":["link tarifs-cham-ete2026.pdf"]},
+  "https://en.chamonix.com/usual-information-services/transports/public-transports": {"said":[]},
   "https://hiver.auron.com/forfaits-de-ski/": {"said":[]},
   "https://isola2000.com/annuaire/boutiques-hiver/intersport-skifun-merciere/": {"said":["04-25","08:30","19:00"]},
   "https://isola2000.com/annuaire/boutiques-hiver/intersport-skifun-pelevos/": {"said":["04-25","08:30","19:30"]},
@@ -60,13 +60,15 @@ export const SAID: Record<string, Said> = {
   "https://www.location-ski-isola2000.fr": {"said":["08:30","19:00"]},
   "https://www.monaltigo.fr/lignes/6/horaires": {"hash":"3430f4b0aa45d952"},
   "https://www.montblancnaturalresort.com/en/ticketing/montblanc-unlimited": {"said":["link tarifs_a_mbu-clp_haute_saison_uk.pdf"]},
+  "https://www.puysaintvincent.com/bons-plans/": {"said":["03-27","04-03","04-11"]},
+  "https://www.puysaintvincent.com/en/packages/": {"said":["link tarifs-hiver-2026-2027.pdf"]},
   "https://www.puysaintvincent.com/wp-content/uploads/2026/11/tarifs-hiver-2026-2027.pdf": {"hash":"9d2e2940cd7dee1f"},
   "https://www.reservation-zou-resalp.fr/en/lines/55-briancon-grenoble/": {"said":["link 2025_aout_tarifs-zou-ligne55.pdf","link zouler_ligne55_briancon_grenoble_via_serre_chevalier_janv_2025_3-1.pdf"]},
   "https://www.risoul.com/risoul/navettes-gratuites-guillestre-risoul.html": {"said":["link 161767-horaires_navettes_risoul_guillestre_2026_2027.pdf"]},
   "https://www.seignus-allos.fr/fr/": {"said":["link grille tarifaire hiver 26-27.pdf"]},
   "https://www.serrechevalier-pass.com/en/price-list": {"said":["€49.00"]},
   "https://www.serrechevalier-pass.com/fr/grille-tarifaire": {"said":[]},
-  "https://www.skipass-laplagne.com/en/1day-passes": {"said":["04-24","€44.00"]},
+  "https://www.skipass-laplagne.com/en/1day-passes": {"said":[]},
   "https://www.skipass-laplagne.com/en/tarifs": {"said":["04-17","04-24","link tarifs_domaine_la_plagne_hiver_2026-2027.pdf"]},
   "https://www.skipass-tignes.com/en/": {"said":[]},
   "https://www.skipasscourchevel.com/en": {"said":["04-18"]},

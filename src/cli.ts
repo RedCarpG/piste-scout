@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadCalendar } from './calendar.ts';
-import { askAll, compare, pagesOf } from './check.ts';
+import { askTwice, compare, pagesOf } from './check.ts';
 import type { Checked } from './check.ts';
 import { addDays, crowd, parisDay } from './crowd.ts';
 import type { CrowdLevel } from './crowd.ts';
@@ -144,7 +144,7 @@ async function main(): Promise<void> {
     const ids = args.length ? args : Array.isArray(c.resorts) ? c.resorts.map(String) : RESORTS.map((r) => r.id);
     const now = new Date(), rs = ids.map(resort), pages = rs.map((r) => pagesOf(r.id, lang, now));
     // A page that several resorts share is asked once.
-    const answers = await askAll([...new Map(pages.flat().map((p) => [p.url, p])).values()]), done = rs.map((r, i) => ({ resort: r.id, ...compare(pages[i]!, answers, lang, now) }));
+    const answers = await askTwice(pages.flat(), now), done = rs.map((r, i) => ({ resort: r.id, ...compare(pages[i]!, answers, lang, now) }));
     if (v.json) console.log(JSON.stringify(done, null, 2));
     else rs.forEach((r, i) => printChecked(r, done[i]!, lang));
   } else if (command === 'serve') {

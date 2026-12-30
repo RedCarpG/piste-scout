@@ -11,12 +11,19 @@ if (unknown.length) { console.error(`No such resort: ${unknown.join(', ')}. Know
 /** A page that several resorts share is asked once, for the values of all of them. */
 const all = new Map<string, Page>();
 for (const id of known) for (const p of pagesOf(id)) { const old = all.get(p.url); all.set(p.url, old ? { ...old, values: [...new Set([...old.values, ...p.values])] } : p); }
-const asked = new Set((ids.length ? ids : known).flatMap((id) => pagesOf(id).map((p) => p.url))), answers = await askAll([...asked].map((url) => ({ url })));
+const asked = new Set((ids.length ? ids : known).flatMap((id) => pagesOf(id).map((p) => p.url))), urls = [...asked].map((url) => ({ url }));
+// Asked twice: what a page says only now and then would look like a change later.
+const first = await askAll(urls), answers = await askAll(urls);
+for (const [url, b] of answers) {
+  const a = first.get(url)!;
+  if (a.kind === 'page' && b.kind === 'page') answers.set(url, { kind: 'page', values: new Set([...a.values].filter((v) => b.values.has(v))) });
+  else if (a.kind === 'file' && b.kind === 'file' && a.hash !== b.hash) answers.set(url, { kind: 'page', values: new Set() });
+}
 
 // What stands on every page of a website, such as the opening hours of the tourist office at the foot, says nothing about one of them.
 const everywhere = new Map<string, Set<string>>();
-for (const [host, urls] of Map.groupBy(asked, (url) => new URL(url).host)) {
-  const read = urls.map((url) => answers.get(url)!).filter((a) => a.kind === 'page').map((a) => a.values);
+for (const [host, some] of Map.groupBy(asked, (url) => new URL(url).host)) {
+  const read = some.map((url) => answers.get(url)!).filter((a) => a.kind === 'page').map((a) => a.values);
   if (read.length > 3) everywhere.set(host, read.reduce((a, b) => new Set([...a].filter((v) => b.has(v)))));
 }
 
