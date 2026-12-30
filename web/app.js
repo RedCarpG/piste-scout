@@ -494,7 +494,7 @@ function offer(what) {
     return el('li', '', el('div', '', title, away), el('small', '', x.text));
   };
   box.className = 'travel offers'; box.setAttribute('aria-label', name);
-  box.replaceChildren(el('h2', '', el('i', `board ${what}`), name, closer()), ...[stale(s)].filter(Boolean), el('p', 'sub', T.servicesHint[what]), el('ul', 'lines', ...listed().map(row)), ...(what === 'fun' && s.note ? [el('p', 'sub', s.note)] : []), ...(s.expired ? [] : [el('p', 'note', T.servicesNote(on(s.checked, { month: 'numeric', day: 'numeric' })))]));
+  box.replaceChildren(el('h2', '', el('i', `board ${what}`), name, closer()), ...[stale(s)].filter(Boolean), ...(listed().length ? [el('p', 'sub', T.servicesHint[what])] : []), ...(what === 'rental' && s.rentalNote ? [el('p', 'sub', s.rentalNote)] : []), el('ul', 'lines', ...listed().map(row)), ...(what === 'fun' && s.note ? [el('p', 'sub', s.note)] : []), ...(s.expired ? [] : [el('p', 'note', T.servicesNote(on(s.checked, { month: 'numeric', day: 'numeric' })))]));
   box.hidden = false; box.scrollTop = 0; follow(again);
 }
 /** Brings out one place of the open list, chosen in the list or on the mountain; chosen again, lets it go. */

@@ -39,7 +39,7 @@ const TOWN_DO: Entry[] = [
 
 /** The valley of Chamonix, by the village each ski area starts from. */
 export const CHAMONIX: Record<string, Services> = {
-  'brevent-flegere': { rental: TOWN, activities: TOWN_DO, note: { zh: 'Les Praz 的 Ravanel & Co 在 Flégère 缆车脚下，官网写着暂时关闭。', en: 'Ravanel & Co at Les Praz, by the Flégère lift, is closed for now according to its page.' } },
+  'brevent-flegere': { rental: TOWN, activities: TOWN_DO, note: null, rentalNote: { zh: 'Les Praz 的 Ravanel & Co 在 Flégère 缆车脚下，官网写着暂时关闭。', en: 'Ravanel & Co at Les Praz, by the Flégère lift, is closed for now according to its page.' } },
   'aiguille-du-midi': { rental: TOWN, activities: TOWN_DO, note: null },
   'grands-montets': {
     rental: [
@@ -58,7 +58,8 @@ export const CHAMONIX: Record<string, Services> = {
       thing('sledging', '雪橇道，Vallorcine', 'Sledge run at Vallorcine', [6.932416, 46.030804], `${CH}pistes-de-luge/piste-de-luge-de-vallorcine`, { zh: '免费，旅游局后面，村里的店租雪橇。雪够就开，到 3 月 14 日，日期待官方确认', en: 'Free, behind the tourist office; the shops in the village rent sledges. Until 14 March if there is enough snow, dates to be confirmed' }),
       ...WALKS,
     ],
-    note: { zh: 'Le Tour 和 Vallorcine 的租赁店，旅游局官网没有列出，最近的在 Argentière，见 Grands Montets。Barberine 老屋博物馆只在 7、8 月开。', en: 'The tourist office lists no rental shop at Le Tour or Vallorcine; the nearest are at Argentière, listed under Grands Montets. The Barberine house museum opens only in July and August.' },
+    rentalNote: { zh: 'Le Tour 和 Vallorcine 的租赁店，旅游局官网没有列出，最近的在 Argentière，见 Grands Montets。', en: 'The tourist office lists no rental shop at Le Tour or Vallorcine; the nearest are at Argentière, listed under Grands Montets.' },
+    note: { zh: 'Barberine 老屋博物馆只在 7、8 月开。', en: 'The Barberine house museum opens only in July and August.' },
   },
   'les-houches': {
     rental: [

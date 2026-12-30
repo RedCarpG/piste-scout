@@ -69,6 +69,7 @@ export const SOUTH: Record<string, Services> = {
       thing('cinema', '电影院 Cosmo', 'Cosmo Cinémas', [6.633013, 44.900153], `${SERRE}go-out/cinema/cosmo-cinemas`, { zh: 'Briançon，全年每天', en: 'Briançon, daily all year' }),
       thing('games', '保龄球馆', 'Bowling and games', [6.628862, 44.904201], `${SERRE}go-out/restaurants/bowling-bar-games-room`, { zh: 'Briançon，Grande Boucle 购物中心，全年每天。6 条球道、台球、游戏机', en: 'Briançon, shopping centre Grande Boucle, daily all year. Six lanes, billiards, video games' }),
     ],
+    rentalNote: { zh: '山谷长 13 公里，先看清是哪个村。', en: 'The valley is 13 km long, so check which village it is.' },
     note: { zh: '山谷长 13 公里，先看清是哪个村。', en: 'The valley is 13 km long, so check which village it is.' },
   },
   'vars': {
@@ -96,7 +97,8 @@ export const SOUTH: Record<string, Services> = {
       thing('pool', '露天温水泳池', 'Heated outdoor pool', [6.682402, 44.569047], `${VARS}piscine-vars-fr-6868543/`, { zh: 'Point Show。每天 13:30–19:00，关门前 45 分钟停止入场，到 4 月 11 日', en: 'Point Show. Daily 13:30–19:00, last entry 45 min before closing, until 11 April' }),
       thing('spa', '水疗', 'Spas', null, `${VARS_DO}les-activites-de-lhiver/activites-outdoor-fun-et-insolites/bien-etre/`, { zh: '几家酒店里有，官网列了名单', en: 'In several hotels, listed on the page' }),
     ],
-    note: { zh: '店铺都在 Les Claux。官网没找到溜冰场和电影院。', en: 'The shops are all in Les Claux. We found no ice rink or cinema on the official pages.' },
+    rentalNote: { zh: '店铺都在 Les Claux。', en: 'The shops are all in Les Claux.' },
+    note: { zh: '官网没找到溜冰场和电影院。', en: 'We found no ice rink or cinema on the official pages.' },
   },
   'risoul': {
     // All in the resort, Risoul 1850.
